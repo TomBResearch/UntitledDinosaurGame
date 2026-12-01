@@ -21,4 +21,7 @@ kick_misbehaving 470103
 system_message 4803000000
 system_message_idle 4803013c00
 kick_idle 470104
+skills 490b04004bddeb85038084af5f
+skills_empty 490100
+xp_gained_level_up 4a040619a60e4b02060a
 server_frame 430607940a020406450108460a01035567670403627965

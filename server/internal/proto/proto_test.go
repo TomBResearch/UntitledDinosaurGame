@@ -55,6 +55,9 @@ func samples() []sample {
 		{"system_message", []Message{&SystemMessage{Key: SystemKeyChatMuted}}},
 		{"system_message_idle", []Message{&SystemMessage{Key: SystemKeyIdleWarning, Seconds: 60}}},
 		{"kick_idle", []Message{&Kick{Reason: KickReasonIdle}}},
+		{"skills", []Message{&Skills{XP: []uint32{0, 75, 6387165, 200_000_000}}}},
+		{"skills_empty", []Message{&Skills{}}},
+		{"xp_gained_level_up", []Message{&XPGained{Skill: 6, Amount: 25, XP: 1830}, &LevelUp{Skill: 6, Level: 10}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},

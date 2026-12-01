@@ -19,6 +19,7 @@ Your **total level** is all your skill levels added together.
 
 The total XP you need to reach each level.
 
+<!-- xp-table: generated from data/progression.json by dataval -emit-wiki. Don't edit by hand. -->
 | Level | XP | Level | XP |
 |---|---|---|---|
 | 1 | 0 | 51 | 90,072 |
@@ -71,3 +72,4 @@ The total XP you need to reach each level.
 | 48 | 71,800 | 98 | 5,295,114 |
 | 49 | 77,410 | 99 | 5,815,243 |
 | 50 | 83,486 | 100 | 6,387,165 |
+<!-- /xp-table -->

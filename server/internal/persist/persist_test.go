@@ -232,6 +232,25 @@ func TestReleaseOnlyLeaseKeepsTheState(t *testing.T) {
 	}
 }
 
+// XP in a save that hasn't been written yet isn't lost when a newer save without XP replaces it.
+func TestANewerSaveKeepsUnwrittenXP(t *testing.T) {
+	m := persist.NewMemStore()
+	s := persist.NewSaver(persist.SaverConfig{Store: m, World: 1})
+	ctx := context.Background()
+	acc, id := "acc", "c1"
+	m.AddCharacter(acc, id)
+	_, lease, _ := s.Claim(ctx, acc, id)
+	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, XP: map[string]int64{"digging": 75}})
+	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: proto.Pos{X: 9}, HP: persist.HPFull})
+	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
+	if err := s.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if row, _ := m.Get(id); row.XP["digging"] != 75 || row.Pos == nil || row.Pos.X != 9 || row.World != 0 {
+		t.Fatalf("row %+v: want the XP, the newer position and the lease released", row)
+	}
+}
+
 func TestNewLeaseIsAUUID(t *testing.T) {
 	a, b := persist.NewLease(), persist.NewLease()
 	if a == b || len(a) != 36 || a[14] != '4' {
