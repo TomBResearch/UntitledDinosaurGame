@@ -9,6 +9,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/region"
@@ -168,8 +169,12 @@ func (s *session) handshake() bool {
 	s.name = who.name
 	join := region.Input{Kind: region.InputJoin, Session: s.id, Client: s, Name: who.name, Role: who.role, Look: who.look,
 		HP: persist.HPFull}
-	if who.characterID != "" && !s.claim(who, &join) {
-		return false
+	if who.characterID != "" {
+		if !s.claim(who, &join) {
+			return false
+		}
+	} else if cat := s.srv.cfg.Items; cat != nil {
+		join.Items = devKit(cat)
 	}
 	if !s.toRegion(join) {
 		if s.character != "" { // the regions have stopped: give the lease back
@@ -203,6 +208,19 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 		s.srv.log.Error("loading a character failed", "account", who.accountID, "character", who.characterID, "err", err)
 		s.end(endKick, proto.KickReasonUnavailable)
 		return false
+	}
+	if cat := s.srv.cfg.Items; cat != nil {
+		h := cat.Start()
+		if c.Items != nil {
+			if h, err = cat.Load(c.Items); err != nil {
+				// Refusing the join keeps the items safe until the data or the save is fixed.
+				s.srv.log.Error("loading a character's items failed", "character", who.characterID, "err", err)
+				s.srv.cfg.Saver.Enqueue(persist.Save{CharacterID: who.characterID, Lease: lease, Release: true, LeaseOnly: true})
+				s.end(endKick, proto.KickReasonUnavailable)
+				return false
+			}
+		}
+		join.Items = &h
 	}
 	s.character, s.lease = who.characterID, lease
 	join.Character, join.Lease, join.HP = who.characterID, lease, c.HP
@@ -395,4 +413,17 @@ func (r *rate) take(now time.Time, n float64) bool {
 	}
 	r.tokens -= n
 	return true
+}
+
+// devShells is how many shells a dev player starts with, to try stacking and moving items. Dev
+// players are never saved, so nothing they carry lasts.
+const devShells = 500
+
+// devKit is a dev player's items: the starting kit, plus some shells.
+func devKit(cat *item.Catalog) *item.Holder {
+	h := cat.Start()
+	if shells := cat.Get("shells"); shells != nil {
+		_ = h.Add(shells, devShells, item.ReasonDev, nil) // the starting kit leaves room
+	}
+	return &h
 }

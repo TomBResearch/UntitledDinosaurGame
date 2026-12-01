@@ -102,7 +102,9 @@ func (s *Saver) Enqueue(sv Save) {
 		// the state it replaces.
 		sv.Release = sv.Release || old.Release
 		if sv.LeaseOnly && !old.LeaseOnly {
-			sv.Region, sv.Pos, sv.HP, sv.LeaseOnly = old.Region, old.Pos, old.HP, false
+			sv.Region, sv.Pos, sv.HP, sv.Items, sv.LeaseOnly = old.Region, old.Pos, old.HP, old.Items, false
+		} else if sv.Items == nil {
+			sv.Items = old.Items // a newer save that leaves the items alone keeps the older one's
 		}
 	}
 	s.pending[sv.CharacterID] = sv
@@ -154,7 +156,9 @@ func (s *Saver) Flush(ctx context.Context) error {
 				if newer.Lease == sv.Lease {
 					newer.Release = newer.Release || sv.Release
 					if newer.LeaseOnly && !sv.LeaseOnly {
-						newer.Region, newer.Pos, newer.HP, newer.LeaseOnly = sv.Region, sv.Pos, sv.HP, false
+						newer.Region, newer.Pos, newer.HP, newer.Items, newer.LeaseOnly = sv.Region, sv.Pos, sv.HP, sv.Items, false
+					} else if newer.Items == nil {
+						newer.Items = sv.Items
 					}
 					s.pending[sv.CharacterID] = newer
 				}

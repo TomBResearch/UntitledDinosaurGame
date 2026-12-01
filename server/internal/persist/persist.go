@@ -37,6 +37,9 @@ type Character struct {
 	Pos *proto.Pos
 	// HP is the saved HP, or HPFull.
 	HP int32
+	// Items are the inventory and equipment as the item module saves them (item.Holder.Marshal), or
+	// nil if they never have been: the character then starts with the starting kit.
+	Items []byte
 }
 
 // Claim asks for a character's online lease.
@@ -60,9 +63,11 @@ type Save struct {
 	Region string
 	Pos    proto.Pos
 	HP     int32
+	// Items are the inventory and equipment (item.Holder.Marshal), or nil to leave them as they are.
+	Items []byte
 	// Release ends the lease after saving: the character is offline.
 	Release bool
-	// LeaseOnly releases the lease without writing Region, Pos or HP: a lease taken for a player who
+	// LeaseOnly releases the lease without writing Region, Pos, HP or Items: a lease taken for a player who
 	// then never joined a region (the world was stopping).
 	LeaseOnly bool
 }

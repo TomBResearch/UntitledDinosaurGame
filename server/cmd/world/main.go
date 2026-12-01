@@ -70,6 +70,7 @@ func run() error {
 
 	// The database, for saving ticket players (ADR 0017).
 	wcfg := world.DefaultConfig(*worldID, data.Hash)
+	wcfg.Items = data.Items
 	var saver *persist.Saver
 	var stopSaver func()
 	if dbURL := os.Getenv("DATABASE_URL"); dbURL != "" {

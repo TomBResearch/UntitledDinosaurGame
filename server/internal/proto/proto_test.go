@@ -46,7 +46,8 @@ func samples() []sample {
 			TypeID: "raptor", Name: "Raptor", Position: Pos{100, 0, -100}, HP: 255}}},
 		{"entity_enter_moving", []Message{&EntityEnter{Entity: 1, Kind: EntityKindPlayer, Name: "Ugg",
 			Path: walking, HP: 128, InCombat: true,
-			Look: &Look{BodyType: "broad", SkinTone: "tone_4", HairStyle: "topknot", HairColour: "auburn", Beard: "none"}}}},
+			Look: &Look{BodyType: "broad", SkinTone: "tone_4", HairStyle: "topknot", HairColour: "auburn", Beard: "none"},
+			Worn: []string{"pelt_loincloth", "bone_club"}}}},
 		{"entity_leave", []Message{&EntityLeave{Entity: 300}}},
 		{"chat", []Message{&Chat{Entity: 1, Name: "Ugg", Role: RoleModerator, Text: "Rawr"}}},
 		{"chat_long", []Message{&Chat{Entity: 2, Name: "Grok", Role: RoleNormal, Text: strings.Repeat("a", 300)}}},
@@ -55,6 +56,15 @@ func samples() []sample {
 		{"system_message", []Message{&SystemMessage{Key: SystemKeyChatMuted}}},
 		{"system_message_idle", []Message{&SystemMessage{Key: SystemKeyIdleWarning, Seconds: 60}}},
 		{"kick_idle", []Message{&Kick{Reason: KickReasonIdle}}},
+		{"item_action", []Message{&ItemAction{Container: ItemContainerEquipment, Slot: uint8(EquipSlotLegs),
+			ItemID: "pelt_loincloth", Option: ItemOptionRemove}}},
+		{"item_move", []Message{&ItemMove{From: 0, To: 29}}},
+		{"inventory_changed", []Message{&InventoryChanged{Slots: []InventorySlot{
+			{Slot: 0, ItemID: "shells", Qty: 2147483647}, {Slot: 29}}}}},
+		{"equipment_changed", []Message{&EquipmentChanged{Slots: []EquipmentSlot{
+			{Slot: EquipSlotLegs, ItemID: "pelt_loincloth", Qty: 1}, {Slot: EquipSlotAmmo}}}}},
+		{"item_refused", []Message{&ItemRefused{Reason: ItemRefusalLevelTooLow, Skill: "strength", Level: 100}}},
+		{"worn_changed", []Message{&WornChanged{Entity: 9, Worn: []string{"pelt_loincloth"}}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},
@@ -276,6 +286,9 @@ func TestMaximalMessagesFitTheLimits(t *testing.T) {
 		Name: strings.Repeat("n", 64), Position: maxPos, Path: &maxPath, HP: 255, InCombat: true,
 		Look: &Look{BodyType: strings.Repeat("b", 32), SkinTone: strings.Repeat("s", 32), HairStyle: strings.Repeat("h", 32),
 			HairColour: strings.Repeat("c", 32), Beard: strings.Repeat("d", 32)}}
+	for range 11 {
+		enter.Worn = append(enter.Worn, strings.Repeat("w", 48))
+	}
 	for _, c := range []struct {
 		m    Message
 		want int

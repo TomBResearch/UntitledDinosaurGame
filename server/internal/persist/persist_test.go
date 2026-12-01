@@ -232,6 +232,27 @@ func TestReleaseOnlyLeaseKeepsTheState(t *testing.T) {
 	}
 }
 
+// A queued save with items isn't lost when a newer save without items (the region had none to
+// write) or a lease-only release replaces it before the write.
+func TestQueuedItemsAreKept(t *testing.T) {
+	ctx := context.Background()
+	m := persist.NewMemStore()
+	s := persist.NewSaver(persist.SaverConfig{Store: m, World: 1})
+	const acc, id = "a", "c"
+	m.AddCharacter(acc, id)
+	_, lease, _ := s.Claim(ctx, acc, id)
+	items := []byte(`{"inventory":[],"equipment":[]}`)
+	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Items: items})
+	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: proto.Pos{X: 9}, HP: persist.HPFull})
+	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
+	if err := s.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if row, _ := m.Get(id); string(row.Items) != string(items) || row.Pos == nil || row.Pos.X != 9 {
+		t.Fatalf("row %+v: want the queued items and the newest position", row)
+	}
+}
+
 func TestNewLeaseIsAUUID(t *testing.T) {
 	a, b := persist.NewLease(), persist.NewLease()
 	if a == b || len(a) != 36 || a[14] != '4' {

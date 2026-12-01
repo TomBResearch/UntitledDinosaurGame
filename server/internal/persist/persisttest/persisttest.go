@@ -4,7 +4,9 @@ package persisttest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -62,7 +64,7 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		acc := h.NewAccount(t)
 		id := h.AddCharacter(t, acc)
 		c, _ := mustClaim(t, acc, id, world1, T0)
-		if c.ID != id || c.AccountID != acc || c.Region != "" || c.Pos != nil || c.HP != persist.HPFull {
+		if c.ID != id || c.AccountID != acc || c.Region != "" || c.Pos != nil || c.HP != persist.HPFull || c.Items != nil {
 			t.Fatalf("new character loaded as %+v", c)
 		}
 		if !h.Online(t, acc, id, T0) {
@@ -125,6 +127,23 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		c, _ := mustClaim(t, acc, id, world2, T0.Add(21*time.Second))
 		if c.Region != "test_greybox" || c.Pos == nil || *c.Pos != pos || c.HP != 7 {
 			t.Fatalf("loaded %+v, want what was saved", c)
+		}
+	})
+
+	t.Run("items are saved, kept by saves without them, and loaded next time", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		_, lease := mustClaim(t, acc, id, world1, T0)
+		items := []byte(`{"inventory":[{"slot":3,"item":"shells","qty":2147483647}],"equipment":[{"slot":"legs","item":"pelt_loincloth","qty":1}]}`)
+		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Items: items})
+		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Release: true})
+		c, lease := mustClaim(t, acc, id, world1, T0.Add(2*time.Second))
+		if !jsonEqual(t, c.Items, items) {
+			t.Fatalf("loaded items %s, want %s", c.Items, items)
+		}
+		write(t, world1, T0.Add(3*time.Second), persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(4*time.Second)); !jsonEqual(t, c.Items, items) {
+			t.Fatalf("a lease-only release changed the items to %s", c.Items)
 		}
 	})
 
@@ -242,4 +261,17 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 			}
 		}
 	})
+}
+
+// jsonEqual compares JSON by value: Postgres's jsonb doesn't keep the original spacing or key order.
+func jsonEqual(t *testing.T, a, b []byte) bool {
+	t.Helper()
+	var x, y any
+	if err := json.Unmarshal(a, &x); err != nil {
+		t.Fatalf("%s: %v", a, err)
+	}
+	if err := json.Unmarshal(b, &y); err != nil {
+		t.Fatalf("%s: %v", b, err)
+	}
+	return reflect.DeepEqual(x, y)
 }

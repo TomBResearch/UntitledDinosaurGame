@@ -3,6 +3,7 @@ package region
 import (
 	"math"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 )
@@ -49,6 +50,13 @@ type entity struct {
 	pendingMove                           bool
 	moveTarget                            navmesh.Vec3
 	moveTokens, chatTokens, invalidTokens bucket
+	itemTokens                            bucket
+	// items are the player's inventory and equipment: only the item module changes them. worn is
+	// the ids of what they're wearing, in slot order, as entity_enter and worn_changed send it.
+	items item.Holder
+	worn  []string
+	// hasItems: the items were loaded at join, so saves write them.
+	hasItems bool
 	// role is the account role shown as a chat badge, from the join ticket (normal for dev tickets).
 	role proto.Role
 	// look is the character's appearance from the join ticket, shared read-only; nil for dev players.
@@ -61,6 +69,7 @@ type entity struct {
 	character, lease string
 	hp, savedHP      int32
 	savedPos         proto.Pos
+	savedItems       uint64 // items.Version() when last saved
 	nextSave         uint32
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
@@ -99,6 +108,7 @@ func (r *Region) release(e *entity) {
 		out:  e.out[:0],
 		cum:  e.cum[:0],
 		path: proto.Path{Waypoints: e.path.Waypoints[:0]},
+		worn: e.worn[:0],
 	}
 	r.free = append(r.free, idx)
 }

@@ -110,7 +110,7 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "appearance.json,content_hash.txt,progression.json,skills.json" {
+	if strings.Join(names, ",") != "appearance.json,content_hash.txt,items.json,progression.json,skills.json" {
 		t.Errorf("unexpected client files: %v", names)
 	}
 	if strings.TrimSpace(read(t, out, "content_hash.txt")) != c.Hash {
@@ -121,7 +121,7 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 func copyData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, n := range []string{"appearance.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json"} {
+	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
 	return dir
@@ -242,5 +242,32 @@ func TestRejectsBadAppearance(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error should mention %q, got: %v", want, err)
 		}
+	}
+}
+
+func TestItemsLoad(t *testing.T) {
+	c := mustLoad(t, repoData)
+	loin := c.Items.Get("pelt_loincloth")
+	if loin == nil || loin.Equip == nil || c.Items.Get("shells") == nil || !c.Items.Get("shells").Stackable {
+		t.Fatal("the starter items are missing")
+	}
+	start := c.Items.Start()
+	if start.Count(loin) != 1 {
+		t.Fatal("a new character should start wearing the pelt loincloth")
+	}
+}
+
+func TestRejectsBadItems(t *testing.T) {
+	dir := copyData(t)
+	write(t, dir, "items.json", `{
+		"about": "",
+		"start": {"equipment": {}, "inventory": []},
+		"items": [
+			{"id": "hat", "name": "Hat", "examine": "A hat.", "stackable": false, "tradeable": true,
+			 "options": ["equip", "examine"], "equip": {"slot": "head", "requirements": {"juggling": 3}}}
+		]
+	}`)
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `unknown skill "juggling"`) {
+		t.Fatalf("expected an unknown skill error, got %v", err)
 	}
 }
