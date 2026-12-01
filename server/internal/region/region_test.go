@@ -11,23 +11,26 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 )
 
-func TestJoinSendsWelcomeThenSelf(t *testing.T) {
+func TestJoinSendsWelcomeThenSkillsThenSelf(t *testing.T) {
 	h := newHarness(t)
 	c := &fakeClient{t: t, r: h.r}
 	h.send(Input{Kind: InputJoin, Session: 1, Client: c, Name: "Ugg"})
 	h.r.Step()
 	msgs := c.take()
-	if len(msgs) != 2 {
-		t.Fatalf("want welcome and entity_enter, got %v", msgs)
+	if len(msgs) != 3 {
+		t.Fatalf("want welcome, skills and entity_enter, got %v", msgs)
 	}
 	w, ok := msgs[0].(*proto.Welcome)
 	if !ok || w.Region != "test_greybox" || w.ServerTick != 1 || int(w.TickHz) != h.hz || w.Entity == 0 {
 		t.Fatalf("bad welcome %+v", msgs[0])
 	}
-	e, ok := msgs[1].(*proto.EntityEnter)
+	if sk, ok := msgs[1].(*proto.Skills); !ok || len(sk.XP) != h.r.cfg.Skills.Len() {
+		t.Fatalf("bad skills %+v", msgs[1])
+	}
+	e, ok := msgs[2].(*proto.EntityEnter)
 	want := h.spawn()
 	if !ok || e.Entity != w.Entity || e.Kind != proto.EntityKindPlayer || e.Name != "Ugg" || e.Position != want || e.Path != nil {
-		t.Fatalf("bad self entity_enter %+v", msgs[1])
+		t.Fatalf("bad self entity_enter %+v", msgs[2])
 	}
 	h.steps(5)
 	if msgs := c.take(); len(msgs) != 0 {

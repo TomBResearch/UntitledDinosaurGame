@@ -276,6 +276,31 @@ message system_message = 72 server {
   seconds: u16
 }
 
+# Your XP in every skill, sent once when you join, straight after welcome. One entry per skill in
+# data/skills.json, in file order (the content hash in hello makes sure the client has the same
+# list). Levels are worked out from XP with the curve in data/progression.json.
+message skills = 73 server {
+  xp: list<u32, 64>
+}
+
+# You gained XP in a skill. Sent only to you.
+message xp_gained = 74 server {
+  # The skill's index in data/skills.json.
+  skill: u8
+  # The XP added: less than was earned if it reached the 200,000,000 cap.
+  amount: u32
+  # The skill's new total XP.
+  xp: u32
+}
+
+# You reached a new level in a skill (one message even if a gain was worth several levels). Sent
+# only to you, straight after its xp_gained.
+message level_up = 75 server {
+  # The skill's index in data/skills.json.
+  skill: u8
+  # The new level.
+  level: u8
+}
 # Inventory slots that changed. Just after welcome it holds every slot with something in it; the
 # client starts from an empty inventory.
 message inventory_changed = 80 server {

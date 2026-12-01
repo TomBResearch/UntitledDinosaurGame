@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x6ceae9b7
+const PROTOCOL_HASH: int = 0x6a2062b7
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -119,6 +119,9 @@ const MSG_ENTITY_LEAVE: int = 69
 const MSG_CHAT: int = 70
 const MSG_KICK: int = 71
 const MSG_SYSTEM_MESSAGE: int = 72
+const MSG_SKILLS: int = 73
+const MSG_XP_GAINED: int = 74
+const MSG_LEVEL_UP: int = 75
 const MSG_INVENTORY_CHANGED: int = 80
 const MSG_EQUIPMENT_CHANGED: int = 81
 const MSG_ITEM_REFUSED: int = 82
@@ -434,6 +437,12 @@ static func new_message(id: int) -> Message:
 			return Kick.new()
 		MSG_SYSTEM_MESSAGE:
 			return SystemMessage.new()
+		MSG_SKILLS:
+			return Skills.new()
+		MSG_XP_GAINED:
+			return XPGained.new()
+		MSG_LEVEL_UP:
+			return LevelUp.new()
 		MSG_INVENTORY_CHANGED:
 			return InventoryChanged.new()
 		MSG_EQUIPMENT_CHANGED:
@@ -996,6 +1005,95 @@ class SystemMessage extends Message:
 	func decode_body(r: Reader) -> void:
 		key = r.enum8(3) as SystemKey
 		seconds = r.u16()
+
+
+## Your XP in every skill, sent once when you join, straight after welcome. One entry per skill in
+## data/skills.json, in file order (the content hash in hello makes sure the client has the same
+## list). Levels are worked out from XP with the curve in data/progression.json.
+class Skills extends Message:
+	var xp: Array[int] = []
+
+	func message_id() -> int:
+		return MSG_SKILLS
+
+	func message_name() -> String:
+		return "skills"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 321
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(xp.size(), 64):
+			for item in xp:
+				w.u32(item)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(64)):
+			xp.append(r.u32())
+
+
+## You gained XP in a skill. Sent only to you.
+class XPGained extends Message:
+	## The skill's index in data/skills.json.
+	var skill: int = 0
+	## The XP added: less than was earned if it reached the 200,000,000 cap.
+	var amount: int = 0
+	## The skill's new total XP.
+	var xp: int = 0
+
+	func message_id() -> int:
+		return MSG_XP_GAINED
+
+	func message_name() -> String:
+		return "xp_gained"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 11
+
+	func encode_body(w: Writer) -> void:
+		w.u8(skill)
+		w.u32(amount)
+		w.u32(xp)
+
+	func decode_body(r: Reader) -> void:
+		skill = r.u8()
+		amount = r.u32()
+		xp = r.u32()
+
+
+## You reached a new level in a skill (one message even if a gain was worth several levels). Sent
+## only to you, straight after its xp_gained.
+class LevelUp extends Message:
+	## The skill's index in data/skills.json.
+	var skill: int = 0
+	## The new level.
+	var level: int = 0
+
+	func message_id() -> int:
+		return MSG_LEVEL_UP
+
+	func message_name() -> String:
+		return "level_up"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 2
+
+	func encode_body(w: Writer) -> void:
+		w.u8(skill)
+		w.u8(level)
+
+	func decode_body(r: Reader) -> void:
+		skill = r.u8()
+		level = r.u8()
 
 
 ## Inventory slots that changed. Just after welcome it holds every slot with something in it; the

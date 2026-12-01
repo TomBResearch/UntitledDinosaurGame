@@ -1,9 +1,9 @@
 class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view, your camera and the click marker, plus a
-## HUD with connection status, the chat box, and the inventory and equipment panels. It sends
-## intents (move_to, chat_say, item_action, item_move) and draws what the server sends; nothing
-## here decides an outcome (CLAUDE.md rule 2).
+## HUD with connection status, the chat box, the inventory, equipment and skills panels, and XP
+## drops. It sends intents (move_to, chat_say, item_action, item_move) and draws what the server
+## sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -42,6 +42,8 @@ var _demo_timer: float = 0.0
 var _shot_timer: float = 0.0
 var _run_time: float = 0.0
 var _overlay_action: Callable = Callable()
+## Your XP in every skill, as the server sends it (shown in the skills panel).
+var skills: PlayerSkills = null
 var _rng := RandomNumberGenerator.new()
 ## Your inventory and equipment, as the server sent them.
 var items := PlayerItems.new()
@@ -61,6 +63,9 @@ var items := PlayerItems.new()
 @onready var _equipment: EquipmentPanel = $Hud/Items/EquipmentPanel
 @onready var _inventory_tab: Button = $Hud/Items/Tabs/Inventory
 @onready var _equipment_tab: Button = $Hud/Items/Tabs/Equipment
+@onready var _skills_tab: Button = $Hud/Items/Tabs/Skills
+@onready var _skills_panel: SkillsPanel = $Hud/Items/SkillsPanel
+@onready var _xp_drops: XPDrops = $Hud/XPDrops
 
 
 func _ready() -> void:
@@ -73,6 +78,9 @@ func _ready() -> void:
 	_inventory.move_requested.connect(_on_item_move)
 	_inventory_tab.toggled.connect(_on_tab_toggled.bind(_inventory_tab))
 	_equipment_tab.toggled.connect(_on_tab_toggled.bind(_equipment_tab))
+	_skills_tab.toggled.connect(_on_tab_toggled.bind(_skills_tab))
+	skills = PlayerSkills.load_default()
+	_skills_panel.bind(skills)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -89,6 +97,9 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.kicked.connect(_on_kicked)
 	net.chat_received.connect(_on_chat)
 	net.system_message_received.connect(_on_system_message)
+	net.skills_received.connect(_on_skills)
+	net.xp_gained.connect(_on_xp_gained)
+	net.levelled_up.connect(_on_level_up)
 	net.inventory_changed.connect(items.apply_inventory)
 	net.equipment_changed.connect(items.apply_equipment)
 	net.item_refused.connect(func(m: Proto.ItemRefused) -> void:
@@ -189,6 +200,39 @@ func _on_system_message(m: Proto.SystemMessage) -> void:
 	_chat.add_system(ChatLog.system_text(m.key, m.seconds))
 
 
+func _on_skills(m: Proto.Skills) -> void:
+	skills.set_all(m.xp)
+
+
+## XP from the server: the skills panel updates, and a drop shows how much.
+func _on_xp_gained(m: Proto.XPGained) -> void:
+	skills.set_xp(m.skill, m.xp)
+	if m.skill < skills.count():
+		_xp_drops.add_drop(skills.names[m.skill], m.amount)
+
+
+func _on_level_up(m: Proto.LevelUp) -> void:
+	if m.skill < skills.count():
+		_chat.add_notice(ChatLog.level_up_text(skills.names[m.skill], m.level))
+
+
+## Opens or closes the skills panel (the Skills button in the HUD's tab bar).
+func toggle_skills(on: bool) -> void:
+	_skills_tab.button_pressed = on
+
+
+func skills_panel() -> SkillsPanel:
+	return _skills_panel
+
+
+func xp_drops() -> XPDrops:
+	return _xp_drops
+
+
+func chat_box() -> ChatBox:
+	return _chat
+
+
 func _on_chat_submitted(text: String) -> void:
 	if net != null and net.state == NetClient.State.IN_WORLD:
 		net.send_chat(text)
@@ -217,13 +261,16 @@ func _on_item_move(from: int, to: int) -> void:
 		net.send_item_move(from, to)
 
 
-## The Inventory and Equipment buttons: one panel at a time, and pressing the open one closes it.
+## The Inventory, Equipment and Skills buttons: one panel at a time, and pressing the open one
+## closes it.
 func _on_tab_toggled(on: bool, tab: Button) -> void:
 	if on:
-		var other := _equipment_tab if tab == _inventory_tab else _inventory_tab
-		other.set_pressed_no_signal(false)
+		for other: Button in [_inventory_tab, _equipment_tab, _skills_tab]:
+			if other != tab:
+				other.set_pressed_no_signal(false)
 	_inventory.visible = _inventory_tab.button_pressed
 	_equipment.visible = _equipment_tab.button_pressed
+	_skills_panel.visible = _skills_tab.button_pressed
 
 
 func _unhandled_input(event: InputEvent) -> void:

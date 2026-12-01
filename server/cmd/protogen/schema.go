@@ -570,12 +570,12 @@ func hashSchema(s *Schema) uint32 {
 	return binary.BigEndian.Uint32(sum[:4])
 }
 
-// camel turns snake_case into CamelCase, with Go initialisms: type_id -> TypeID, hp -> HP.
+// camel turns snake_case into CamelCase, with Go initialisms: type_id -> TypeID, hp -> HP, xp_gained -> XPGained.
 func camel(snake string) string {
 	var b strings.Builder
 	for _, part := range strings.Split(snake, "_") {
 		switch part {
-		case "id", "hp", "npc", "url", "utf8":
+		case "id", "hp", "npc", "url", "utf8", "xp":
 			b.WriteString(strings.ToUpper(part))
 		default:
 			b.WriteString(strings.ToUpper(part[:1]) + part[1:])

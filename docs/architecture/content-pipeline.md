@@ -111,4 +111,4 @@ The razor-sharp tooth above has a 1/100 chance, because the weights add up to 10
 | `client/data/*.json` (client-safe subset) | `dataval --emit-client` | No, built in check and export |
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
-| Wiki tables (later) | `dataval --emit-wiki` | Yes |
+| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

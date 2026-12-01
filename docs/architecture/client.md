@@ -20,6 +20,7 @@ Rows marked *(planned)* don't exist yet.
 | `core/launch_options.gd` | Name, server URL and dev aids from the web query string or desktop arguments |
 | `core/appearance_catalog.gd` | `AppearanceCatalog`: the appearance choices from `data/appearance.json` (names, colours, body sizes), stepping through them and random looks |
 | `core/json_read.gd` | `JsonRead`: typed reads from parsed JSON with fallbacks |
+| `core/progression.gd`, `core/player_skills.gd` | `Progression`: the XP curve from `data/progression.json`. `PlayerSkills`: the skill list from `data/skills.json` and your XP in each, as the server sent it, with levels, progress and hover text worked out for display ([Skills](#skills)) |
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
 | `core/player_items.gd` | `PlayerItems`: your inventory and equipment as the server last sent them |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
@@ -27,13 +28,13 @@ Rows marked *(planned)* don't exist yet.
 | `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures, nodes and ground items |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/inventory/` and `ui/equipment/`: the `InventoryPanel` and `EquipmentPanel` scenes, on `ui/items/` (`ItemPanel`, their menus, and `ItemSlotView`, one slot). `ui/theme/screens.tres`: the menu screens' theme. *(planned)* skills, bank, dialogue, context menu for the world, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/` and `ui/skills/`: the `InventoryPanel`, `EquipmentPanel` and `SkillsPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* bank, dialogue, context menu for the world, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
 | `tools/export_region.gd` | Editor script that exports region data for the server |
 | `data/` | **Generated** from `data/` by `dataval -emit-client` (ignored by git). `content_hash.txt` goes in `hello`. |
-| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, items). `tests/helpers/` has a fake game API transport. |
+| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, skills, items). `tests/helpers/` has a fake game API transport. |
 
 ## Platform session
 
@@ -86,7 +87,7 @@ How the pieces fit, as built in the M0 client core task. The wire rules are in [
 ### Connecting
 
 - `NetClient.connect_to_world(url, "dev:<name>")` opens the `WebSocketPeer`. When it's open the client sends `hello` (`Proto.PROTOCOL_HASH`, the ticket, `res://data/content_hash.txt` and the project version).
-- Every server frame goes through `Proto.decode(frame, FROM_SERVER)` and comes out as typed signals: `welcomed`, `entity_entered`, `entity_left`, `path_started`, `path_stopped`, `chat_received`, `system_message_received` and `kicked`. A frame that fails to decode, or a text frame, closes the connection with status 1002. Nothing is hand-encoded.
+- Every server frame goes through `Proto.decode(frame, FROM_SERVER)` and comes out as typed signals: `welcomed`, `skills_received`, `entity_entered`, `entity_left`, `path_started`, `path_stopped`, `chat_received`, `system_message_received`, `xp_gained`, `levelled_up` and `kicked`. A frame that fails to decode, or a text frame, closes the connection with status 1002. Nothing is hand-encoded.
 - Frames still waiting when the socket closes are read first, because a `kick` is often in the same poll as the close.
 - Pings: four a second apart after `welcome` so the clock settles quickly (the server allows a burst of 3 and then 1 a second), then one every 5 s.
 - Kicks: `refresh` shows "please refresh the page" (with a Refresh button that reloads it on the web); `shutdown` shows "The world is restarting." with Reconnect; `bad_ticket` goes back to the name box with a message; `misbehaving` shows an error with Reconnect. A close without a kick shows "Lost the connection" with Reconnect.
@@ -133,13 +134,24 @@ Local chat as the client shows it. The rules (40 m, the rate limit, cleaning, th
 
 The rules are the server's ([world-server.md](world-server.md#items)); the client shows your items and sends intents.
 
-- **Panels** (bottom right): the Inventory (30 slots, five to a row) and Equipment panels, one at a time, switched by the Inventory and Equipment buttons under them; pressing the open one closes it. Each panel is its own scene, so the skills panel can join them under one tab bar later.
+- **Panels** (bottom right): the Inventory (30 slots, five to a row), Equipment and [Skills](#skills) panels share one tab bar (`Hud/Items/Tabs`): one panel at a time, and pressing the open one's button closes it. Each panel is its own scene.
 - **State:** `GameScreen.items` (`PlayerItems`) follows `inventory_changed` and `equipment_changed`; it's cleared on `welcome` (the server sends everything straight after) and on a disconnect. The panels redraw when it changes. There are no item icons yet: a slot shows the item's name, and a stack's quantity in the corner (`12K`, `3M` past 100,000 and 10 million).
 - **Clicks:** a left click does the item's first option from `data/items.json` (worn items: Remove), except that a left click never drops: an item whose first option is Drop is examined instead. A right click opens a menu of every option ("Equip Pelt loincloth", …, "Cancel"). Dragging an inventory item onto another inventory slot sends `item_move`. Clicks on the panels never reach the ground.
 - **Intents:** `item_action` carries the item id the slot shows, so a click on a slot that changed meanwhile does nothing. Nothing changes on screen until the server answers. `item_refused` shows in the chat box in red ("You don't have enough inventory space.", "You need level 5 Defence to wear that.", "You can't drop things yet.").
 - **Examine** shows the item's examine text from the client's data in the chat box, in plain colour, without asking the server.
 - **Worn items** are drawn on the caveman: `entity_enter.worn` and `worn_changed` show the `Gear` child named after each item id (`CavemanModel.apply_worn`). The character screens' preview wears the starting kit (`ItemCatalog.starting_worn`).
 - **Tests** (`tests/test_items.gd`): the catalog, `PlayerItems`, dispatch of the item messages, both panels' slots and menus, left clicks and drags, refusal text, the HUD's tabs, and worn gear on the caveman.
+
+### Skills
+
+What the player sees of [XP and levels](world-server.md#xp-and-levels). The server owns XP and levels; the client only shows them.
+
+- **`PlayerSkills`** keeps your XP per skill from `skills` (on joining) and `xp_gained`, and works out each level, the progress through it and the total level with `Progression`, the same curve as the server's.
+- **Skills panel** (`ui/skills/skills_panel.tscn`, `SkillsPanel`), opened and closed with the Skills button in the HUD's tab bar, beside Inventory and Equipment: every skill in `data/skills.json` order in two columns, each with its level and a thin progress bar, and the total level. Hovering a skill shows its XP, the XP for the next level and how much is left ("Maximum level" at 100).
+- **XP drops** (`XPDrops`, top right): "+25 Lumberjacking XP" for each `xp_gained`, rising and fading over 1.6 s. Drops that arrive together stack instead of overlapping.
+- **Level-ups** go in the chat box as a green game line: "Congratulations! You've reached level 10 in Lumberjacking." (`ChatLog.level_up_text`).
+- **Trying it locally:** start the world with `-dev-tickets -dev-commands` and type `::xp lumberjacking 1830` in chat as a dev player ([world-server.md](world-server.md#dev-commands)).
+- **Tests** (`tests/test_skills.gd`, `test_progression.gd`): skills from data, levels, progress and hover text at level 10 and 100, the panel, drops, the level-up line, the net signals, and the game screen putting them together.
 
 ### Launch options and dev aids
 

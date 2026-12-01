@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -50,12 +51,21 @@ func TestTicketPlayerStartsWhereSavedAndIsSavedOnLeave(t *testing.T) {
 	store.AddCharacter(ticketAccount, ticketCharacter)
 	saved := proto.Pos{X: 2000, Y: 100, Z: 1000}
 	saveAt(t, store, ticketAccount, ticketCharacter, saved, 33)
+	store.SetXP(ticketCharacter, "digging", 1805)
 	w := ticketWorldWith(t, store, nil)
 	ctx := testCtx(t)
 
 	c := w.dial(ctx, "/w/1")
 	send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
 	readUntil[*proto.Welcome](t, ctx, c)
+	skills := readUntil[*proto.Skills](t, ctx, c)
+	var total uint32
+	for _, xp := range skills.XP {
+		total += xp
+	}
+	if len(skills.XP) != 14 || total != 1805 || !slices.Contains(skills.XP, 1805) {
+		t.Fatalf("joined with XP %v, want the saved 1,805 in one skill", skills.XP)
+	}
 	self := readUntil[*proto.EntityEnter](t, ctx, c)
 	if self.Position.X != saved.X || self.Position.Z != saved.Z {
 		t.Fatalf("joined at %+v, want the saved %+v", self.Position, saved)
@@ -69,8 +79,8 @@ func TestTicketPlayerStartsWhereSavedAndIsSavedOnLeave(t *testing.T) {
 	_ = c.Close(websocket.StatusNormalClosure, "")
 
 	row := w.waitRow(ctx, ticketCharacter, "the save on leaving", func(r persist.MemCharacter) bool { return r.World == 0 })
-	if row.Pos == nil || *row.Pos != stopped.Position || row.Region != "test_greybox" || row.HP != 33 {
-		t.Fatalf("saved %+v, want where the player stopped (%+v) with 33 HP", row, stopped.Position)
+	if row.Pos == nil || *row.Pos != stopped.Position || row.Region != "test_greybox" || row.HP != 33 || row.XP["digging"] != 1805 {
+		t.Fatalf("saved %+v, want where the player stopped (%+v) with 33 HP and the XP kept", row, stopped.Position)
 	}
 	if w.saver.Held() != 0 {
 		t.Fatal("the saver still holds the released lease")

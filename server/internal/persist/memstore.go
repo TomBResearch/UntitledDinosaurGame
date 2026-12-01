@@ -2,6 +2,7 @@ package persist
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ type MemCharacter struct {
 	Region     string
 	Pos        *proto.Pos
 	HP         int32
+	XP         map[string]int64
 	Items      []byte // nil until first saved
 	World      int    // 0: no lease
 	LeaseUntil time.Time
@@ -75,7 +77,20 @@ func (m *MemStore) Get(id string) (MemCharacter, bool) {
 		p := *c.Pos
 		out.Pos = &p
 	}
+	out.XP = maps.Clone(c.XP)
 	return out, true
+}
+
+// SetXP sets a character's saved XP in a skill (tests).
+func (m *MemStore) SetXP(id, skill string, xp int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if c := m.chars[id]; c != nil {
+		if c.XP == nil {
+			c.XP = map[string]int64{}
+		}
+		c.XP[skill] = xp
+	}
 }
 
 // Online reports whether the character holds an unexpired lease at now, and on which world, the way
@@ -151,7 +166,8 @@ func (m *MemStore) Claim(ctx context.Context, c Claim) (Character, error) {
 		}
 	}
 	row.World, row.LeaseUntil, row.Lease = c.World, c.Until, c.Lease
-	out := Character{ID: c.CharacterID, AccountID: c.AccountID, Region: row.Region, HP: row.HP, Items: clone(row.Items)}
+	out := Character{ID: c.CharacterID, AccountID: c.AccountID, Region: row.Region, HP: row.HP, XP: maps.Clone(row.XP),
+		Items: clone(row.Items)}
 	if row.Pos != nil {
 		p := *row.Pos
 		out.Pos = &p
@@ -183,6 +199,12 @@ func (m *MemStore) Write(ctx context.Context, world int, saves []Save, now, unti
 		if !s.LeaseOnly {
 			p := s.Pos
 			row.Region, row.Pos, row.HP, row.LastPlayed = s.Region, &p, s.HP, now
+			if s.XP != nil {
+				if row.XP == nil {
+					row.XP = map[string]int64{}
+				}
+				maps.Copy(row.XP, s.XP)
+			}
 			if s.Items != nil {
 				row.Items = clone(s.Items)
 			}

@@ -52,6 +52,7 @@ func run() error {
 	dataDir := flag.String("data", "../data", "the data/ directory")
 	spawnRegion := flag.String("spawn-region", "test_greybox", "region players join")
 	devTickets := flag.Bool("dev-tickets", false, `accept "dev:<name>" join tickets (development only)`)
+	devCommands := flag.Bool("dev-commands", false, `let dev players use "::" chat commands such as "::xp lumberjacking 500" (development only; never saved characters)`)
 	premiumOnly := flag.Bool("premium-only", false, "only accounts with Premium (and staff) may join")
 	origins := flag.String("origins", "localhost:*,127.0.0.1:*",
 		"comma-separated browser origins allowed to connect besides the server's own host")
@@ -85,6 +86,7 @@ func run() error {
 
 	cfg := region.ConfigFor(data)
 	cfg.Saver = saver
+	cfg.DevCommands = *devCommands
 	var regions []*region.Region
 	var spawn *region.Region
 	for _, rf := range data.Regions {
@@ -120,6 +122,13 @@ func run() error {
 	}
 	if *devTickets {
 		log.Warn("DEV TICKETS ARE ON: anyone can join with a \"dev:<name>\" ticket as any name. Use -dev-tickets on a public server only behind the playtest gate (docs/operations/deploy.md).")
+	}
+
+	if *devCommands {
+		log.Warn("DEV COMMANDS ARE ON: dev players can grant themselves XP with \"::xp\". Saved characters can't. Development only.")
+		if !*devTickets {
+			log.Warn("-dev-commands does nothing without -dev-tickets: only dev players can use them")
+		}
 	}
 
 	// The regions tick until regionCtx ends, which is after every session has closed.

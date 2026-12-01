@@ -161,6 +161,54 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		}
 	})
 
+	t.Run("XP is saved and loaded, and a save without XP leaves it alone", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		c, lease := mustClaim(t, acc, id, world1, T0)
+		if len(c.XP) != 0 {
+			t.Fatalf("a new character has XP %v", c.XP)
+		}
+		pos := proto.Pos{X: 1, Y: 2, Z: 3}
+		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: pos, HP: persist.HPFull,
+			XP: map[string]int64{"lumberjacking": 1805, "digging": 0, "cooking": 200_000_000}})
+		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: pos, HP: persist.HPFull,
+			XP: map[string]int64{"lumberjacking": 1900, "digging": 75, "cooking": 200_000_000}})
+		// Without XP: the position changes, the XP stays.
+		write(t, world1, T0.Add(2*time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: proto.Pos{X: 4}, HP: persist.HPFull, Release: true})
+		c, lease = mustClaim(t, acc, id, world1, T0.Add(3*time.Second))
+		want := map[string]int64{"lumberjacking": 1900, "digging": 75, "cooking": 200_000_000}
+		if len(c.XP) != len(want) {
+			t.Fatalf("loaded XP %v, want %v", c.XP, want)
+		}
+		for k, v := range want {
+			if c.XP[k] != v {
+				t.Fatalf("loaded XP %v, want %v", c.XP, want)
+			}
+		}
+		// A lease-only release writes no XP.
+		write(t, world1, T0.Add(4*time.Second), persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true,
+			XP: map[string]int64{"lumberjacking": 1}})
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(5*time.Second)); c.XP["lumberjacking"] != 1900 {
+			t.Fatalf("a lease-only release wrote XP: %v", c.XP)
+		}
+	})
+
+	t.Run("a world that lost its lease can't save XP", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		_, old := mustClaim(t, acc, id, world1, T0)
+		later := T0.Add(persist.LeaseTTL + time.Second)
+		_, lease := mustClaim(t, acc, id, world2, later)
+		if lost := write(t, world1, later, persist.Save{CharacterID: id, Lease: old, Region: "r", HP: persist.HPFull,
+			XP: map[string]int64{"strength": 5000}}); len(lost) != 1 {
+			t.Fatalf("world 1's save: lost %v", lost)
+		}
+		write(t, world2, later, persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
+		if c, _ := mustClaim(t, acc, id, world1, later.Add(time.Second)); c.XP["strength"] != 0 {
+			t.Fatalf("a stale world's XP got through: %v", c.XP)
+		}
+	})
+
 	t.Run("a crashed world's lease runs out", func(t *testing.T) {
 		acc := h.NewAccount(t)
 		id := h.AddCharacter(t, acc)

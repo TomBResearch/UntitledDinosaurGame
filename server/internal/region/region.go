@@ -17,6 +17,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
 // Client is how a region sends to one connected player. The region calls both methods from its tick
@@ -90,6 +91,8 @@ type Input struct {
 	Start *proto.Pos
 	// InputJoin: the saved HP (persist.HPFull for full).
 	HP int32
+	// InputJoin: the saved XP by skill id (nil for none: a new character or a dev player).
+	XP map[string]int64
 	// InputJoin: the player's inventory and equipment, as loaded (or a new character's starting kit),
 	// which the region copies. Nil: nothing, and a saved character's items are then left as they are
 	// in the database rather than saved.
@@ -144,6 +147,13 @@ type Config struct {
 	// data/progression.json session.idle_logout_s). 0 turns it off. IdleWarnTicks before that, they get
 	// system_message(idle_warning).
 	IdleTicks, IdleWarnTicks uint32
+
+	// Skills is the skill list and XP curve (data/skills.json, data/progression.json). Required.
+	Skills *skills.Catalog
+	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
+	// devcommands.go, such as "::xp lumberjacking 500". Off by default, and never for saved
+	// characters whatever it's set to.
+	DevCommands bool
 }
 
 // Limit is a token bucket: PerMinute tokens a minute, holding at most Burst.
@@ -176,6 +186,7 @@ func ConfigFor(c *content.Content) Config {
 	hz := c.Progression.Server.TickHz
 	cfg.IdleTicks = uint32(c.Progression.Session.IdleLogoutS * hz)
 	cfg.IdleWarnTicks = uint32(c.Progression.Session.IdleWarningS * hz)
+	cfg.Skills = c.SkillSet
 	return cfg
 }
 
@@ -196,6 +207,8 @@ type Stats struct {
 	Misbehaving, TooSlow, Idle uint64
 	// Saves handed to the Saver.
 	Saves uint64
+	// XP grants that added XP, and the level-ups they caused (one per grant that raised a level).
+	XPGrants, LevelUps uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -237,6 +250,9 @@ type Region struct {
 	mEquip   proto.EquipmentChanged
 	mRefused proto.ItemRefused
 	mWorn    proto.WornChanged
+	mSkills  proto.Skills
+	mXP      proto.XPGained
+	mLevel   proto.LevelUp
 
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer
@@ -261,6 +277,8 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 	case !(cfg.ChatRadius > 0) || cfg.ChatRadius+cfg.CellSize*math.Sqrt2 > cfg.ViewRadius:
 		return nil, fmt.Errorf("region %s: chat radius %v m must be above 0 and at most the view radius less a cell diagonal (%.1f m)",
 			rf.ID, cfg.ChatRadius, cfg.ViewRadius-cfg.CellSize*math.Sqrt2)
+	case cfg.Skills == nil:
+		return nil, fmt.Errorf("region %s: no skills", rf.ID)
 	case len(rf.PlayerSpawns) == 0:
 		return nil, fmt.Errorf("region %s: no player spawns", rf.ID)
 	case cfg.IdleTicks > 0 && (cfg.IdleWarnTicks == 0 || cfg.IdleWarnTicks >= cfg.IdleTicks || cfg.IdleWarnTicks/uint32(cfg.TickHz) > math.MaxUint16):
@@ -367,8 +385,11 @@ func (r *Region) join(in Input) {
 	e.client = in.Client
 	e.character, e.lease = in.Character, in.Lease
 	e.hp = in.HP
+	e.skills = skills.NewSet(r.cfg.Skills)
 	if in.Character == "" {
 		e.hp = persist.HPFull
+	} else {
+		e.skills.Load(in.XP)
 	}
 	// savedPos and savedHP are what the database has, so a save is only needed once something
 	// changes. A player put at a spawn point is saved at the first chance.
@@ -389,9 +410,11 @@ func (r *Region) join(in Input) {
 	e.invalidTokens.fill(r.cfg.InvalidLimit, r.tick, r.ticksPerMinute)
 	r.sessions[in.Session] = e.id
 
-	// welcome first, then everything in view (which includes the player itself).
+	// welcome first, then your skills, then everything in view (which includes the player itself).
 	r.mWelcome = proto.Welcome{Entity: uint32(e.id), Region: r.id, ServerTick: r.tick, TickHz: uint8(r.cfg.TickHz)}
 	e.out = mustAppend(e.out, &r.mWelcome)
+	r.mSkills.XP = e.skills.AppendXP(r.mSkills.XP[:0])
+	e.out = mustAppend(e.out, &r.mSkills)
 	r.joinItems(e, in.Items)
 	r.grid.insert(r, e)
 }
@@ -431,17 +454,19 @@ func (r *Region) save(e *entity, release bool) {
 		return
 	}
 	pos := quantise(e.pos)
-	if !release && pos == e.savedPos && e.hp == e.savedHP && e.items.Version() == e.savedItems {
+	if !release && pos == e.savedPos && e.hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems {
 		return
 	}
-	e.savedPos, e.savedHP, e.savedItems = pos, e.hp, e.items.Version()
-	var items []byte
-	if e.hasItems {
-		items = e.items.Marshal()
+	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: e.hp, Release: release}
+	if e.xpChanged {
+		sv.XP = e.skills.Saved()
 	}
+	if e.hasItems {
+		sv.Items = e.items.Marshal()
+	}
+	e.savedPos, e.savedHP, e.xpChanged, e.savedItems = pos, e.hp, false, e.items.Version()
 	r.Stats.Saves++
-	r.cfg.Saver.Enqueue(persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: e.hp, Items: items,
-		Release: release})
+	r.cfg.Saver.Enqueue(sv)
 }
 
 // timers runs the per-player timers: the idle warning and logout, and periodic saves.
@@ -548,6 +573,9 @@ func (r *Region) chat(e *entity, m *proto.ChatSay) {
 	}
 	text := chat.Clean(r.chatRunes[:0], m.Text)
 	r.chatRunes = text
+	if r.devCommand(e, text) {
+		return
+	}
 	switch {
 	case len(text) == 0:
 		r.Stats.ChatEmpty++

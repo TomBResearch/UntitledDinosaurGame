@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://screens/game/game.gd" id="1_game"]
 [ext_resource type="Script" path="res://world/entity_manager.gd" id="2_entities"]
@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://ui/chat/chat_box.tscn" id="5_chat"]
 [ext_resource type="PackedScene" path="res://ui/inventory/inventory_panel.tscn" id="6_inventory"]
 [ext_resource type="PackedScene" path="res://ui/equipment/equipment_panel.tscn" id="7_equipment"]
+[ext_resource type="PackedScene" path="res://ui/skills/skills_panel.tscn" id="8_skills"]
+[ext_resource type="Script" path="res://ui/skills/xp_drops.gd" id="9_drops"]
 
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial"]
 transparency = 1
@@ -107,6 +109,19 @@ text = "Characters"
 
 [node name="ChatBox" parent="Hud" instance=ExtResource("5_chat")]
 
+[node name="XPDrops" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -330.0
+offset_top = 44.0
+offset_right = -12.0
+offset_bottom = 160.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("9_drops")
+
 [node name="Items" type="VBoxContainer" parent="Hud"]
 anchors_preset = 3
 anchor_left = 1.0
@@ -132,6 +147,11 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 8
 
+[node name="SkillsPanel" parent="Hud/Items" instance=ExtResource("8_skills")]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+
 [node name="Tabs" type="HBoxContainer" parent="Hud/Items"]
 layout_mode = 2
 mouse_filter = 2
@@ -149,6 +169,12 @@ layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 text = "Equipment"
+
+[node name="Skills" type="Button" parent="Hud/Items/Tabs"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Skills"
 
 [node name="Overlay" type="CenterContainer" parent="Hud"]
 visible = false

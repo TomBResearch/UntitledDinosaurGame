@@ -19,6 +19,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
 // Progression is data/progression.json.
@@ -70,6 +71,8 @@ type Content struct {
 	Progression Progression
 	Skills      []Skill
 	XP          *progression.Table
+	// SkillSet is the skills in file order with the XP table: what each player's XP is kept in.
+	SkillSet *skills.Catalog
 	// ChatFilter is built from data/chat_filter.json.
 	ChatFilter *chat.Filter
 	// NameFilter is built from data/name_filter.json (and the chat word list): character names.
@@ -101,13 +104,13 @@ func Load(dir string) (*Content, error) {
 	if err := c.readJSON(dir, "progression.json", &c.Progression); err != nil {
 		problems = append(problems, err)
 	}
-	var skills struct {
+	var skillsFile struct {
 		Skills []Skill `json:"skills"`
 	}
-	if err := c.readJSON(dir, "skills.json", &skills); err != nil {
+	if err := c.readJSON(dir, "skills.json", &skillsFile); err != nil {
 		problems = append(problems, err)
 	}
-	c.Skills = skills.Skills
+	c.Skills = skillsFile.Skills
 	var filter ChatFilterFile
 	if err := c.readJSON(dir, "chat_filter.json", &filter); err != nil {
 		problems = append(problems, err)
@@ -184,6 +187,15 @@ func Load(dir string) (*Content, error) {
 	var itemProblems []error
 	c.Items, itemProblems = item.NewCatalog(items, seen, p.MaxLevel)
 	problems = append(problems, itemProblems...)
+	if table != nil && len(problems) == 0 {
+		ids := make([]string, len(c.Skills))
+		for i, s := range c.Skills {
+			ids[i] = s.ID
+		}
+		if c.SkillSet, err = skills.NewCatalog(ids, table); err != nil {
+			problems = append(problems, fmt.Errorf("skills.json: %w", err))
+		}
+	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)
 	problems = append(problems, regionProblems...)

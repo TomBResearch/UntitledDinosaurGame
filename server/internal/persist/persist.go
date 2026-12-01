@@ -1,6 +1,6 @@
 // Package persist is a world server's side of saving characters (docs/architecture/world-server.md,
 // "Saving characters", and ADR 0017): taking and keeping the online lease, loading a character on
-// join, and writing its position, region and HP.
+// join, and writing its position, region, HP and XP.
 //
 // Store is the database. The world talks to Postgres directly (pgpersist), as the restricted
 // udg_world role; MemStore is the same rules in memory, for fast tests. persisttest runs one contract
@@ -37,6 +37,8 @@ type Character struct {
 	Pos *proto.Pos
 	// HP is the saved HP, or HPFull.
 	HP int32
+	// XP is the saved XP by skill id. Skills without any XP may be missing; nil for none at all.
+	XP map[string]int64
 	// Items are the inventory and equipment as the item module saves them (item.Holder.Marshal), or
 	// nil if they never have been: the character then starts with the starting kit.
 	Items []byte
@@ -63,12 +65,15 @@ type Save struct {
 	Region string
 	Pos    proto.Pos
 	HP     int32
+	// XP is every skill's XP by id, or nil if no XP changed since the last save (it's left as it is).
+	// The region hands over a fresh map that nothing else touches.
+	XP map[string]int64
 	// Items are the inventory and equipment (item.Holder.Marshal), or nil to leave them as they are.
 	Items []byte
 	// Release ends the lease after saving: the character is offline.
 	Release bool
-	// LeaseOnly releases the lease without writing Region, Pos, HP or Items: a lease taken for a player who
-	// then never joined a region (the world was stopping).
+	// LeaseOnly releases the lease without writing Region, Pos, HP, XP or Items: a lease taken for a
+	// player who then never joined a region (the world was stopping).
 	LeaseOnly bool
 }
 

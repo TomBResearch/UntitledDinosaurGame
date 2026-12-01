@@ -65,6 +65,9 @@ func samples() []sample {
 			{Slot: EquipSlotLegs, ItemID: "pelt_loincloth", Qty: 1}, {Slot: EquipSlotAmmo}}}}},
 		{"item_refused", []Message{&ItemRefused{Reason: ItemRefusalLevelTooLow, Skill: "strength", Level: 100}}},
 		{"worn_changed", []Message{&WornChanged{Entity: 9, Worn: []string{"pelt_loincloth"}}}},
+		{"skills", []Message{&Skills{XP: []uint32{0, 75, 6387165, 200_000_000}}}},
+		{"skills_empty", []Message{&Skills{}}},
+		{"xp_gained_level_up", []Message{&XPGained{Skill: 6, Amount: 25, XP: 1830}, &LevelUp{Skill: 6, Level: 10}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},

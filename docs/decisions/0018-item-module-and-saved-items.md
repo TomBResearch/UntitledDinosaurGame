@@ -14,7 +14,7 @@ Two choices:
 
 **`server/internal/item` is the only code that changes a container.** A `Holder` is a plain value (two fixed arrays of `{item definition, quantity}`), and every operation (move, equip, unequip, add, remove) copies the containers, makes the whole change on the copy, and commits it only if every step succeeded. The commit compares the copy with the original to mark the slots that changed (sent to the client) and bump a version (so the region knows to save). Items are only created by `Add` and destroyed by `Remove`, each with a `Reason` and an optional `Ledger` hook (where audit rows will go). The invariant test and its fuzz target check, after every one of thousands of random operations, that counts only change through those two, and that a failed operation changes nothing.
 
-**Items are saved as one `jsonb` value, `characters.items`** (migration `0003_items.sql`), written with the rest of the character's save in the same `UPDATE`:
+**Items are saved as one `jsonb` value, `characters.items`** (migration `0004_items.sql`), written with the rest of the character's save in the same `UPDATE`:
 
 ```json
 {"inventory": [{"slot": 0, "item": "shells", "qty": 250}],

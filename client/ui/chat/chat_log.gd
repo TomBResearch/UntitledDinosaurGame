@@ -17,6 +17,8 @@ class Line:
 	var role: Proto.Role = Proto.Role.NORMAL
 	## The line is from you.
 	var is_self: bool = false
+	## Good news from the game (a level-up), shown in its own colour. Only for game messages.
+	var is_notice: bool = false
 	## A game line that isn't a warning (examine text): shown plainly rather than in red.
 	var is_info: bool = false
 
@@ -88,6 +90,11 @@ static func system_text(key: Proto.SystemKey, seconds: int = 0) -> String:
 		Proto.SystemKey.SHUTDOWN_WARNING:
 			return "The world is restarting in %s. Your progress will be saved." % duration_text(seconds)
 	return "(unknown game message %d)" % key
+
+
+## The chat line for reaching a new level.
+static func level_up_text(skill_name: String, level: int) -> String:
+	return "Congratulations! You've reached level %d in %s." % [level, skill_name]
 
 
 ## A countdown in words: "1 minute", "2 minutes", "90 seconds", "1 second".

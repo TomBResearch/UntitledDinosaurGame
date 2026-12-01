@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x6ceae9b7
+const ProtocolHash uint32 = 0x6a2062b7
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -39,6 +39,9 @@ const (
 	MsgChat             MsgID = 70
 	MsgKick             MsgID = 71
 	MsgSystemMessage    MsgID = 72
+	MsgSkills           MsgID = 73
+	MsgXPGained         MsgID = 74
+	MsgLevelUp          MsgID = 75
 	MsgInventoryChanged MsgID = 80
 	MsgEquipmentChanged MsgID = 81
 	MsgItemRefused      MsgID = 82
@@ -78,6 +81,12 @@ func (id MsgID) String() string {
 		return "kick"
 	case MsgSystemMessage:
 		return "system_message"
+	case MsgSkills:
+		return "skills"
+	case MsgXPGained:
+		return "xp_gained"
+	case MsgLevelUp:
+		return "level_up"
 	case MsgInventoryChanged:
 		return "inventory_changed"
 	case MsgEquipmentChanged:
@@ -123,6 +132,12 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 1, true
 	case MsgSystemMessage:
 		return FromServer, 3, true
+	case MsgSkills:
+		return FromServer, 321, true
+	case MsgXPGained:
+		return FromServer, 11, true
+	case MsgLevelUp:
+		return FromServer, 2, true
 	case MsgInventoryChanged:
 		return FromServer, 1651, true
 	case MsgEquipmentChanged:
@@ -167,6 +182,12 @@ func newMessage(id MsgID) Message {
 		return &Kick{}
 	case MsgSystemMessage:
 		return &SystemMessage{}
+	case MsgSkills:
+		return &Skills{}
+	case MsgXPGained:
+		return &XPGained{}
+	case MsgLevelUp:
+		return &LevelUp{}
 	case MsgInventoryChanged:
 		return &InventoryChanged{}
 	case MsgEquipmentChanged:
@@ -780,6 +801,80 @@ func (m *SystemMessage) decode(d *decoder) {
 
 // MessageID returns MsgSystemMessage.
 func (*SystemMessage) MessageID() MsgID { return MsgSystemMessage }
+
+// Your XP in every skill, sent once when you join, straight after welcome. One entry per skill in
+// data/skills.json, in file order (the content hash in hello makes sure the client has the same
+// list). Levels are worked out from XP with the curve in data/progression.json.
+type Skills struct {
+	XP []uint32
+}
+
+func (m *Skills) encode(e *encoder) {
+	if e.listLen(len(m.XP), 64) {
+		for i := range m.XP {
+			e.u32(m.XP[i])
+		}
+	}
+}
+
+func (m *Skills) decode(d *decoder) {
+	if n := d.listLen(64); n > 0 {
+		m.XP = make([]uint32, n)
+		for i := range m.XP {
+			m.XP[i] = d.u32()
+		}
+	}
+}
+
+// MessageID returns MsgSkills.
+func (*Skills) MessageID() MsgID { return MsgSkills }
+
+// You gained XP in a skill. Sent only to you.
+type XPGained struct {
+	// The skill's index in data/skills.json.
+	Skill uint8
+	// The XP added: less than was earned if it reached the 200,000,000 cap.
+	Amount uint32
+	// The skill's new total XP.
+	XP uint32
+}
+
+func (m *XPGained) encode(e *encoder) {
+	e.u8(m.Skill)
+	e.u32(m.Amount)
+	e.u32(m.XP)
+}
+
+func (m *XPGained) decode(d *decoder) {
+	m.Skill = d.u8()
+	m.Amount = d.u32()
+	m.XP = d.u32()
+}
+
+// MessageID returns MsgXPGained.
+func (*XPGained) MessageID() MsgID { return MsgXPGained }
+
+// You reached a new level in a skill (one message even if a gain was worth several levels). Sent
+// only to you, straight after its xp_gained.
+type LevelUp struct {
+	// The skill's index in data/skills.json.
+	Skill uint8
+	// The new level.
+	Level uint8
+}
+
+func (m *LevelUp) encode(e *encoder) {
+	e.u8(m.Skill)
+	e.u8(m.Level)
+}
+
+func (m *LevelUp) decode(d *decoder) {
+	m.Skill = d.u8()
+	m.Level = d.u8()
+}
+
+// MessageID returns MsgLevelUp.
+func (*LevelUp) MessageID() MsgID { return MsgLevelUp }
 
 // Inventory slots that changed. Just after welcome it holds every slot with something in it; the
 // client starts from an empty inventory.
