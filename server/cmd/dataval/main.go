@@ -2,6 +2,8 @@
 //
 //	go run ./cmd/dataval -data ../data                          # validate only
 //	go run ./cmd/dataval -data ../data -emit-client ../client/data
+//	go run ./cmd/dataval -data ../data -check-wiki ../wiki      # fail if a generated wiki table is stale
+//	go run ./cmd/dataval -data ../data -emit-wiki ../wiki       # rewrite the generated wiki tables
 package main
 
 import (
@@ -15,6 +17,8 @@ import (
 func main() {
 	dataDir := flag.String("data", "../data", "the data/ directory")
 	emitClient := flag.String("emit-client", "", "if set, write the client-safe data to this directory")
+	emitWiki := flag.String("emit-wiki", "", "if set, rewrite the generated tables in this wiki/ directory")
+	checkWiki := flag.String("check-wiki", "", "if set, fail if the generated tables in this wiki/ directory are stale")
 	flag.Parse()
 
 	c, err := content.Load(*dataDir)
@@ -25,6 +29,27 @@ func main() {
 	if *emitClient != "" {
 		if err := c.EmitClient(*emitClient); err != nil {
 			fmt.Fprintf(os.Stderr, "emit client data: %v\n", err)
+			os.Exit(1)
+		}
+	}
+	if *emitWiki != "" {
+		changed, err := c.EmitWiki(*emitWiki)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "emit wiki tables: %v\n", err)
+			os.Exit(1)
+		}
+		for _, name := range changed {
+			fmt.Printf("wrote %s/%s\n", *emitWiki, name)
+		}
+	}
+	if *checkWiki != "" {
+		stale, err := c.StaleWiki(*checkWiki)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "check wiki tables: %v\n", err)
+			os.Exit(1)
+		}
+		if len(stale) > 0 {
+			fmt.Fprintf(os.Stderr, "generated wiki tables are stale in %v: run tools/emit-wiki.sh and commit the result\n", stale)
 			os.Exit(1)
 		}
 	}

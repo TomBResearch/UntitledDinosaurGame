@@ -42,7 +42,7 @@ Each `Region.Step()` runs these steps in order:
 5. **Interest:** entities that crossed a cell boundary move cells, with their enter and leave events.
 6. **Flush:** each player with anything queued gets one frame. A player whose queue is full is removed afterwards (its `entity_leave` goes out with the next tick).
 
-Within a tick a player's frame is in event order: `chat` and `system_message` from step 1, `path_started` and `path_stopped` from steps 2–3, the idle warning from step 4, then `entity_enter` and `entity_leave`. An entity that comes into view in the same tick as it starts a path arrives as one `entity_enter` carrying that path.
+Within a tick a player's frame is in event order: `chat` and `system_message` from step 1, `path_started` and `path_stopped` from steps 2–3, the idle warning from step 4, then `entity_enter` and `entity_leave`. `xp_gained` and `level_up` go where the grant happened (a dev command in step 1; skilling, when it arrives, in its own step). An entity that comes into view in the same tick as it starts a path arrives as one `entity_enter` carrying that path.
 
 **The loop** (`Region.Run`) steps at `1 s / tick_hz`. A tick that finishes late is followed straight away by the next, so the simulation catches up; a tick over the 10 ms budget is logged. Exporting tick time as a metric comes with `/metrics`.
 
@@ -180,14 +180,14 @@ A whole-region "shout" may come later ([open questions](../open-questions.md), S
 
 The code: `server/internal/persist` (the saver, the store interface and an in-memory store for tests) and `server/internal/persist/pgpersist` (Postgres). How the world reaches the database, and why: [ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md).
 
-**What's saved** (M1): the region, the position (whole centimetres, like the protocol) and HP. HP is stored as null for full; nothing changes it until combat (M3), which also defines maximum HP. Skills, items, the bank and quests join the save as their milestones arrive. Dev players (`-dev-tickets`) are never saved, and a world with no database runs fine for them.
+**What's saved:** the region, the position (whole centimetres, like the protocol), HP and XP. HP is stored as null for full; nothing changes it until combat (M3), which also defines maximum HP. XP is saved per skill in `character_skills`, only when some XP changed since the last save, and then every skill's at once ([XP and levels](#xp-and-levels)). Items, the bank and quests join the save as their milestones arrive. Dev players (`-dev-tickets`) are never saved, and a world with no database runs fine for them.
 
 **Joining** with a join ticket, in the connection's goroutine (never a region's):
 1. The world takes the character's **online lease** and loads it, in one transaction that locks every row of the account. It refuses with `kick(already_online)` if any of the account's characters holds an unexpired lease, on any world, so an account has one character online even if the API issued two tickets at once. A character that isn't the ticket's account's, or is deleted, gets `kick(bad_ticket)`; a database error, `kick(unavailable)`.
 2. The player joins the region they were saved in, at their saved position snapped onto its navmesh (within 5 m). A new character, a saved region this world doesn't have, or a position off the mesh starts at a `player_spawns` point.
 
 **Saving:**
-- **Periodically:** each player is checked every 60 s from when they joined (`region.Config.SaveEvery`), so saves are spread out, and saved only if their position or HP changed. A new character is saved at the first check.
+- **Periodically:** each player is checked every 60 s from when they joined (`region.Config.SaveEvery`), so saves are spread out, and saved only if their position, HP or XP changed. A new character is saved at the first check.
 - **On leaving the region, for any reason:** logging out, closing the tab, a dropped connection, the idle logout, a kick, too slow, and shutdown. That save is where the player stands, mid-walk included, and it releases the lease.
 - **Never on the tick:** the region hands the save to the saver (`persist.Saver.Enqueue`), which never blocks. The saver keeps the newest unsaved state of each character in memory and writes them from its own goroutine, as one transaction per batch. If the database fails, the saves stay queued (a newer save replaces an older one, and a release is never lost) and are tried again every 2 s. `TestTheTickNeverWaitsForTheDatabase` steps a region with 20 players walking and leaving while the database is stuck.
 - Every save also records `last_played_at`, which the API shows in the character list.
@@ -199,6 +199,28 @@ The code: `server/internal/persist` (the saver, the store interface and an in-me
 - **A stalled world:** if a world stops renewing for over 60 s and another world takes a character, the stalled world's saves for it change nothing. When it next renews or saves, it learns the lease is gone and disconnects the player with `kick(already_online)`.
 
 **Not yet:** saving right away on a region transfer, a bank deposit or withdrawal, and quest completion (those features don't exist yet).
+
+## XP and levels
+
+[progression.md](../design/progression.md) has the design. The code: `server/internal/progression` (the XP table from `data/progression.json`), `server/internal/skills` (the skill list and each player's XP) and `server/internal/region/skills.go` (the region's side).
+
+- **XP is stored, levels are worked out from it.** A player's `skills.Set` holds XP per skill (indexed as in `data/skills.json`) and the level each gives. XP is capped at `max_xp` (200,000,000) and levels at `max_level` (100); XP keeps counting past level 100.
+- **The region's API for other systems**, all on the tick goroutine:
+  - `grantXP(e, skill, amount)` adds XP (gathering and processing in M2, combat in M3, quests later). If it added any, the player gets `xp_gained` (skill, amount added, new total) in this tick's frame, then `level_up` (skill, new level) if the level rose: one per grant, even if it was worth several levels. Nothing is sent for a grant that adds nothing (0, negative, or at the cap). It returns a `skills.Gain` (from and to levels), so a caller can react to a level-up itself.
+  - `levelOf(e, "strength")` is the player's level in a skill, for requirements (equipping an item, using a node). `totalLevel(e)` is the sum of every level.
+  - `Stats.XPGrants` and `Stats.LevelUps` count them.
+- **On joining** the player gets `skills` (every skill's XP, in `data/skills.json` order) straight after `welcome`. The client works levels out with the same curve, for display only.
+- **Saving:** a grant marks the player's XP changed; the next periodic save (or leaving) writes every skill's XP. Saved XP for a skill no longer in `data/skills.json` stays in the database but is ignored, and saved XP over `max_xp` loads as `max_xp`.
+- **Combat level** isn't built: how it's worked out is [an open question](../open-questions.md#combat).
+- **Tests** (`internal/skills`, `internal/region/skills_test.go`, `internal/content/wiki_test.go`): the curve against the design table, caps, every level from 2 to 100 announced exactly once, saving only when XP changed, and the wiki table being current.
+
+### Dev commands
+
+For trying features before what drives them exists, `cmd/world -dev-commands` lets **dev players** (dev tickets) type commands in chat. A saved character (a real join ticket) can never use them, whatever the flag says, and dev players are never saved, so nothing they do lasts. A command line isn't chat: nobody hears it. Unknown or malformed commands do nothing. Never turn it on in production; it isn't a staff tool (staff commands are checked by rank, [security.md](security.md)).
+
+| Command | Does |
+|---|---|
+| `::xp <skill id or all> <amount>` | Grants XP, for example `::xp lumberjacking 500` |
 
 ## Shutdown
 

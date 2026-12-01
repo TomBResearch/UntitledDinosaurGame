@@ -20,18 +20,19 @@ Rows marked *(planned)* don't exist yet.
 | `core/launch_options.gd` | Name, server URL and dev aids from the web query string or desktop arguments |
 | `core/appearance_catalog.gd` | `AppearanceCatalog`: the appearance choices from `data/appearance.json` (names, colours, body sizes), stepping through them and random looks |
 | `core/json_read.gd` | `JsonRead`: typed reads from parsed JSON with fallbacks |
+| `core/progression.gd`, `core/player_skills.gd` | `Progression`: the XP curve from `data/progression.json`. `PlayerSkills`: the skill list from `data/skills.json` and your XP in each, as the server sent it, with levels, progress and hover text worked out for display ([Skills](#skills)) |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
 | `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures, nodes and ground items |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* HUD, inventory, equipment, skills, bank, dialogue, context menu, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/skills/`: the `SkillsPanel` scene and `XPDrops`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* HUD, inventory, equipment, bank, dialogue, context menu, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
 | `tools/export_region.gd` | Editor script that exports region data for the server |
 | `data/` | **Generated** from `data/` by `dataval -emit-client` (ignored by git). `content_hash.txt` goes in `hello`. |
-| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks). `tests/helpers/` has a fake game API transport. |
+| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, skills). `tests/helpers/` has a fake game API transport. |
 
 ## Platform session
 
@@ -84,7 +85,7 @@ How the pieces fit, as built in the M0 client core task. The wire rules are in [
 ### Connecting
 
 - `NetClient.connect_to_world(url, "dev:<name>")` opens the `WebSocketPeer`. When it's open the client sends `hello` (`Proto.PROTOCOL_HASH`, the ticket, `res://data/content_hash.txt` and the project version).
-- Every server frame goes through `Proto.decode(frame, FROM_SERVER)` and comes out as typed signals: `welcomed`, `entity_entered`, `entity_left`, `path_started`, `path_stopped`, `chat_received`, `system_message_received` and `kicked`. A frame that fails to decode, or a text frame, closes the connection with status 1002. Nothing is hand-encoded.
+- Every server frame goes through `Proto.decode(frame, FROM_SERVER)` and comes out as typed signals: `welcomed`, `skills_received`, `entity_entered`, `entity_left`, `path_started`, `path_stopped`, `chat_received`, `system_message_received`, `xp_gained`, `levelled_up` and `kicked`. A frame that fails to decode, or a text frame, closes the connection with status 1002. Nothing is hand-encoded.
 - Frames still waiting when the socket closes are read first, because a `kick` is often in the same poll as the close.
 - Pings: four a second apart after `welcome` so the clock settles quickly (the server allows a burst of 3 and then 1 a second), then one every 5 s.
 - Kicks: `refresh` shows "please refresh the page" (with a Refresh button that reloads it on the web); `shutdown` shows "The world is restarting." with Reconnect; `bad_ticket` goes back to the name box with a message; `misbehaving` shows an error with Reconnect. A close without a kick shows "Lost the connection" with Reconnect.
@@ -126,6 +127,17 @@ Local chat as the client shows it. The rules (40 m, the rate limit, cleaning, th
 - **Typing:** Enter opens a one-line input; Enter sends (an empty or all-space line just closes it) and Esc cancels. The input is capped at `chat.max_chars` from `data/progression.json` (120), which Godot counts in code points like the server does; the server still checks. While the input is open, keys go to it and the camera ignores the arrow keys. Clicks on the game still walk: a click takes the focus away, so the input takes it straight back.
 - **Speech bubble** (`SpeechBubble`, a `Label3D` on the player view): your latest line over your head for 5 s, in yellow with a dark outline, word-wrapped at 420 px, at a fixed size on screen so it reads at any camera distance. A new line replaces it. It's a child of the player's view, so it follows them and goes when they leave view. `Label3D` doesn't parse BBCode either.
 - **Emoji** arrive and are sent fine, but the default font has no emoji, so they show as a box in the chat box and as nothing in a bubble. An emoji fallback font is a later job.
+
+### Skills
+
+What the player sees of [XP and levels](world-server.md#xp-and-levels). The server owns XP and levels; the client only shows them.
+
+- **`PlayerSkills`** keeps your XP per skill from `skills` (on joining) and `xp_gained`, and works out each level, the progress through it and the total level with `Progression`, the same curve as the server's.
+- **Skills panel** (`ui/skills/skills_panel.tscn`, `SkillsPanel`), opened and closed with the HUD's Skills button (bottom right): every skill in `data/skills.json` order in two columns, each with its level and a thin progress bar, and the total level. Hovering a skill shows its XP, the XP for the next level and how much is left ("Maximum level" at 100). It's its own scene so it can join the inventory and equipment panels in one tabbed window later.
+- **XP drops** (`XPDrops`, top right): "+25 Lumberjacking XP" for each `xp_gained`, rising and fading over 1.6 s. Drops that arrive together stack instead of overlapping.
+- **Level-ups** go in the chat box as a green game line: "Congratulations! You've reached level 10 in Lumberjacking." (`ChatLog.level_up_text`).
+- **Trying it locally:** start the world with `-dev-tickets -dev-commands` and type `::xp lumberjacking 1830` in chat as a dev player ([world-server.md](world-server.md#dev-commands)).
+- **Tests** (`tests/test_skills.gd`, `test_progression.gd`): skills from data, levels, progress and hover text at level 10 and 100, the panel, drops, the level-up line, the net signals, and the game screen putting them together.
 
 ### Launch options and dev aids
 

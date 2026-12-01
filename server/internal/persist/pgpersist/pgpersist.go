@@ -5,6 +5,8 @@ package pgpersist
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -76,6 +78,9 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 		case online:
 			return persist.ErrOnline
 		}
+		if out.XP, err = loadXP(ctx, tx, c.CharacterID); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, "UPDATE characters SET online_world_id = $2, lease_until = $3, lease_id = $4 WHERE id = $1",
 			c.CharacterID, c.World, c.Until, c.Lease)
 		return err
@@ -84,6 +89,28 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 		return persist.Character{}, err
 	}
 	return out, nil
+}
+
+// loadXP reads a character's XP by skill id (nil if it has none).
+func loadXP(ctx context.Context, tx pgx.Tx, characterID string) (map[string]int64, error) {
+	rows, err := tx.Query(ctx, "SELECT skill, xp FROM character_skills WHERE character_id = $1", characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var xp map[string]int64
+	for rows.Next() {
+		var skill string
+		var v int64
+		if err := rows.Scan(&skill, &v); err != nil {
+			return nil, err
+		}
+		if xp == nil {
+			xp = map[string]int64{}
+		}
+		xp[skill] = v
+	}
+	return xp, rows.Err()
 }
 
 // hp is HP for the database: null for full.
@@ -99,7 +126,19 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		lost = lost[:0]
 		b := &pgx.Batch{}
-		for _, sv := range saves {
+		xpQueued := make([]bool, len(saves))
+		for i, sv := range saves {
+			// XP first: the character update below may release the lease this checks. A save for a
+			// lease the world doesn't hold writes no XP either.
+			if sv.XP != nil && !sv.LeaseOnly {
+				skills, xp := xpColumns(sv.XP)
+				b.Queue(`INSERT INTO character_skills (character_id, skill, xp)
+					SELECT c.id, s.skill, s.xp FROM characters c, unnest($4::text[], $5::bigint[]) AS s (skill, xp)
+					WHERE c.id = $1 AND c.lease_id = $2 AND c.online_world_id = $3
+					ON CONFLICT (character_id, skill) DO UPDATE SET xp = excluded.xp`,
+					sv.CharacterID, sv.Lease, world, skills, xp)
+				xpQueued[i] = true
+			}
 			var leaseUntil *time.Time
 			if !sv.Release {
 				leaseUntil = &until
@@ -123,7 +162,13 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 				sv.Region, sv.Pos.X, sv.Pos.Y, sv.Pos.Z, hp(sv.HP), now)
 		}
 		res := tx.SendBatch(ctx, b)
-		for _, sv := range saves {
+		for i, sv := range saves {
+			if xpQueued[i] {
+				if _, err := res.Exec(); err != nil {
+					_ = res.Close()
+					return err
+				}
+			}
 			tag, err := res.Exec()
 			if err != nil {
 				_ = res.Close()
@@ -139,6 +184,17 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 		return nil, err
 	}
 	return lost, nil
+}
+
+// xpColumns splits XP by skill into two parallel arrays, sorted by skill so writes lock rows in a
+// steady order.
+func xpColumns(xp map[string]int64) ([]string, []int64) {
+	skills := slices.Sorted(maps.Keys(xp))
+	values := make([]int64, len(skills))
+	for i, s := range skills {
+		values[i] = xp[s]
+	}
+	return skills, values
 }
 
 func (s *Store) Renew(ctx context.Context, world int, leases []string, until time.Time) ([]string, error) {

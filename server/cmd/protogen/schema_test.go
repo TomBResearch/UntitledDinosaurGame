@@ -129,7 +129,7 @@ func TestSchemaErrors(t *testing.T) {
 }
 
 func TestCamel(t *testing.T) {
-	for in, want := range map[string]string{"type_id": "TypeID", "hp": "HP", "path_started": "PathStarted", "tick_hz": "TickHz"} {
+	for in, want := range map[string]string{"type_id": "TypeID", "hp": "HP", "path_started": "PathStarted", "tick_hz": "TickHz", "xp_gained": "XPGained"} {
 		if got := camel(in); got != want {
 			t.Errorf("camel(%q) = %q, want %q", in, got, want)
 		}

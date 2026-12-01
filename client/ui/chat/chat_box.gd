@@ -16,6 +16,7 @@ const NAME_COLOR := Color(0.55, 0.82, 1.0)
 const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
 const BADGE_COLOR := Color(1.0, 0.6, 0.3)
 const SYSTEM_COLOR := Color(1.0, 0.55, 0.5)
+const NOTICE_COLOR := Color(0.55, 1.0, 0.45)
 
 var chat_log := ChatLog.new()
 var is_open: bool = false
@@ -50,6 +51,13 @@ func add_chat(speaker: String, text: String, role: Proto.Role, from_self: bool) 
 ## Adds a line of game text (system_message).
 func add_system(text: String) -> void:
 	_add(ChatLog.Line.new("", text, Proto.Role.NORMAL, false))
+
+
+## Adds a line of good news from the game (a level-up).
+func add_notice(text: String) -> void:
+	var line := ChatLog.Line.new("", text, Proto.Role.NORMAL, false)
+	line.is_notice = true
+	_add(line)
 
 
 ## What the log shows, as plain text (for tests).
@@ -123,7 +131,7 @@ func _draw_line(line: ChatLog.Line, first: bool) -> void:
 	if not first:
 		_view.newline()
 	if line.is_system():
-		_view.push_color(SYSTEM_COLOR)
+		_view.push_color(NOTICE_COLOR if line.is_notice else SYSTEM_COLOR)
 		_view.add_text(line.text)
 		_view.pop()
 		return

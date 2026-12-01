@@ -185,7 +185,7 @@ func (s *session) handshake() bool {
 }
 
 // claim takes the character's online lease and loads it into join: where it was saved, if that's a
-// region this world has, and its HP. A refusal kicks the player.
+// region this world has, its HP and its XP. A refusal kicks the player.
 func (s *session) claim(who joiner, join *region.Input) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), s.srv.cfg.ClaimTimeout)
 	c, lease, err := s.srv.cfg.Saver.Claim(ctx, who.accountID, who.characterID)
@@ -205,7 +205,7 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 		return false
 	}
 	s.character, s.lease = who.characterID, lease
-	join.Character, join.Lease, join.HP = who.characterID, lease, c.HP
+	join.Character, join.Lease, join.HP, join.XP = who.characterID, lease, c.HP, c.XP
 	if r, ok := s.srv.regions[c.Region]; ok && c.Pos != nil {
 		s.region, join.Start = r, c.Pos
 	}

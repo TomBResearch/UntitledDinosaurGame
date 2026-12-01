@@ -86,14 +86,14 @@ Postgres 17. The migrations are numbered SQL files in [`server/migrations/`](../
 
 Every time is written from the writer's own clock (the API's, or the world's for saves and leases), never by `now()` in SQL, so tests control time.
 
-**Two roles** ([ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md)): the API logs in as `udg`, which owns everything. The world servers log in as `udg_world`, which can read a character's id, account, deletion time, region, position, HP and lease, and the world ids, and update only region, position, HP, `last_played_at` and the lease. The API sets `udg_world`'s password from `WORLD_DB_PASSWORD` each time it starts. A migration that adds a column the world needs must grant it.
+**Two roles** ([ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md)): the API logs in as `udg`, which owns everything. The world servers log in as `udg_world`, which can read a character's id, account, deletion time, region, position, HP and lease, and the world ids, and update only region, position, HP, `last_played_at` and the lease. It can also read, add and change a character's XP in `character_skills` (migration 0003), but not delete those rows or move them to another character or skill. The API sets `udg_world`'s password from `WORLD_DB_PASSWORD` each time it starts. A migration that adds a column the world needs must grant it.
 
 | Table | Columns |
 |---|---|
 | `worlds` | id, name, premium_only, max_players, ws_path. Seeded by the first migration: World 1 (free) and World 2 (premium only), 1,000 players each. |
 | `characters` | id (uuid), account_id, slot (1–3; one live character per slot), name, appearance (jsonb), region, pos_x, pos_y, pos_z (centimetres in the region; null until first saved), hp (null for full), created_at, last_played_at, renamed_at, deleted_at (soft delete), online_world_id, lease_until, lease_id (the lease's token) |
 | `character_names` | name_lower (the key: unique ignoring case), character_id, held_until (null for a current name) |
-| `character_skills` | character_id, skill, xp (bigint). Levels are derived from XP. |
+| `character_skills` | character_id, skill, xp (bigint). Levels are derived from XP. The world writes it when it saves a character ([world-server.md](world-server.md#xp-and-levels)); the API reads it for the total level. A skill with no row has 0 XP. |
 | `deleted_accounts` | account_id, deleted_at |
 
 Later tasks add their own migrations: items, quests and the item audit (M2 onwards):

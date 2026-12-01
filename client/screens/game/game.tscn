@@ -1,10 +1,12 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://screens/game/game.gd" id="1_game"]
 [ext_resource type="Script" path="res://world/entity_manager.gd" id="2_entities"]
 [ext_resource type="Script" path="res://world/click_marker.gd" id="3_marker"]
 [ext_resource type="Script" path="res://world/orbit_camera.gd" id="4_camera"]
 [ext_resource type="PackedScene" path="res://ui/chat/chat_box.tscn" id="5_chat"]
+[ext_resource type="PackedScene" path="res://ui/skills/skills_panel.tscn" id="6_skills"]
+[ext_resource type="Script" path="res://ui/skills/xp_drops.gd" id="7_drops"]
 
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial"]
 transparency = 1
@@ -104,6 +106,49 @@ focus_mode = 0
 text = "Characters"
 
 [node name="ChatBox" parent="Hud" instance=ExtResource("5_chat")]
+
+[node name="XPDrops" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -330.0
+offset_top = 44.0
+offset_right = -12.0
+offset_bottom = 160.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("7_drops")
+
+[node name="SkillsButton" type="Button" parent="Hud"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -96.0
+offset_top = -40.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+toggle_mode = true
+text = "Skills"
+
+[node name="SkillsPanel" parent="Hud" instance=ExtResource("6_skills")]
+visible = false
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -350.0
+offset_top = -350.0
+offset_right = -10.0
+offset_bottom = -48.0
+grow_horizontal = 0
+grow_vertical = 0
 
 [node name="Overlay" type="CenterContainer" parent="Hud"]
 visible = false

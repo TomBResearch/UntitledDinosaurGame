@@ -102,7 +102,12 @@ func (s *Saver) Enqueue(sv Save) {
 		// the state it replaces.
 		sv.Release = sv.Release || old.Release
 		if sv.LeaseOnly && !old.LeaseOnly {
-			sv.Region, sv.Pos, sv.HP, sv.LeaseOnly = old.Region, old.Pos, old.HP, false
+			sv.Region, sv.Pos, sv.HP, sv.XP, sv.LeaseOnly = old.Region, old.Pos, old.HP, old.XP, false
+		}
+		// XP that changed in the older save still has to be written: a newer save without XP
+		// carries it on (one with XP has every skill, so it supersedes it).
+		if sv.XP == nil {
+			sv.XP = old.XP
 		}
 	}
 	s.pending[sv.CharacterID] = sv

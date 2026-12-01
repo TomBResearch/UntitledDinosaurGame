@@ -13,8 +13,8 @@ START=$SECONDS
 step() { printf '\n== %s (%ss)\n' "$1" "$((SECONDS - START))"; }
 
 run_data() {
-  step "Content data: validate and emit the client copy"
-  (cd "$REPO_ROOT/server" && go run ./cmd/dataval -data ../data -emit-client ../client/data)
+  step "Content data: validate, emit the client copy, check the generated wiki tables"
+  (cd "$REPO_ROOT/server" && go run ./cmd/dataval -data ../data -emit-client ../client/data -check-wiki ../wiki)
 }
 
 run_proto() {

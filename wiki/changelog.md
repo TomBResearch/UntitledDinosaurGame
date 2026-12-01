@@ -1,7 +1,7 @@
 ---
 title: Changelog
 status: draft
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 # Changelog
@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- Your characters now have skills: press the Skills button to see every skill's level, your XP on hover, and your total level. Earning XP shows a "+XP" note, and reaching a level is announced in the chat box. Nothing gives XP yet: gathering skills come next. See [Levels and XP](levels-and-xp.md#seeing-your-skills).
 - Deleting your Untitled Games account deletes your characters in this game too. See [Characters](characters.md#deleting-your-account).
 - After pressing Play you see your characters. Make up to 3, each with a name and a look (body, skin, hair, hair colour and beard), starting in a pelt loincloth. You can rename and delete them too, and other players see your look. See [Characters](characters.md).
 - You pick a world from a list that shows how busy each one is. World 1 is free; World 2 is for Premium members. See [Worlds and Premium](worlds-and-premium.md).

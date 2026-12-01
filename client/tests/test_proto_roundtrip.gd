@@ -266,6 +266,16 @@ func samples() -> Array[Sample]:
 	system_idle.seconds = 60
 	var kick_idle := Proto.Kick.new()
 	kick_idle.reason = Proto.KickReason.IDLE
+	var skills := Proto.Skills.new()
+	skills.xp = [0, 75, 6387165, 200000000]
+	var skills_empty := Proto.Skills.new()
+	var gained := Proto.XPGained.new()
+	gained.skill = 6
+	gained.amount = 25
+	gained.xp = 1830
+	var level_up := Proto.LevelUp.new()
+	level_up.skill = 6
+	level_up.level = 10
 
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
@@ -300,6 +310,9 @@ func samples() -> Array[Sample]:
 		Sample.new("system_message", [system]),
 		Sample.new("system_message_idle", [system_idle]),
 		Sample.new("kick_idle", [kick_idle]),
+		Sample.new("skills", [skills]),
+		Sample.new("skills_empty", [skills_empty]),
+		Sample.new("xp_gained_level_up", [gained, level_up]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 

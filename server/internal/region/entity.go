@@ -5,6 +5,7 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
 // EntityID is an entity's id within its region: the slot index in the low 20 bits and a generation in
@@ -62,6 +63,9 @@ type entity struct {
 	hp, savedHP      int32
 	savedPos         proto.Pos
 	nextSave         uint32
+	// skills is the player's XP and levels (grant with Region.grantXP). xpChanged: since the last save.
+	skills    skills.Set
+	xpChanged bool
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool
