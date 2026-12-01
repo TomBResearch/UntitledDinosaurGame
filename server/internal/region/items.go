@@ -5,14 +5,23 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
 // errCantDrop refuses a drop: ground items come later (M2's bank and ground items task).
 var errCantDrop = errors.New("region: dropping items isn't possible yet")
 
-// levels are a player's skill levels for equipment requirements. Every skill is level 1 until the XP
-// and levels task gives players their real levels.
-func (e *entity) levels() item.Levels { return item.FixedLevels(1) }
+// levels are a player's skill levels, for equipment requirements.
+func (e *entity) levels() item.Levels { return skillLevels{&e.skills} }
+
+// skillLevels shows a player's skills to the item module. A skill that doesn't exist counts as level
+// 0, so a requirement for one is never met (dataval refuses them anyway).
+type skillLevels struct{ s *skills.Set }
+
+func (l skillLevels) Level(skill string) int {
+	level, _ := l.s.LevelOf(skill)
+	return level
+}
 
 // joinItems gives a joining player their items and sends them every filled slot, straight after
 // welcome.

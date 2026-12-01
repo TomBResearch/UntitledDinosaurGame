@@ -302,3 +302,34 @@ func TestEquipSlotsMatchTheProtocol(t *testing.T) {
 		}
 	}
 }
+
+// Equipment requirements use the player's real levels: refused at defence 4, worn once XP reaches
+// level 5.
+func TestEquipNeedsTheRealLevel(t *testing.T) {
+	h := newHarness(t)
+	c := itemCatalog(t)
+	kit := starterKit(t, c)
+	if err := kit.Add(c.Get("skull_helm"), 1, item.ReasonTest, nil); err != nil {
+		t.Fatal(err)
+	}
+	me, _ := h.joinWithItems(1, "Grug", kit)
+	e := h.entity(1)
+	defence := h.skill("defence")
+	xp := h.r.cfg.Skills.Table().XPForLevel(5)
+	h.r.grantXP(e, defence, xp-1)
+	if level, _ := h.r.levelOf(e, "defence"); level != 4 {
+		t.Fatalf("defence %d, want 4", level)
+	}
+	me.take()
+	h.itemAction(1, proto.ItemContainerInventory, 2, "skull_helm", proto.ItemOptionEquip)
+	h.r.Step()
+	if r, ok := first[*proto.ItemRefused](me.take()); !ok || r.Reason != proto.ItemRefusalLevelTooLow || r.Level != 5 {
+		t.Fatalf("at level 4: %+v", r)
+	}
+	h.r.grantXP(e, defence, 1)
+	h.itemAction(1, proto.ItemContainerInventory, 2, "skull_helm", proto.ItemOptionEquip)
+	h.r.Step()
+	if eq, ok := first[*proto.EquipmentChanged](me.take()); !ok || eq.Slots[0] != (proto.EquipmentSlot{Slot: proto.EquipSlotHead, ItemID: "skull_helm", Qty: 1}) {
+		t.Fatalf("at level 5: %+v", eq)
+	}
+}

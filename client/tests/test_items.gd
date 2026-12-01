@@ -188,16 +188,24 @@ func test_the_tabs_show_one_panel_at_a_time() -> void:
 	add_child_autofree(g)
 	var inv: Control = g.get_node("Hud/Items/InventoryPanel")
 	var eq: Control = g.get_node("Hud/Items/EquipmentPanel")
+	var sk: Control = g.get_node("Hud/Items/SkillsPanel")
 	var inv_tab: Button = g.get_node("Hud/Items/Tabs/Inventory")
 	var eq_tab: Button = g.get_node("Hud/Items/Tabs/Equipment")
+	var sk_tab: Button = g.get_node("Hud/Items/Tabs/Skills")
 	assert_true(inv.visible)
 	assert_false(eq.visible)
+	assert_false(sk.visible)
 	eq_tab.button_pressed = true
 	assert_false(inv.visible)
 	assert_true(eq.visible)
 	assert_false(inv_tab.button_pressed)
-	eq_tab.button_pressed = false
-	assert_false(eq.visible, "pressing the open tab closes it")
+	sk_tab.button_pressed = true
+	assert_true(sk.visible)
+	assert_false(eq.visible)
+	assert_false(eq_tab.button_pressed)
+	sk_tab.button_pressed = false
+	assert_false(sk.visible, "pressing the open tab closes it")
+	assert_false(inv.visible or eq.visible)
 
 
 func test_the_caveman_wears_what_he_is_told() -> void:

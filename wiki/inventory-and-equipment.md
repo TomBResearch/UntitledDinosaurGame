@@ -6,7 +6,7 @@ updated: 2026-12-01
 
 # Inventory and equipment
 
-Everything you carry is in your **inventory**, and everything you wear is in your **equipment**. Open them with the **Inventory** and **Equipment** buttons at the bottom right of the screen. Press the open one again to close it.
+Everything you carry is in your **inventory**, and everything you wear is in your **equipment**. Open them with the **Inventory** and **Equipment** buttons at the bottom right of the screen, next to **Skills**. Only one is open at a time; press the open one again to close it.
 
 ## Your inventory
 
