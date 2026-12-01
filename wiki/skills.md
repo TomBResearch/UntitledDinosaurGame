@@ -1,12 +1,12 @@
 ---
 title: Skills
 status: draft
-updated: 2026-11-23
+updated: 2026-12-01
 ---
 
 # Skills
 
-You can train any skill you like, in any order. Every skill goes from level 1 to [level 100](levels-and-xp.md).
+You can train any skill you like, in any order. Every skill goes from level 1 to [level 100](levels-and-xp.md). Press the **Skills** button at the bottom right to see your levels ([more](levels-and-xp.md#seeing-your-skills)).
 
 ## Combat
 

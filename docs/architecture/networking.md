@@ -22,7 +22,7 @@ See [ADR 0002](../decisions/0002-free-movement-server-paths.md) for the movement
    - `content_hash` against the server's `data/` hash (the client's `client/data/content_hash.txt`): a mismatch gets `kick(refresh)`.
    - `ticket` (see [Join tickets](#join-tickets)): refused gets `kick(bad_ticket)`.
    - For a join ticket, the character's online lease and saved state ([world-server.md](world-server.md#saving-characters)): `kick(already_online)` or `kick(unavailable)` if it can't be had.
-3. Accepted: the player joins their saved region at their saved position, or the spawn region at a spawn point. The first frame back holds `welcome`, then `entity_enter` for **the player itself**, then `entity_enter` for everything in view.
+3. Accepted: the player joins their saved region at their saved position, or the spawn region at a spawn point. The first frame back holds `welcome`, then `skills` (your XP in every skill), then `entity_enter` for **the player itself**, then `entity_enter` for everything in view.
 4. After that, intents and pings flow until either side closes.
 
 **The server closing a connection.** `kick(reason)` is always the last frame before a close the client should explain:
@@ -107,7 +107,7 @@ Paths start at a **server tick**, so the client needs to know the server's time.
 
 ## Message catalogue (first draft)
 
-These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../../protocol/messages.schema), is the real source; this table is for reading. Messages marked **(M0)** are in the schema now. The rest are added as their milestones need them, and some M0 messages gain fields later (for example the character snapshot in `welcome` and appearance in `entity_enter`).
+These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../../protocol/messages.schema), is the real source; this table is for reading. Messages marked **(M0)** or **(M2)** are in the schema now. The rest are added as their milestones need them, and some messages gain fields later.
 
 ### Client → server (intents)
 
@@ -130,7 +130,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 
 | Message | Fields |
 |---|---|
-| `welcome` **(M0)** | your entity id, character snapshot (skills, inventory, equipment; not yet), region id, server tick, tick rate |
+| `welcome` **(M0)** | your entity id, region id, server tick, tick rate. Your character's state follows in its own messages (`skills`; inventory and equipment later). |
 | `region_change` | region id, entry position (the client shows a loading screen) |
 | `entity_enter` **(M0)** | id, kind, type id, name, position, current path (if moving), HP fraction, in combat, look (a player's appearance ids, or none) |
 | `entity_leave` **(M0)** | id |
@@ -142,7 +142,9 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `telegraph` | id, shape (circle, cone, line, ring) with parameters, lands-at tick |
 | `ground_item` / `ground_item_gone` | id, item, quantity, position |
 | `inventory_changed` / `equipment_changed` / `bank_changed` | changed slots only |
-| `xp_gained` | skill, amount, new total XP, level (if it changed) |
+| `skills` **(M2)** | your XP in every skill, in `data/skills.json` order. Sent once, straight after `welcome`. |
+| `xp_gained` **(M2)** | skill (its index in `data/skills.json`), XP added, new total XP. Only to you. |
+| `level_up` **(M2)** | skill, new level. Only to you, straight after the `xp_gained` that caused it; one per gain even if it was worth several levels ([world-server.md](world-server.md#xp-and-levels)). |
 | `skilling` | entity, action animation, node (for others to see) |
 | `chat` **(M0)** | sender entity, name, role badge, text. Sent to every player within 40 m of the speaker, the speaker included. |
 | `system_message` **(M0)** | key (the client localises it) and `seconds`, for keys that count down. Keys: `chat_muted`; `idle_warning` (you'll be logged out in `seconds`); `shutdown_warning` (the world restarts in `seconds`). |

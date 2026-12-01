@@ -1,9 +1,9 @@
 class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view, your camera and the click marker, plus a
-## HUD with connection status and the chat box. It sends intents (move_to, chat_say) and draws what
-## the server sends;
-## nothing here decides an outcome (CLAUDE.md rule 2).
+## HUD with connection status, the chat box, the skills panel and XP drops. It sends intents
+## (move_to, chat_say) and draws what the server sends; nothing here decides an outcome (CLAUDE.md
+## rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -42,6 +42,8 @@ var _demo_timer: float = 0.0
 var _shot_timer: float = 0.0
 var _run_time: float = 0.0
 var _overlay_action: Callable = Callable()
+## Your XP in every skill, as the server sends it (shown in the skills panel).
+var skills: PlayerSkills = null
 var _rng := RandomNumberGenerator.new()
 
 @onready var _entities: EntityManager = $Entities
@@ -55,10 +57,16 @@ var _rng := RandomNumberGenerator.new()
 @onready var _chat: ChatBox = $Hud/ChatBox
 @onready var _log_out: Button = $Hud/LogOut
 @onready var _characters: Button = $Hud/Characters
+@onready var _skills_button: Button = $Hud/SkillsButton
+@onready var _skills_panel: SkillsPanel = $Hud/SkillsPanel
+@onready var _xp_drops: XPDrops = $Hud/XPDrops
 
 
 func _ready() -> void:
 	_overlay_button.pressed.connect(func() -> void: _overlay_action.call())
+	_skills_button.toggled.connect(func(on: bool) -> void: _skills_panel.visible = on)
+	skills = PlayerSkills.load_default()
+	_skills_panel.bind(skills)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -75,6 +83,9 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.kicked.connect(_on_kicked)
 	net.chat_received.connect(_on_chat)
 	net.system_message_received.connect(_on_system_message)
+	net.skills_received.connect(_on_skills)
+	net.xp_gained.connect(_on_xp_gained)
+	net.levelled_up.connect(_on_level_up)
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -167,6 +178,39 @@ func _on_chat(m: Proto.Chat) -> void:
 
 func _on_system_message(m: Proto.SystemMessage) -> void:
 	_chat.add_system(ChatLog.system_text(m.key, m.seconds))
+
+
+func _on_skills(m: Proto.Skills) -> void:
+	skills.set_all(m.xp)
+
+
+## XP from the server: the skills panel updates, and a drop shows how much.
+func _on_xp_gained(m: Proto.XPGained) -> void:
+	skills.set_xp(m.skill, m.xp)
+	if m.skill < skills.count():
+		_xp_drops.add_drop(skills.names[m.skill], m.amount)
+
+
+func _on_level_up(m: Proto.LevelUp) -> void:
+	if m.skill < skills.count():
+		_chat.add_notice(ChatLog.level_up_text(skills.names[m.skill], m.level))
+
+
+## Opens or closes the skills panel (the HUD's Skills button).
+func toggle_skills(on: bool) -> void:
+	_skills_button.button_pressed = on
+
+
+func skills_panel() -> SkillsPanel:
+	return _skills_panel
+
+
+func xp_drops() -> XPDrops:
+	return _xp_drops
+
+
+func chat_box() -> ChatBox:
+	return _chat
 
 
 func _on_chat_submitted(text: String) -> void:

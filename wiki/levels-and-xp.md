@@ -1,7 +1,7 @@
 ---
 title: Levels and XP
 status: draft
-updated: 2026-11-23
+updated: 2026-12-01
 ---
 
 # Levels and XP
@@ -14,6 +14,12 @@ Every skill starts at level 1 and goes up to **level 100**. You earn XP (experie
 - XP keeps counting after level 100, up to 200 million.
 
 Your **total level** is all your skill levels added together.
+
+## Seeing your skills
+
+Press the **Skills** button at the bottom right of the screen to open your skills. Each skill shows its level, with a bar for how far you are through it. Hold the mouse over a skill to see your XP, the XP for the next level and how much more you need. Your total level is at the bottom.
+
+Whenever you earn XP, a note like "+25 Lumberjacking XP" floats up at the top right. When you reach a new level, the chat box tells you in green.
 
 ## XP table
 

@@ -16,6 +16,12 @@ signal path_stopped(msg: Proto.PathStopped)
 signal chat_received(msg: Proto.Chat)
 ## A line of game text for the chat box (e.g. "you're muted").
 signal system_message_received(msg: Proto.SystemMessage)
+## Your XP in every skill, sent once after welcome.
+signal skills_received(msg: Proto.Skills)
+## You gained XP in a skill.
+signal xp_gained(msg: Proto.XPGained)
+## You reached a new level in a skill (after its xp_gained).
+signal levelled_up(msg: Proto.LevelUp)
 ## The server is closing the connection for this reason. disconnected follows.
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
@@ -200,6 +206,12 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			chat_received.emit(m as Proto.Chat)
 		Proto.MSG_SYSTEM_MESSAGE:
 			system_message_received.emit(m as Proto.SystemMessage)
+		Proto.MSG_SKILLS:
+			skills_received.emit(m as Proto.Skills)
+		Proto.MSG_XP_GAINED:
+			xp_gained.emit(m as Proto.XPGained)
+		Proto.MSG_LEVEL_UP:
+			levelled_up.emit(m as Proto.LevelUp)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)
