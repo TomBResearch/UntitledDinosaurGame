@@ -79,6 +79,7 @@ Checked by the server per player; a message over its limit is dropped and counte
 |---|---|---|
 | `move_to` | 10 a second, burst 10 | region, counted in ticks so tests are exact |
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
+| `item_action` and `item_move` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
 | Upload | 4 KB/s, burst 16 KB; over it disconnects | session |
 | `move_to` further than 150 m from you | invalid | region |
@@ -119,8 +120,8 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `interact` | target entity, option index | 5/s |
 | `attack` | target entity | 5/s |
 | `ability` | slot (1–4), direction or target | 4/s |
-| `item_action` | container, slot, action (use, equip, drop, eat, use-on) and target | 10/s |
-| `item_move` | from container and slot, to container and slot | 10/s |
+| `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`; later use, eat, use-on and a target) | 10/s with `item_move` |
+| `item_move` **(M2)** | from and to inventory slot (swaps) | 10/s with `item_action` |
 | `bank_action` | deposit, withdraw or deposit all, with slot and amount | 10/s |
 | `chat_say` **(M0)** | text (up to 120 characters, counted in code points after cleaning) | 1/s, burst 3 |
 | `dialogue_choice` | dialogue id, option | 5/s |
@@ -130,9 +131,9 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 
 | Message | Fields |
 |---|---|
-| `welcome` **(M0)** | your entity id, character snapshot (skills, inventory, equipment; not yet), region id, server tick, tick rate |
+| `welcome` **(M0)** | your entity id, region id, server tick, tick rate. Your inventory and equipment follow straight after it, in the same frame (`inventory_changed`, `equipment_changed`); skills to come. |
 | `region_change` | region id, entry position (the client shows a loading screen) |
-| `entity_enter` **(M0)** | id, kind, type id, name, position, current path (if moving), HP fraction, in combat, look (a player's appearance ids, or none) |
+| `entity_enter` **(M0)** | id, kind, type id, name, position, current path (if moving), HP fraction, in combat, look (a player's appearance ids, or none), worn (the item ids a player is wearing) |
 | `entity_leave` **(M0)** | id |
 | `path_started` / `path_stopped` **(M0)** | see above |
 | `attack_started` | attacker, target, attack style, impact tick |
@@ -141,7 +142,9 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `died` / `respawned` | entity, position |
 | `telegraph` | id, shape (circle, cone, line, ring) with parameters, lands-at tick |
 | `ground_item` / `ground_item_gone` | id, item, quantity, position |
-| `inventory_changed` / `equipment_changed` / `bank_changed` | changed slots only |
+| `inventory_changed` / `equipment_changed` **(M2)** / `bank_changed` | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |
+| `item_refused` **(M2)** | why an item action was refused: `no_room`, `level_too_low` (with the skill and level), `cant_drop_yet` |
+| `worn_changed` **(M2)** | entity, the item ids it's wearing now. Sent to everyone who can see it. |
 | `xp_gained` | skill, amount, new total XP, level (if it changed) |
 | `skilling` | entity, action animation, node (for others to see) |
 | `chat` **(M0)** | sender entity, name, role badge, text. Sent to every player within 40 m of the speaker, the speaker included. |

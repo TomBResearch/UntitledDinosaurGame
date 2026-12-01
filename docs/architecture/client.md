@@ -20,18 +20,20 @@ Rows marked *(planned)* don't exist yet.
 | `core/launch_options.gd` | Name, server URL and dev aids from the web query string or desktop arguments |
 | `core/appearance_catalog.gd` | `AppearanceCatalog`: the appearance choices from `data/appearance.json` (names, colours, body sizes), stepping through them and random looks |
 | `core/json_read.gd` | `JsonRead`: typed reads from parsed JSON with fallbacks |
+| `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
+| `core/player_items.gd` | `PlayerItems`: your inventory and equipment as the server last sent them |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
 | `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures, nodes and ground items |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* HUD, inventory, equipment, skills, bank, dialogue, context menu, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/inventory/` and `ui/equipment/`: the `InventoryPanel` and `EquipmentPanel` scenes, on `ui/items/` (`ItemPanel`, their menus, and `ItemSlotView`, one slot). `ui/theme/screens.tres`: the menu screens' theme. *(planned)* skills, bank, dialogue, context menu for the world, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
 | `tools/export_region.gd` | Editor script that exports region data for the server |
 | `data/` | **Generated** from `data/` by `dataval -emit-client` (ignored by git). `content_hash.txt` goes in `hello`. |
-| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks). `tests/helpers/` has a fake game API transport. |
+| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, items). `tests/helpers/` has a fake game API transport. |
 
 ## Platform session
 
@@ -126,6 +128,18 @@ Local chat as the client shows it. The rules (40 m, the rate limit, cleaning, th
 - **Typing:** Enter opens a one-line input; Enter sends (an empty or all-space line just closes it) and Esc cancels. The input is capped at `chat.max_chars` from `data/progression.json` (120), which Godot counts in code points like the server does; the server still checks. While the input is open, keys go to it and the camera ignores the arrow keys. Clicks on the game still walk: a click takes the focus away, so the input takes it straight back.
 - **Speech bubble** (`SpeechBubble`, a `Label3D` on the player view): your latest line over your head for 5 s, in yellow with a dark outline, word-wrapped at 420 px, at a fixed size on screen so it reads at any camera distance. A new line replaces it. It's a child of the player's view, so it follows them and goes when they leave view. `Label3D` doesn't parse BBCode either.
 - **Emoji** arrive and are sent fine, but the default font has no emoji, so they show as a box in the chat box and as nothing in a bubble. An emoji fallback font is a later job.
+
+### Items
+
+The rules are the server's ([world-server.md](world-server.md#items)); the client shows your items and sends intents.
+
+- **Panels** (bottom right): the Inventory (30 slots, five to a row) and Equipment panels, one at a time, switched by the Inventory and Equipment buttons under them; pressing the open one closes it. Each panel is its own scene, so the skills panel can join them under one tab bar later.
+- **State:** `GameScreen.items` (`PlayerItems`) follows `inventory_changed` and `equipment_changed`; it's cleared on `welcome` (the server sends everything straight after) and on a disconnect. The panels redraw when it changes. There are no item icons yet: a slot shows the item's name, and a stack's quantity in the corner (`12K`, `3M` past 100,000 and 10 million).
+- **Clicks:** a left click does the item's first option from `data/items.json` (worn items: Remove), except that a left click never drops: an item whose first option is Drop is examined instead. A right click opens a menu of every option ("Equip Pelt loincloth", …, "Cancel"). Dragging an inventory item onto another inventory slot sends `item_move`. Clicks on the panels never reach the ground.
+- **Intents:** `item_action` carries the item id the slot shows, so a click on a slot that changed meanwhile does nothing. Nothing changes on screen until the server answers. `item_refused` shows in the chat box in red ("You don't have enough inventory space.", "You need level 5 Defence to wear that.", "You can't drop things yet.").
+- **Examine** shows the item's examine text from the client's data in the chat box, in plain colour, without asking the server.
+- **Worn items** are drawn on the caveman: `entity_enter.worn` and `worn_changed` show the `Gear` child named after each item id (`CavemanModel.apply_worn`). The character screens' preview wears the starting kit (`ItemCatalog.starting_worn`).
+- **Tests** (`tests/test_items.gd`): the catalog, `PlayerItems`, dispatch of the item messages, both panels' slots and menus, left clicks and drags, refusal text, the HUD's tabs, and worn gear on the caveman.
 
 ### Launch options and dev aids
 

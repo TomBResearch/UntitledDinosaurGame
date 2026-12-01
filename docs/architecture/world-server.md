@@ -35,14 +35,14 @@ Each `Region.Step()` runs these steps in order:
 9. **Flush:** for each client, encode this tick's events into **one** binary frame and pass it to the writer goroutine.
 
 **What runs now.** `Region.Step()` (`server/internal/region`) does steps 1–3 and 7–9; AI, combat and skilling slot in between movement and the timers as they arrive:
-1. **Inbox:** joins, leaves, intents and notices (the shutdown warning), in arrival order. `move_to` is rate-limited and range-checked here, and only a player's last click in the tick is kept. `chat_say` is handled here too, and its `chat` goes out in this tick's frame (see [Local chat](#local-chat)).
+1. **Inbox:** joins, leaves, intents and notices (the shutdown warning), in arrival order. `move_to` is rate-limited and range-checked here, and only a player's last click in the tick is kept. `chat_say` is handled here too, and its `chat` goes out in this tick's frame (see [Local chat](#local-chat)). So are `item_action` and `item_move`, with their `inventory_changed`, `equipment_changed`, `worn_changed` or `item_refused` (see [Items](#items)).
 2. **Paths:** each kept click becomes a path from where the player is this tick (see [Pathfinding](#pathfinding)), or a stop.
 3. **Movement:** every walking entity moves to where its quantised path puts it this tick; one at or past the end stops there.
 4. **Timers:** the [idle logout](#idle-logout) (a warning, then the logout) and [periodic saves](#saving-characters).
 5. **Interest:** entities that crossed a cell boundary move cells, with their enter and leave events.
 6. **Flush:** each player with anything queued gets one frame. A player whose queue is full is removed afterwards (its `entity_leave` goes out with the next tick).
 
-Within a tick a player's frame is in event order: `chat` and `system_message` from step 1, `path_started` and `path_stopped` from steps 2–3, the idle warning from step 4, then `entity_enter` and `entity_leave`. An entity that comes into view in the same tick as it starts a path arrives as one `entity_enter` carrying that path.
+Within a tick a player's frame is in event order: `chat`, `system_message` and the item events from step 1, `path_started` and `path_stopped` from steps 2–3, the idle warning from step 4, then `entity_enter` and `entity_leave`. An entity that comes into view in the same tick as it starts a path arrives as one `entity_enter` carrying that path.
 
 **The loop** (`Region.Run`) steps at `1 s / tick_hz`. A tick that finishes late is followed straight away by the next, so the simulation catches up; a tick over the 10 ms budget is logged. Exporting tick time as a metric comes with `/metrics`.
 
@@ -180,14 +180,15 @@ A whole-region "shout" may come later ([open questions](../open-questions.md), S
 
 The code: `server/internal/persist` (the saver, the store interface and an in-memory store for tests) and `server/internal/persist/pgpersist` (Postgres). How the world reaches the database, and why: [ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md).
 
-**What's saved** (M1): the region, the position (whole centimetres, like the protocol) and HP. HP is stored as null for full; nothing changes it until combat (M3), which also defines maximum HP. Skills, items, the bank and quests join the save as their milestones arrive. Dev players (`-dev-tickets`) are never saved, and a world with no database runs fine for them.
+**What's saved:** the region, the position (whole centimetres, like the protocol), HP, and the inventory and equipment (M2, `characters.items`, [ADR 0018](../decisions/0018-item-module-and-saved-items.md)). HP is stored as null for full; nothing changes it until combat (M3), which also defines maximum HP. Skills, the bank and quests join the save as their milestones arrive. Dev players (`-dev-tickets`) are never saved, and a world with no database runs fine for them.
 
 **Joining** with a join ticket, in the connection's goroutine (never a region's):
 1. The world takes the character's **online lease** and loads it, in one transaction that locks every row of the account. It refuses with `kick(already_online)` if any of the account's characters holds an unexpired lease, on any world, so an account has one character online even if the API issued two tickets at once. A character that isn't the ticket's account's, or is deleted, gets `kick(bad_ticket)`; a database error, `kick(unavailable)`.
 2. The player joins the region they were saved in, at their saved position snapped onto its navmesh (within 5 m). A new character, a saved region this world doesn't have, or a position off the mesh starts at a `player_spawns` point.
+3. Their items are loaded (in the connection's goroutine too). A character never saved with items (new, or made before M2) gets the starting kit from `data/items.json`. Saved items the world can't load exactly as saved (an item no longer in the data, a slot it can't be worn in) refuse the join with `kick(unavailable)` and give the lease back, rather than lose anything; the error is logged.
 
 **Saving:**
-- **Periodically:** each player is checked every 60 s from when they joined (`region.Config.SaveEvery`), so saves are spread out, and saved only if their position or HP changed. A new character is saved at the first check.
+- **Periodically:** each player is checked every 60 s from when they joined (`region.Config.SaveEvery`), so saves are spread out, and saved only if their position, HP or items changed. A new character is saved at the first check.
 - **On leaving the region, for any reason:** logging out, closing the tab, a dropped connection, the idle logout, a kick, too slow, and shutdown. That save is where the player stands, mid-walk included, and it releases the lease.
 - **Never on the tick:** the region hands the save to the saver (`persist.Saver.Enqueue`), which never blocks. The saver keeps the newest unsaved state of each character in memory and writes them from its own goroutine, as one transaction per batch. If the database fails, the saves stay queued (a newer save replaces an older one, and a release is never lost) and are tried again every 2 s. `TestTheTickNeverWaitsForTheDatabase` steps a region with 20 players walking and leaving while the database is stuck.
 - Every save also records `last_played_at`, which the API shows in the character list.
@@ -220,11 +221,29 @@ Open question S4, answered by the owner on 2026-11-24.
 - **Input** is any intent the client sends: a click to move, a chat line, and later attacks, abilities and item actions. A key press counts when it does something in the game, and so sends an intent; keys that only move the camera don't reach the server. The client's clock-sync pings and the browser's keepalive pongs aren't input, so a background tab is logged out like any idle player. Walking a long path isn't input either, only the click that started it.
 - The logout is `kick(idle)`. The region times it in ticks, so tests run 15 minutes of idling in milliseconds.
 
+## Items
+
+The code: `server/internal/item` ([ADR 0018](../decisions/0018-item-module-and-saved-items.md)), and `server/internal/region/items.go` for the intents. The design is in [items-and-bank.md](../design/items-and-bank.md).
+
+- **Item data** is `data/items.json`: each item's id, name, examine text, `stackable`, `tradeable`, right-click `options` (in menu order; `equip`, `drop` and `examine` so far) and an optional `equip` block (`slot`, `two_handed`, `requirements` by skill id), plus `start`, what a new character has. `cmd/dataval` checks it: ids, text lengths, known options, `equip` option ⇔ `equip` block, known slots, two-handed only in `main_hand`, stackable items only (and always) in `ammo`, requirement skills from `data/skills.json` and levels 1–`max_level`, and a starting kit that fits and needs no levels. The client gets a copy.
+- **A player's items** are an `item.Holder`: 30 inventory slots and 11 equipment slots (head, neck, back, body, legs, hands, feet, ring, main hand, off hand, ammo; the protocol's `EquipSlot` numbers). A stackable item has one stack in the inventory, up to 2,147,483,647.
+- **Operations**, each all or nothing (it works on a copy and commits it whole):
+  - **Move** swaps two inventory slots.
+  - **Equip** wears an inventory item if the player has every required level. Whatever has to come off goes into the inventory, the first piece into the slot the item came from: the item already in that slot, both hands' items for a two-handed weapon, or a two-handed weapon for an off-hand item. Ammo of the kind already worn is added to it. No room: refused, nothing changes.
+  - **Unequip** puts a worn item into the inventory (joining its stack if it's stackable). No room: refused.
+  - **Add** (a source) and **Remove** (a sink) create and destroy items, each with a `Reason` (`start`, `dev`, and the gathering, drops and so on to come). Nothing in the game calls them yet except the starting kit and the dev kit.
+- **Skill levels** for requirements come through a small `item.Levels` interface. Every skill is level 1 until the XP and levels task gives players their real levels (`entity.levels()` in `region/items.go`).
+- **Intents** (rate limit: 10 a second, burst 10, shared): `item_action` names the container, the slot, the item id the client shows there, and the option. The slot must hold that item and the item must offer the option (`equip`, `drop`; worn items: `remove`), or it's invalid. `item_move` swaps two inventory slots. Invalid ones are dropped and counted (`Stats.ItemInvalid`, `ItemRateLimited`); a fair action against the rules (no room, level too low, dropping) gets `item_refused` with the reason (`Stats.ItemRefused`).
+- **Dropping** is refused for now (`item_refused(cant_drop_yet)`): ground items come with the bank and ground items task.
+- **Examine** never reaches the server: the text is in the client's copy of the item data.
+- **What's sent:** straight after `welcome`, `inventory_changed` and `equipment_changed` with every filled slot; after each change, only the slots that changed (an empty `item_id` is an empty slot). What each player wears is in their `entity_enter.worn`, and a change is broadcast as `worn_changed` to everyone who can see them, them included.
+- **Dev players** (`-dev-tickets`) start with the starting kit and 500 shells, to try things with. They're never saved. There's no command to give items; staff tools come in M7 with rank checks.
+
 ## Item safety
 
 - Items are only ever **moved** between containers (inventory, equipment, bank, the ground), or **created** and **destroyed** by named sources and sinks (drops, gathering, crafting, quests, eating, dropping). Every create and destroy has a reason code.
 - **Rare items** (a drop rate of 1/100 or rarer, or flagged `audit: true`) write an audit row when created and whenever they change owner.
-- An invariant test runs randomised action sequences: item counts must change only through sources and sinks.
+- An invariant test runs randomised action sequences: item counts must change only through sources and sinks. It's `TestItemInvariant` in `server/internal/item` (300 random sequences in the fast check) and the fuzz target `FuzzItemInvariant` (60 s in the slow lane). After every operation it checks the counts against the `Ledger`, that a failed operation changed nothing, the container rules (stacks, slots, two-handers), and that a save loads back the same.
 
 ## Metrics and logs
 

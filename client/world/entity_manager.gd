@@ -27,6 +27,7 @@ func attach(client: NetClient) -> void:
 	net.entity_left.connect(_on_entity_left)
 	net.path_started.connect(_on_path_started)
 	net.path_stopped.connect(_on_path_stopped)
+	net.worn_changed.connect(_on_worn_changed)
 	net.welcomed.connect(_on_welcomed)
 
 
@@ -103,6 +104,12 @@ func _on_path_stopped(m: Proto.PathStopped) -> void:
 		return
 	var still := PathPlayback.stationary(m.position, m.tick, _tick_hz())
 	v.apply_path(still, draw_tick(m.entity, net.server_tick_now()))
+
+
+func _on_worn_changed(m: Proto.WornChanged) -> void:
+	var v := view(m.entity)
+	if v != null:
+		v.apply_worn(m.worn)
 
 
 func _remove(entity: int) -> void:

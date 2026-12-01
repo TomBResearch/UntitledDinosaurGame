@@ -17,6 +17,8 @@ class Line:
 	var role: Proto.Role = Proto.Role.NORMAL
 	## The line is from you.
 	var is_self: bool = false
+	## A game line that isn't a warning (examine text): shown plainly rather than in red.
+	var is_info: bool = false
 
 	func _init(line_name: String, line_text: String, line_role: Proto.Role, self_line: bool) -> void:
 		name = line_name
@@ -61,6 +63,18 @@ static func badge(role: Proto.Role) -> String:
 		Proto.Role.OWNER:
 			return "Owner"
 	return ""
+
+
+## The English text for an item_refused.
+static func item_refused_text(m: Proto.ItemRefused, catalog: ItemCatalog) -> String:
+	match m.reason:
+		Proto.ItemRefusal.NO_ROOM:
+			return "You don't have enough inventory space."
+		Proto.ItemRefusal.LEVEL_TOO_LOW:
+			return "You need level %d %s to wear that." % [m.level, catalog.skill_name(m.skill)]
+		Proto.ItemRefusal.CANT_DROP_YET:
+			return "You can't drop things yet."
+	return "You can't do that."
 
 
 ## The English text for a system_message key. seconds is the message's countdown, for the keys
