@@ -93,13 +93,20 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 	c := w.dial(ctx, "/w/dev")
 	send(t, ctx, c, w.hello("dev:Ugg"))
 	inv := readUntil[*proto.InventoryChanged](t, ctx, c)
-	if len(inv.Slots) < 2 || inv.Slots[0] != (proto.InventorySlot{Slot: 0, ItemID: "shells", Qty: devShells}) ||
-		inv.Slots[1] != (proto.InventorySlot{Slot: 1, ItemID: "flint_axe", Qty: 1}) {
+	// The starting kit's tools, then the shells, then the tools it doesn't have.
+	want := []proto.InventorySlot{{Slot: 0, ItemID: "flint_axe", Qty: 1}, {Slot: 1, ItemID: "antler_pick", Qty: 1},
+		{Slot: 2, ItemID: "bone_shovel", Qty: 1}, {Slot: 3, ItemID: "shells", Qty: devShells}, {Slot: 4, ItemID: "obsidian_axe", Qty: 1}}
+	if len(inv.Slots) < len(want) {
 		t.Fatalf("dev kit %+v", inv.Slots)
+	}
+	for i, w := range want {
+		if inv.Slots[i] != w {
+			t.Fatalf("dev kit %+v, want %+v first", inv.Slots, want)
+		}
 	}
 	readUntil[*proto.EquipmentChanged](t, ctx, c)
 	// They can use them.
-	send(t, ctx, c, &proto.ItemMove{From: 0, To: 12})
+	send(t, ctx, c, &proto.ItemMove{From: 3, To: 12})
 	inv = readUntil[*proto.InventoryChanged](t, ctx, c)
 	if len(inv.Slots) != 2 || inv.Slots[1] != (proto.InventorySlot{Slot: 12, ItemID: "shells", Qty: devShells}) {
 		t.Fatalf("after moving %+v", inv.Slots)

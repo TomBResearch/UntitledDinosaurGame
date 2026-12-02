@@ -494,3 +494,28 @@ func (l *countLedger) Record(r item.Reason, d *item.Def, delta int64) {
 	l.created[d.ID] += delta
 	l.reasons[r] += delta
 }
+
+// A new character can train every gathering skill with what they start with: the starting kit has a
+// tool for each, and each skill has a level 1 node.
+func TestTheStartingKitGathersEverything(t *testing.T) {
+	c, _ := testData(t)
+	for _, skill := range []string{"lumberjacking", "excavating", "digging"} {
+		t.Run(skill, func(t *testing.T) {
+			h := newNodesHarness(t)
+			h.joinWithItems(1, "Grug", c.Items.Start())
+			var n *entity
+			for _, id := range h.r.nodes {
+				if e := h.r.get(id); e.node.def.SkillID == skill && e.node.def.Level == 1 {
+					n = e
+					break
+				}
+			}
+			if n == nil {
+				t.Fatalf("no level 1 %s node in the region", skill)
+			}
+			h.placeBy(1, n)
+			h.gatherFrom(1, n)
+			h.stepUntil(100*h.hz, "a success", func() bool { return h.r.Stats.GatherSuccesses > 0 })
+		})
+	}
+}

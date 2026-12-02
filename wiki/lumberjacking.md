@@ -10,7 +10,7 @@ Chop trees for logs. Logs will be used for crafting, weapons and fires. Lumberja
 
 ## How to chop
 
-1. Have an axe with you. It can be in your inventory or held in your hand.
+1. Have an axe with you. It can be in your inventory or held in your hand. You start with a Flint axe.
 2. Left-click a tree, or right-click it and choose **Chop**. You walk up to it and start.
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Lumberjacking XP.
 4. You stop when your inventory is full, when the tree runs out, or when you walk away or use an item.

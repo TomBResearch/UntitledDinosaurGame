@@ -271,6 +271,12 @@ func TestItemsLoad(t *testing.T) {
 	if start.Count(loin) != 1 {
 		t.Fatal("a new character should start wearing the pelt loincloth")
 	}
+	// The owner's answer of 2026-12-02: a tier 1 tool for each gathering skill (docs/design/items-and-bank.md).
+	for _, id := range []string{"flint_axe", "antler_pick", "bone_shovel"} {
+		if d := c.Items.Get(id); d == nil || start.Count(d) != 1 || d.Tool == nil || d.Tool.Tier != 1 {
+			t.Errorf("a new character should start with a tier 1 %s", id)
+		}
+	}
 }
 
 func TestRejectsBadItems(t *testing.T) {

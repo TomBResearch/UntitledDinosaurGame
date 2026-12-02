@@ -1,7 +1,7 @@
 ---
 title: Inventory and equipment
 status: draft
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Inventory and equipment
@@ -44,7 +44,7 @@ Your equipment has a space for each part of you:
 - To take something off, left-click it in your equipment, or right-click it and pick **Remove**. It goes into your inventory, so you need a free space.
 - Other players see what you're wearing.
 
-You start out in a **pelt loincloth**. Take it off if you like, but it's chilly out there.
+You start out in a **pelt loincloth**, with a **Flint axe**, an **Antler pick** and a **Bone shovel** in your inventory, so you can [chop](lumberjacking.md), [mine](excavating.md) and [dig](digging.md) straight away. Take the loincloth off if you like, but it's chilly out there.
 
 ## Examining
 

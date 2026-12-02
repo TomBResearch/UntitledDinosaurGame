@@ -2,7 +2,11 @@
   "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). start is what a new character has.",
   "start": {
     "equipment": { "legs": "pelt_loincloth" },
-    "inventory": []
+    "inventory": [
+      { "item": "flint_axe", "qty": 1 },
+      { "item": "antler_pick", "qty": 1 },
+      { "item": "bone_shovel", "qty": 1 }
+    ]
   },
   "items": [
     {

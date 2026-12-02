@@ -10,7 +10,7 @@ Mine rocks for stone, flint and obsidian, the stuff of blades and tools. Excavat
 
 ## How to mine
 
-1. Have a pick with you. It can be in your inventory or held in your hand.
+1. Have a pick with you. It can be in your inventory or held in your hand. You start with a Antler pick.
 2. Left-click a rock, or right-click it and choose **Mine**. You walk up to it and start.
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Excavating XP.
 4. You stop when your inventory is full, when the rock runs out, or when you walk away or use an item.

@@ -10,7 +10,7 @@ Dig up bones, teeth and fossils from dig sites. Digging is a [gathering skill](s
 
 ## How to dig
 
-1. Have a shovel with you. It can be in your inventory or held in your hand.
+1. Have a shovel with you. It can be in your inventory or held in your hand. You start with a Bone shovel.
 2. Left-click a dig site, or right-click it and choose **Dig**. You walk up to it and start.
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Digging XP.
 4. You stop when your inventory is full, when the dig site runs out, or when you walk away or use an item.
