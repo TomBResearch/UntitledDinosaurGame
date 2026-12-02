@@ -27,14 +27,14 @@ Each milestone ends with something **playable on the test server**. Tasks inside
 | Task | Done when |
 |---|---|
 | Platform login on the landing page ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)) **(done, live)** | `web/js/auth.js` turned on: log in, sign up, password reset, resend verification and the account card on `/`. The game at `/play/` refreshes its own session (one refresh at a time) through `JavaScriptBridge` fetch, sends players with no session back to `/`, and logs out. |
-| Platform config **(done, live 2026-11-25; racing login re-check by hand still to do)** | `ALLOWED_ORIGINS`, `SERVICE_KEYS` and `DELETION_HOOKS` additions, first in the racing repo ([racing PR #47](https://github.com/TomBResearch/UntitledRacingGame/pull/47)). The platform has since moved to its own stack and repo, `TomBResearch/UntitledAccountSystem` ([accounts.md](../architecture/accounts.md)). Racing login is re-checked. |
+| Platform config **(done, live 2026-11-25; racing login re-checked by the owner 2026-12-02)** | `ALLOWED_ORIGINS`, `SERVICE_KEYS` and `DELETION_HOOKS` additions, first in the racing repo ([racing PR #47](https://github.com/TomBResearch/UntitledRacingGame/pull/47)). The platform has since moved to its own stack and repo, `TomBResearch/UntitledAccountSystem` ([accounts.md](../architecture/accounts.md)). Racing login is re-checked. |
 | `cmd/api` **(done)** | JWKS check, service API client, worlds, character CRUD (3 slots, name rules), join tickets, deleted-accounts list |
 | Character creation **(done, live)** | Name, appearance (body type, skin tone, hair style, hair colour, beard; S2, answered 2026-11-25), starting gear (pelt loincloth) |
 | World select **(done, live)** | World 1 (free) and World 2 (premium only), with tests for premium refused and allowed |
 | Persistence **(done, live)** | Position, region and HP saved. Online lease. Graceful shutdown saves everyone. Idle logout after 15 minutes with no input, with a 1-minute warning (S4). |
 | Deletion hook **(done, live)** | `/internal/players/:id` is live and in the platform's `DELETION_HOOKS`, with an end-to-end deletion test. Deleting an account is done on the untitledgames.co.uk website, not in the game. |
 
-**Status:** built and live. The owner's acceptance play test is still to do.
+**Status:** done. The owner played the acceptance test on the live site on 2026-12-02, and racing login still works.
 
 **Acceptance:** register on the platform, log in, create up to 3 characters, join either world (premium only if flagged), log out and back in where you left off, and delete your account with your characters gone too. The racing game is unaffected throughout.
 
@@ -47,7 +47,7 @@ Each milestone ends with something **playable on the test server**. Tasks inside
 | Bank and ground items **(done, live; [#35](https://github.com/TomBResearch/UntitledDinosaurGame/pull/35))** | The Stash Cave (400 slots, saved straight away), drop and take (visible only to you for 120 s), and the loot hook for M3's creature drops. |
 | Gathering and tools **(done, live; [#36](https://github.com/TomBResearch/UntitledDinosaurGame/pull/36))** | Lumberjacking, Excavating and Digging nodes in `data/nodes/`, tier 1 and obsidian tools, and the starting kit (Flint axe, Antler pick, Bone shovel; answered 2026-12-02). |
 
-**Status:** built and live (2026-12-02). The owner's acceptance play test is still to do. XP rates, chances and respawn times are first guesses, to be tuned against the pacing targets.
+**Status:** done. The owner played the acceptance test on the live site on 2026-12-02. XP rates, chances and respawn times are first guesses, to be tuned against the pacing targets.
 
 **Acceptance:** chop, mine and dig, level up, fill your inventory, bank it, log out, and find everything still there.
 
