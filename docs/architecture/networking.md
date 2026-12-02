@@ -122,6 +122,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `ability` | slot (1–4), direction or target | 4/s |
 | `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`; later use, eat, use-on and a target) | 10/s with `item_move` |
 | `item_move` **(M2)** | from and to inventory slot (swaps) | 10/s with `item_action` |
+| `gather` **(M2)** | a resource node's entity id: walk up to it and gather until done ([world-server.md](world-server.md#gathering)) | 10/s with `move_to` |
 | `bank_action` | deposit, withdraw or deposit all, with slot and amount | 10/s |
 | `chat_say` **(M0)** | text (up to 120 characters, counted in code points after cleaning) | 1/s, burst 3 |
 | `dialogue_choice` | dialogue id, option | 5/s |
@@ -148,7 +149,9 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `skills` **(M2)** | your XP in every skill, in `data/skills.json` order. Sent once, straight after `welcome`. |
 | `xp_gained` **(M2)** | skill (its index in `data/skills.json`), XP added, new total XP. Only to you. |
 | `level_up` **(M2)** | skill, new level. Only to you, straight after the `xp_gained` that caused it; one per gain even if it was worth several levels ([world-server.md](world-server.md#xp-and-levels)). |
-| `skilling` | entity, action animation, node (for others to see) |
+| `node_state` **(M2)** | a resource node, and whether it's used up. Sent to everyone who can see it when it changes, and straight after its `entity_enter` if it's used up then. |
+| `gather_started` / `gather_stopped` **(M2)** | the player, and the node they're gathering from. Sent to everyone who can see them (the client plays the gathering animation), and after a gathering player's `entity_enter`. |
+| `gather_message` **(M2)** | why your gathering didn't start or stopped: `inventory_full`, `depleted`, `level_too_low` and `tool_level` (with the skill and level), `no_tool`, `tool_tier`, `cant_reach`, with the node type and the tool for the wording. Only to you. |
 | `chat` **(M0)** | sender entity, name, role badge, text. Sent to every player within 40 m of the speaker, the speaker included. |
 | `system_message` **(M0)** | key (the client localises it) and `seconds`, for keys that count down. Keys: `chat_muted`; `idle_warning` (you'll be logged out in `seconds`); `shutdown_warning` (the world restarts in `seconds`). |
 | `dialogue` | NPC, text key, options |

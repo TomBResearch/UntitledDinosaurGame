@@ -358,8 +358,13 @@ func choose_node_option(entity: int, option: int) -> void:
 			_chat.add_info(NodeCatalog.shared().examine_of(n.node_id))
 
 
+## A node running out is news, not a problem, so it's plain; anything else that stopped you is red.
 func _on_gather_message(m: Proto.GatherMessage) -> void:
-	_chat.add_system(ChatLog.gather_text(m, NodeCatalog.shared(), ItemCatalog.shared()))
+	var text := ChatLog.gather_text(m, NodeCatalog.shared(), ItemCatalog.shared())
+	if m.note == Proto.GatherNote.DEPLETED:
+		_chat.add_info(text)
+	else:
+		_chat.add_system(text)
 
 
 func entities() -> EntityManager:

@@ -1,0 +1,36 @@
+---
+title: Lumberjacking
+status: draft
+updated: 2026-12-02
+---
+
+# Lumberjacking
+
+Chop trees for logs. Logs will be used for crafting, weapons and fires. Lumberjacking is a [gathering skill](skills.md#gathering): it goes from level 1 to [level 100](levels-and-xp.md).
+
+## How to chop
+
+1. Have an axe with you. It can be in your inventory or held in your hand.
+2. Left-click a tree, or right-click it and choose **Chop**. You walk up to it and start.
+3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Lumberjacking XP.
+4. You stop when your inventory is full, when the tree runs out, or when you walk away or use an item.
+
+A tree gives a few logs, then falls, leaving a stump. It grows back after a little while. Right-click a tree and choose **Examine** to see what it is.
+
+If you can't chop something, the chat box says why: you might need a higher level or an axe.
+
+## Where to chop, and tools
+
+Better axes work faster, but each needs a Lumberjacking level to use (and to hold).
+
+<!-- gathering-tables: generated from data/nodes/lumberjacking.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
+| Where | Level | XP | You get |
+|---|---|---|---|
+| Fern tree | 1 | 25 | Logs |
+| Hardwood tree | 15 | 50 | Hardwood logs |
+
+| Tool | Level | Speed |
+|---|---|---|
+| Flint axe | 1 | Normal |
+| Obsidian axe | 30 | 1.5× as fast |
+<!-- /gathering-tables -->

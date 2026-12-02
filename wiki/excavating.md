@@ -1,0 +1,37 @@
+---
+title: Excavating
+status: draft
+updated: 2026-12-02
+---
+
+# Excavating
+
+Mine rocks for stone, flint and obsidian, the stuff of blades and tools. Excavating is a [gathering skill](skills.md#gathering): it goes from level 1 to [level 100](levels-and-xp.md).
+
+## How to mine
+
+1. Have a pick with you. It can be in your inventory or held in your hand.
+2. Left-click a rock, or right-click it and choose **Mine**. You walk up to it and start.
+3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Excavating XP.
+4. You stop when your inventory is full, when the rock runs out, or when you walk away or use an item.
+
+A rock gives one or two lumps before it's worked out. It's back again soon after. Right-click a rock and choose **Examine** to see what it is.
+
+If you can't mine something, the chat box says why: you might need a higher level or a pick.
+
+## Where to mine, and tools
+
+Better picks work faster, but each needs a Excavating level to use (and to hold).
+
+<!-- gathering-tables: generated from data/nodes/excavating.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
+| Where | Level | XP | You get |
+|---|---|---|---|
+| Rock | 1 | 20 | Stone |
+| Flint rock | 10 | 35 | Flint |
+| Obsidian rock | 30 | 80 | Obsidian |
+
+| Tool | Level | Speed |
+|---|---|---|
+| Antler pick | 1 | Normal |
+| Obsidian pick | 30 | 1.5× as fast |
+<!-- /gathering-tables -->

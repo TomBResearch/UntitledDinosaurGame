@@ -1,7 +1,7 @@
 ---
 title: Changelog
 status: draft
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Changelog
@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- You can chop trees, mine rocks and dig at dig sites to train Lumberjacking, Excavating and Digging. Click one with an axe, pick or shovel on you (carried or held) and you keep going until your inventory is full or it runs out; it comes back after a while. Higher levels succeed more often, and obsidian tools work half as fast again from level 30. Right-click for Examine. See [Lumberjacking](lumberjacking.md), [Excavating](excavating.md) and [Digging](digging.md).
 - You have an inventory (30 spaces) and equipment. Wear and take off your pelt loincloth, move items around, and examine them; everything is saved with your character. Shells, the game's money, stack in one space. See [Inventory and equipment](inventory-and-equipment.md).
 - Your characters now have skills: press the Skills button to see every skill's level, your XP on hover, and your total level. Earning XP shows a "+XP" note, and reaching a level is announced in the chat box. Nothing gives XP yet: gathering skills come next. See [Levels and XP](levels-and-xp.md#seeing-your-skills).
 - Deleting your Untitled Games account deletes your characters in this game too. See [Characters](characters.md#deleting-your-account).

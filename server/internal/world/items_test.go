@@ -93,7 +93,8 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 	c := w.dial(ctx, "/w/dev")
 	send(t, ctx, c, w.hello("dev:Ugg"))
 	inv := readUntil[*proto.InventoryChanged](t, ctx, c)
-	if len(inv.Slots) != 1 || inv.Slots[0] != (proto.InventorySlot{Slot: 0, ItemID: "shells", Qty: devShells}) {
+	if len(inv.Slots) < 2 || inv.Slots[0] != (proto.InventorySlot{Slot: 0, ItemID: "shells", Qty: devShells}) ||
+		inv.Slots[1] != (proto.InventorySlot{Slot: 1, ItemID: "flint_axe", Qty: 1}) {
 		t.Fatalf("dev kit %+v", inv.Slots)
 	}
 	readUntil[*proto.EquipmentChanged](t, ctx, c)

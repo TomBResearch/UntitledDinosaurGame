@@ -74,6 +74,9 @@ func TestEmitWikiRewritesOnlyTheTable(t *testing.T) {
 	if err := os.WriteFile(path, []byte(page), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	for _, skill := range c.gatheringSkills() { // the gathering pages, already current
+		write(t, dir, skill+".md", read(t, "../../../wiki", skill+".md"))
+	}
 	if stale, err := c.StaleWiki(dir); err != nil || len(stale) != 1 {
 		t.Fatalf("stale %v, %v", stale, err)
 	}
@@ -101,5 +104,22 @@ func TestThousands(t *testing.T) {
 		if got := thousands(n); got != want {
 			t.Errorf("thousands(%d) = %q, want %q", n, got, want)
 		}
+	}
+}
+
+func TestGatheringTablesComeFromTheData(t *testing.T) {
+	c := mustLoad(t, repoData)
+	if got := c.gatheringSkills(); strings.Join(got, ",") != "digging,lumberjacking,excavating" {
+		t.Fatalf("gathering skills with nodes: %v", got)
+	}
+	md := c.GatheringMarkdown("lumberjacking")
+	for _, want := range []string{"| Fern tree | 1 | 25 | Logs |\n", "| Hardwood tree | 15 | 50 | Hardwood logs |\n",
+		"| Flint axe | 1 | Normal |\n", "| Obsidian axe | 30 | 1.5× as fast |\n"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("the lumberjacking tables have no row %q:\n%s", want, md)
+		}
+	}
+	if md := c.GatheringMarkdown("digging"); !strings.Contains(md, "| Bone pit | 1 | 22 | Bones, Small tooth (uncommon) |") {
+		t.Errorf("the bone pit's finds:\n%s", md)
 	}
 }

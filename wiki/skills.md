@@ -1,7 +1,7 @@
 ---
 title: Skills
 status: draft
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Skills
@@ -20,11 +20,13 @@ You can train any skill you like, in any order. Every skill goes from level 1 to
 
 ## Gathering
 
+Click a tree, rock or dig site with the right tool on you, and your character keeps at it until your inventory is full or it runs out. Better tools are faster.
+
 | Skill | What it does |
 |---|---|
-| **Digging** | Dig up fossils, teeth, bones and buried relics. |
-| **Lumberjacking** | Chop trees for logs. |
-| **Excavating** | Mine rocks for flint, stone and rarer minerals. |
+| **[Digging](digging.md)** | Dig up fossils, teeth, bones and buried relics. |
+| **[Lumberjacking](lumberjacking.md)** | Chop trees for logs. |
+| **[Excavating](excavating.md)** | Mine rocks for flint, stone and rarer minerals. |
 | **Angling** | Catch fish from rivers, lakes and the sea. |
 
 ## Processing
