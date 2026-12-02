@@ -105,7 +105,7 @@ func test_marker_order_follows_the_scene_tree() -> void:
 func test_banks_are_exported_in_tree_order_and_found_from_their_visual() -> void:
 	var root := _region()
 	var first := _marker(BankMarkerScript, Vector3(2.0, 0.0, 6.0))
-	first.rotation.y = PI
+	first.rotation.y = PI / 2.0
 	var rock := StaticBody3D.new()
 	first.add_child(rock)
 	var group := Node3D.new()
@@ -118,7 +118,7 @@ func test_banks_are_exported_in_tree_order_and_found_from_their_visual() -> void
 	var banks: Array = data["banks"]
 	assert_eq(banks.size(), 2)
 	_eq(banks[0] as Dictionary, "pos", [2.0, 0.0, 16.0])
-	assert_almost_eq(_at(banks[0] as Dictionary, "yaw") as float, PI, 0.0001)
+	assert_almost_eq(_at(banks[0] as Dictionary, "yaw") as float, PI / 2.0, 0.0001)
 	_eq(banks[1] as Dictionary, "pos", [-3.0, 1.0, 0.0])
 	# The client numbers them the same way, and finds the bank from a click on its visual.
 	var all := BankMarker.all_in(root)

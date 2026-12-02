@@ -74,8 +74,12 @@ static func item_refused_text(m: Proto.ItemRefused, catalog: ItemCatalog) -> Str
 			return "You don't have enough inventory space."
 		Proto.ItemRefusal.LEVEL_TOO_LOW:
 			return "You need level %d %s to wear that." % [m.level, catalog.skill_name(m.skill)]
-		Proto.ItemRefusal.CANT_DROP_YET:
-			return "You can't drop things yet."
+		Proto.ItemRefusal.BANK_FULL:
+			return "You don't have enough room in your bank."
+		Proto.ItemRefusal.CANT_REACH:
+			return "You can't reach that."
+		Proto.ItemRefusal.GONE:
+			return "Too late, it's gone."
 	return "You can't do that."
 
 

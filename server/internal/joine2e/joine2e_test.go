@@ -393,8 +393,8 @@ func TestJoinStartsWhereSaved(t *testing.T) {
 	self := s.mustEnterAt(1, j.Ticket, "Newbie")
 	spawn := self.Position
 
-	// A character saved somewhere else on the region by an earlier session.
-	saved := proto.Pos{X: 2000, Y: 100, Z: 1000}
+	// A character saved somewhere else on the region by an earlier session, exactly on the navmesh.
+	saved := proto.Pos{X: 2000, Y: 130, Z: 1001}
 	if saved == spawn {
 		t.Fatal("pick a saved position that isn't the spawn point")
 	}

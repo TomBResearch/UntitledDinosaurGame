@@ -29,6 +29,12 @@ signal equipment_changed(msg: Proto.EquipmentChanged)
 signal item_refused(msg: Proto.ItemRefused)
 ## A player in view changed what they're wearing.
 signal worn_changed(msg: Proto.WornChanged)
+## Your bank opened (with everything in it), changed while open, or closed.
+signal bank_opened(msg: Proto.BankOpened)
+signal bank_changed(msg: Proto.BankChanged)
+signal bank_closed
+## An item on the ground came into view (only your own). entity_left removes it.
+signal ground_item_entered(msg: Proto.GroundItem)
 ## The server is closing the connection for this reason. disconnected follows.
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
@@ -134,6 +140,45 @@ func send_item_move(from: int, to: int) -> void:
 	var m := Proto.ItemMove.new()
 	m.from = from
 	m.to = to
+	_send(m)
+
+
+## Asks to use bank number `bank` (in scene-tree order): the server walks you there and opens it.
+func send_bank_open(bank: int) -> void:
+	var m := Proto.BankOpen.new()
+	m.bank = bank
+	_send(m)
+
+
+## Asks to take up to qty of the item in a bank slot (BANK_ALL for all of it).
+func send_bank_withdraw(slot: int, item_id: String, qty: int) -> void:
+	var m := Proto.BankWithdraw.new()
+	m.slot = slot
+	m.item_id = item_id
+	m.qty = qty
+	_send(m)
+
+
+## Asks to put up to qty of the item in an inventory slot into the bank (BANK_ALL for all of it).
+func send_bank_deposit(slot: int, item_id: String, qty: int) -> void:
+	var m := Proto.BankDeposit.new()
+	m.slot = slot
+	m.item_id = item_id
+	m.qty = qty
+	_send(m)
+
+
+## Asks to put your whole inventory, or everything you wear, into the bank.
+func send_bank_deposit_all(container: Proto.ItemContainer) -> void:
+	var m := Proto.BankDepositAll.new()
+	m.container = container
+	_send(m)
+
+
+## Asks to pick up an item on the ground: the server walks you there and takes it.
+func send_ground_take(entity: int) -> void:
+	var m := Proto.GroundTake.new()
+	m.entity = entity
 	_send(m)
 
 
@@ -246,6 +291,14 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			item_refused.emit(m as Proto.ItemRefused)
 		Proto.MSG_WORN_CHANGED:
 			worn_changed.emit(m as Proto.WornChanged)
+		Proto.MSG_BANK_OPENED:
+			bank_opened.emit(m as Proto.BankOpened)
+		Proto.MSG_BANK_CHANGED:
+			bank_changed.emit(m as Proto.BankChanged)
+		Proto.MSG_BANK_CLOSED:
+			bank_closed.emit()
+		Proto.MSG_GROUND_ITEM:
+			ground_item_entered.emit(m as Proto.GroundItem)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

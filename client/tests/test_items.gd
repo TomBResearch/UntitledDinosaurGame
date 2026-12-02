@@ -168,8 +168,12 @@ func test_refusals_are_explained() -> void:
 	assert_eq(ChatLog.item_refused_text(m, c), "You need level 20 Strength to wear that.")
 	m.reason = Proto.ItemRefusal.NO_ROOM
 	assert_eq(ChatLog.item_refused_text(m, c), "You don't have enough inventory space.")
-	m.reason = Proto.ItemRefusal.CANT_DROP_YET
-	assert_eq(ChatLog.item_refused_text(m, c), "You can't drop things yet.")
+	m.reason = Proto.ItemRefusal.BANK_FULL
+	assert_eq(ChatLog.item_refused_text(m, c), "You don't have enough room in your bank.")
+	m.reason = Proto.ItemRefusal.CANT_REACH
+	assert_eq(ChatLog.item_refused_text(m, c), "You can't reach that.")
+	m.reason = Proto.ItemRefusal.GONE
+	assert_eq(ChatLog.item_refused_text(m, c), "Too late, it's gone.")
 
 
 func test_the_game_screen_shows_refusals_and_examine_text() -> void:
