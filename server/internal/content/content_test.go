@@ -375,9 +375,9 @@ func TestRejectsBadRecipes(t *testing.T) {
 		})
 	}
 	dir := copyData(t)
-	write(t, dir, "stations.json", strings.Replace(read(t, dir, "stations.json"), `"shape": "camp_fire"`, `"shape": "oven"`, 1))
+	write(t, dir, "stations.json", strings.Replace(read(t, dir, "stations.json"), `"action": "Cook"`, `"action": ""`, 1))
 	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "stations.json") {
-		t.Fatalf("a bad station shape: %v", err)
+		t.Fatalf("a station without an action: %v", err)
 	}
 }
 

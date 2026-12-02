@@ -29,14 +29,7 @@ type StationFile struct {
 	Name    string `json:"name"`
 	Examine string `json:"examine"`
 	// Action is its right-click option ("Cook").
-	Action string    `json:"action"`
-	Model  ModelFile `json:"model"`
-}
-
-// ModelFile is a station's greybox look on the client. The server only checks it.
-type ModelFile struct {
-	Shape  string `json:"shape"`
-	Colour string `json:"colour"`
+	Action string `json:"action"`
 }
 
 // File is one data/recipes/<skill>.json: every recipe of one processing skill.
@@ -183,10 +176,6 @@ const (
 )
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,47}$`)
-var colourPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
-
-// Station shapes the client knows how to draw.
-var shapes = map[string]bool{"camp_fire": true}
 
 // NamedFile is a recipes file with its name, for error messages.
 type NamedFile struct {
@@ -216,9 +205,6 @@ func NewCatalog(sf StationsFile, files []NamedFile, items *item.Catalog, sk *ski
 		}
 		if s.Action == "" || utf8.RuneCountInString(s.Action) > 16 {
 			bad("action must be 1..16 characters")
-		}
-		if !shapes[s.Model.Shape] || !colourPattern.MatchString(s.Model.Colour) {
-			bad("model needs a known shape and a #rrggbb colour in lower case")
 		}
 		st := &Station{ID: s.ID, Index: i}
 		c.stations = append(c.stations, st)

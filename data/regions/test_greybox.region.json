@@ -2,6 +2,10 @@
   "banks": [
     {"pos":[-14.000,1.100,5.500],"yaw":0.000}
   ],
+  "camp_fires": [
+    {"pos":[-1.000,1.281,19.000]},
+    {"pos":[20.000,0.688,22.500]}
+  ],
   "creature_spawns": [],
   "entry_points": [],
   "exits": [],
@@ -2879,10 +2883,13 @@
     {"node_id":"obsidian_rock","pos":[8.000,1.404,-6.000]},
     {"node_id":"bone_pit","pos":[-8.000,1.552,28.000]},
     {"node_id":"bone_pit","pos":[-2.000,1.326,31.000]},
-    {"node_id":"fossil_bed","pos":[6.000,1.096,32.000]}
+    {"node_id":"fossil_bed","pos":[6.000,1.096,32.000]},
+    {"node_id":"muddy_shallows","pos":[25.900,-0.600,20.500]},
+    {"node_id":"muddy_shallows","pos":[26.100,-0.600,25.000]},
+    {"node_id":"deep_pool","pos":[16.000,-0.600,-13.000]}
   ],
   "respawn_points": [
     {"pos":[-2.000,1.188,24.000]}
   ],
-  "source_hash": "fa1fe32798db8e61ce130c33aba7d9439f55515c7ae585c954d3d487ffeb56f4"
+  "source_hash": "44b55994c9025973bf5c6094b8fe0541c92c5463fbabd18c8d9fe8479cf1797d"
 }

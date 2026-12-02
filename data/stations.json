@@ -1,12 +1,11 @@
 {
-  "about": "Stations: the fixed things in a region you make things at (docs/design/skills.md, \"Processing\"). Each is placed in Godot as a marker and exported to the region file. The order matches the protocol's StationKind enum. action is the right-click option (\"Cook\"); model is its greybox look on the client.",
+  "about": "Stations: the fixed things in a region you make things at (docs/design/skills.md, \"Processing\"). Each is placed in Godot as a marker and exported to the region file. The order matches the protocol's StationKind enum. action is the right-click option (\"Cook\"). Its look is its Godot scene (client/regions/markers/).",
   "stations": [
     {
       "id": "camp_fire",
       "name": "Camp fire",
       "examine": "A crackling fire, ringed with stones. Good for cooking on.",
-      "action": "Cook",
-      "model": { "shape": "camp_fire", "colour": "#e07b2a" }
+      "action": "Cook"
     }
   ]
 }
