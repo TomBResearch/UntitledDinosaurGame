@@ -6,7 +6,7 @@ Read this first. It covers what the project is, where things live and the rules 
 
 A browser-based 3D sandbox MMORPG set in prehistoric times: cavemen, dinosaurs, jungles, caves and fossils. You start as a caveman in a pelt loincloth and level up skills (combat, gathering, processing and Hunting tasks) up to level 100. Movement is click-to-move in third person, with four ability keys. Each world is a full copy of the map, and you pick one from a world list, RuneScape-style. Progress is saved to your account, which is shared with the owner's other games.
 
-**Project stage:** M0 (Foundations) in progress: the repo skeleton, fast check, protocol, test region, pathfinding, world server core, client core, local chat and the wiki and docs site are in place. Work follows [docs/roadmap/milestones.md](docs/roadmap/milestones.md).
+**Project stage:** M0 (Foundations), M1 (accounts, characters and worlds) and M2 (items and gathering) are built and live; the owner's M1 and M2 acceptance play tests are still to do. M3 (Combat) is next. Work follows [docs/roadmap/milestones.md](docs/roadmap/milestones.md).
 
 ## Where things live
 
