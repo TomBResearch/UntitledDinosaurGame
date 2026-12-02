@@ -9,8 +9,8 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 | Combat | **Strength** (`strength`) | Melee attacks | Melee accuracy and damage. Unlocks melee weapons. |
 | Combat | **Ranged** (`ranged`) | Slingshots, throwing spears, bolas | Ranged accuracy and damage. Unlocks ranged weapons. |
 | Combat | **Voodoo** (`voodoo`) | Casting with staffs and totems | Magic accuracy and damage, plus utility spells. Unlocks staffs. |
-| Combat | **Defence** (`defence`) | Any combat, with a defensive stance (or a share of all combat XP; tuned in M3) | Reduces enemy hit chance. Unlocks armour. |
-| Combat | **Hitpoints** (`hitpoints`) | A share of all combat XP | Raises your maximum HP |
+| Combat | **Defence** (`defence`) | Any combat, in the Defend stance ([combat.md](combat.md)) | Reduces enemy hit chance. Unlocks armour. |
+| Combat | **Hitpoints** (`hitpoints`) | A third on top of all combat XP. Starts at level 10. | Raises your maximum HP (10 per level) |
 | Gathering | **Digging** (`digging`) | Dig sites | Fossils, teeth, bones, relics |
 | Gathering | **Lumberjacking** (`lumberjacking`) | Trees | Logs (crafting, weapons, fires) |
 | Gathering | **Excavating** (`excavating`) | Rocks and ore | Flint, stone, obsidian and other minerals |
@@ -21,7 +21,7 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 | Processing | **Cooking** (`cooking`) | Fires and cooking spots | Food, which is how you heal |
 | Other | **Hunting** (`hunting`) | Tasks from Hunt Masters ([below](#hunting)) | Some creatures can only be hunted at a high enough Hunting level, and special rewards |
 
-That's **14 skills** in total. Defence and Hitpoints were added by the owner on 2026-11-23. How combat level is worked out is still open ([open-questions.md](../open-questions.md#combat)).
+That's **14 skills** in total. Defence and Hitpoints were added by the owner on 2026-11-23. Combat level is the best of Strength, Ranged and Voodoo, plus Defence, plus Hitpoints (owner, 2026-12-02; [combat.md](combat.md#decided-by-the-owner-2026-12-02)).
 
 ## Shared rules for gathering and processing
 

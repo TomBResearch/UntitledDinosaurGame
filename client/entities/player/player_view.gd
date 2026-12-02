@@ -14,8 +14,8 @@ const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
 ## The gathering animation: a lean forward and back, like a chop or a dig (cosmetic).
 const GATHER_SWING_S := 0.9
 const GATHER_LEAN_RAD := 0.35
-## Where the HP bar and hit splats go over a player (metres).
-const BAR_HEIGHT_M := 2.15
+## Where the HP bar (between the head and the name) and hit splats go over a player (metres).
+const BAR_HEIGHT_M := 1.9
 const SPLAT_HEIGHT_M := 1.3
 ## The attack swing and the fall when they die (cosmetic).
 const SWING_S := 0.4

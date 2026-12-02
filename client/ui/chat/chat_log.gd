@@ -8,7 +8,7 @@ extends RefCounted
 const MAX_LINES := 50
 ## What you're told when you die, and when you're back.
 const DIED_TEXT := "Oh dear, you are dead!"
-const RESPAWNED_TEXT := "You wake by the camp fire, none the worse for it."
+const RESPAWNED_TEXT := "You come round, none the worse for it."
 
 
 ## One line in the chat box.

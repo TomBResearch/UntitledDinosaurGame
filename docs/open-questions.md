@@ -6,8 +6,9 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 
 | # | Question | Proposal | Blocks |
 |---|---|---|---|
-| C2 | How is **combat level** worked out? | Based on the best of Strength, Ranged and Voodoo, plus Defence and Hitpoints, scaled to a maximum of 100 | M3 |
 | C4 | What does **Voodoo** use up when casting? | Craftable "fetishes" or charm stones, made with Crafting or Herbology | M5 |
+| C5 | Should **HP regenerate** on its own? | Yes, slowly out of combat (for example 1 HP every 6 s, 10 s after your last hit), so food matters in a fight but not for walking around. Today only food, respawning and a creature going home heal. | M3 balance |
+| C6 | Should players **auto-retaliate** when attacked? | Yes, on by default with a toggle in the combat panel. Today you only fight back by clicking. | M3 polish |
 
 ## Platform and operations
 
@@ -45,3 +46,8 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 | 2026-11-24 | S4: Idle logout | 15 minutes without a click, key press or chat, with a 1-minute warning. Logging out saves you where you stand. Built in M1 with persistence ([architecture/networking.md](architecture/networking.md)). |
 | 2026-11-23 | P2: Platform email links | Moved to generic confirmation pages on `accounts.untitledgames.co.uk` ([architecture/accounts.md](architecture/accounts.md)) |
 | 2026-12-02 | First gathering tools | New characters start with a Flint axe, an Antler pick and a Bone shovel. Tools work held or carried; the best one you have the level for is used. The gathering names, levels and tiers were accepted as proposed ([design/skills.md](design/skills.md#gathering-in-m2)). |
+| 2026-12-02 | C2: Combat level | The best of Strength, Ranged and Voodoo, plus Defence, plus Hitpoints, unscaled: 12 for a new character, 300 at most. Shown next to player names and in the skills panel ([design/combat.md](design/combat.md#decided-by-the-owner-2026-12-02)). |
+| 2026-12-02 | Combat stances | Two: Attack (XP to the weapon's skill) and Defend (XP to Defence). Hitpoints always gets a third on top ([design/combat.md](design/combat.md)). |
+| 2026-12-02 | Starting Hitpoints | Level 10 (1,805 XP) for new characters; existing characters with less are raised to it once. 10 HP per level ([design/combat.md](design/combat.md)). |
+| 2026-12-02 | Bone club and kit top-ups | New characters also get a Bone club; existing characters get later kit additions once each, when they have room ([design/items-and-bank.md](design/items-and-bank.md#inventory)). |
+| 2026-12-02 | Small raptor behaviour | Passive: wanders near its spawn, fights back only when attacked, chases to its leash, then goes home and heals fully ([design/combat.md](design/combat.md)). |

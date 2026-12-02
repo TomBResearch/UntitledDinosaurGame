@@ -10,6 +10,12 @@ What's changed in each update, newest first.
 
 ## In development
 
+- You can fight! Small raptors live a short walk from where you start: click one to attack it with your new **Bone club**, watch the hits land, and pick up the bones it drops. Raptors leave you alone until you hit them, then fight back and chase you until they give up and go home. See [Combat](combat.md) and [Small raptor](small-raptor.md).
+- Every character now has a **Bone club**. Characters made before today get one the next time they log in with a free inventory space, and the chat box tells you.
+- You have health: 10 for every Hitpoints level. Everyone's Hitpoints now starts at level 10 (100 health), and characters made earlier were raised to it. Your health shows at the bottom right.
+- Your **combat level** (best attack skill + Defence + Hitpoints, so 12 to start) shows next to your name and in the Skills tab.
+- A new **Combat** tab shows your health, weapon and stance. **Attack** trains Strength, **Defend** trains Defence, and Hitpoints always gets a share.
+- Dying is safe: you fall, then get up 3 seconds later at the nearest respawn point with full health and everything you had. See [Dying](dying.md).
 - You can chop trees, mine rocks and dig at dig sites to train Lumberjacking, Excavating and Digging. Every character now starts with a Flint axe, an Antler pick and a Bone shovel. Click one with the right tool on you (carried or held) and you keep going until your inventory is full or it runs out; it comes back after a while. Higher levels succeed more often, and obsidian tools work half as fast again from level 30. Right-click for Examine. See [Lumberjacking](lumberjacking.md), [Excavating](excavating.md) and [Digging](digging.md).
 - You have a bank: click a Stash Cave to walk up and open it. It holds 400 kinds of item, everything stacks in it, and you can put things in or take them out 1, 5, 10, any amount or all at a time, or put in everything you carry or wear at once. It's saved as soon as you use it. See [The bank](bank.md).
 - You can drop items. Only you see what you drop, and it disappears after 2 minutes; click it to walk over and pick it up. See [The bank](bank.md#dropping-things).

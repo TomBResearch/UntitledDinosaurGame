@@ -16,8 +16,40 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
 | Defence | melee, ranged, voodoo |
 | Other | ability modifiers (for example "Dash distance +100%") |
 
-- **Combat XP** goes to the skill matching your style (Strength, Ranged or Voodoo). **Hitpoints** always gets a share. **Defence** gets a share when you fight in a defensive stance (the exact split is tuned in M3). **Hunting** gets XP if you're on a task.
+- **Combat XP** is earned per point of damage dealt, and goes by **stance** (owner, 2026-12-02): **Attack** gives it to the skill matching your style (Strength for melee); **Defend** gives it to Defence instead. **Hitpoints always gets a third on top.** **Hunting** gets XP if you're on a task (M6).
 - **Your maximum HP** comes from your Hitpoints level, and your chance to avoid being hit comes from Defence plus your armour bonuses.
+
+## Decided by the owner (2026-12-02)
+
+- **Combat level (C2):** the best of Strength, Ranged and Voodoo, **plus** Defence, **plus** Hitpoints, with no scaling. A new character is 1 + 1 + 10 = 12; the most is 300. It's shown next to player names, in the skills panel and in the combat panel. A creature's level is worked out the same way from its data: attack level + defence level + its HP over `hp_per_level`, rounded up (the small raptor is 2 + 1 + 3 = 6).
+- **Stances:** two, Attack and Defend, as above. The stance only moves XP; it gives no hidden bonus. It's saved with the character.
+- **Hitpoints starts at level 10** (1,805 XP). A character with less is raised to it once, when it next loads (XP never goes down, so once is automatic).
+- **Starting kit:** new characters also get a **Bone club**. Characters made earlier get kit items added later once each, when they next join with room, through a versioned starting-kit top-up ([items-and-bank.md](items-and-bank.md#inventory)).
+- **The small raptor is passive:** it wanders near its spawn, fights back only when attacked, chases up to its leash distance, then walks home and heals fully.
+
+## M3 numbers (first guesses, tuned in playtests)
+
+The formulas and numbers are in `data/combat.json`, which is server-only ([ADR 0008](../decisions/0008-public-wiki-private-docs.md)); creature numbers are in `data/creatures/`.
+
+| | Value |
+|---|---|
+| Max HP | 10 per Hitpoints level (100 at level 10, 1,000 at 100) |
+| XP per damage | 4 to the stance's skill, plus a third of that (1⅓) to Hitpoints. The fraction is carried from hit to hit, so none is lost to rounding. |
+| Melee range | 1.5 m (3D) |
+| Bare hands | Crush, every 2.4 s, no bonuses |
+| Bone club | Crush, every 2.4 s, +8 melee accuracy, +8 melee strength, no level needed |
+| Hit chance | attack roll = (level + 8) × (accuracy bonus + 64); defence roll = (Defence + 8) × (defence bonus + 64); if attack > defence, 1 − (defence + 2) / (2 × (attack + 1)), otherwise attack / (2 × (defence + 1)) |
+| Max hit | round((Strength + 8) × (strength bonus + 64) / 64): 10 at level 1 with the club, 122 at 100 |
+| Damage | evenly from 0 to the max hit, on a hit |
+| Respawn | 3 s after death; a creature's body stays 2.5 s |
+| Small raptor | 30 HP, attack level 2 (max hit 6, slash, every 2.4 s), Defence 1, walks 2 m/s, runs 4 m/s, wanders 6 m every 4–12 s, leash 14 m, respawns after 30 s, drops bones (until drop tables) |
+
+With these, a new character with the club kills a raptor in about 20–30 s and loses about 15–20 HP doing it, so a few fights in a row need food (Cooking, M3) or a death. The first kill takes Strength to level 2.
+
+## Not decided yet
+
+- **Regeneration:** HP doesn't come back on its own; only food, a creature going home, and respawning heal. Open question C5 ([open-questions.md](../open-questions.md#combat)).
+- **Auto-retaliate:** a player who's attacked doesn't fight back on their own; you click to attack. Open question C6.
 - **Healing** comes from eating cooked food. Eating has a short delay, which also delays your next attack.
 
 ## Abilities (keys 1–4)
