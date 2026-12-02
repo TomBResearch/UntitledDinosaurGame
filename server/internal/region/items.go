@@ -8,9 +8,6 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
-// errCantDrop refuses a drop: ground items come later (M2's bank and ground items task).
-var errCantDrop = errors.New("region: dropping items isn't possible yet")
-
 // levels are a player's skill levels, for equipment requirements.
 func (e *entity) levels() item.Levels { return skillLevels{&e.skills} }
 
@@ -39,7 +36,7 @@ func (r *Region) joinItems(e *entity, h *item.Holder) {
 // itemIntent handles item_action and item_move (docs/architecture/security.md): the slot must hold the
 // item the client named, and the item must offer that option. Then the item module does the rest,
 // and the player gets the slots that changed. A fair action against the rules (no room, level too
-// low, dropping) is refused with item_refused; anything else is an invalid intent.
+// low) is refused with item_refused; anything else is an invalid intent.
 func (r *Region) itemIntent(e *entity, msg proto.Message) {
 	if !e.itemTokens.take(r.cfg.ItemLimit, r.tick, r.ticksPerMinute) {
 		r.Stats.ItemRateLimited++
@@ -61,13 +58,17 @@ func (r *Region) itemIntent(e *entity, msg proto.Message) {
 		r.refuseItem(e, proto.ItemRefused{Reason: proto.ItemRefusalNoRoom})
 	case errors.As(err, &level):
 		r.refuseItem(e, proto.ItemRefused{Reason: proto.ItemRefusalLevelTooLow, Skill: level.Skill, Level: uint8(min(level.Level, 255))})
-	case errors.Is(err, errCantDrop):
-		r.refuseItem(e, proto.ItemRefused{Reason: proto.ItemRefusalCantDropYet})
 	default:
 		r.Stats.ItemInvalid++
 		r.invalid(e)
 		return // the player may have been dropped
 	}
+	r.itemsChanged(e)
+}
+
+// itemsChanged sends the player the inventory and equipment slots that changed, and everyone who can
+// see them worn_changed if their equipment did.
+func (r *Region) itemsChanged(e *entity) {
 	inv, equip := e.items.TakeDirty()
 	r.sendItems(e, inv, equip, false)
 	if equip != 0 {
@@ -89,7 +90,7 @@ func (r *Region) itemAction(e *entity, m *proto.ItemAction) error {
 		case m.Option == proto.ItemOptionEquip && st.Def.Has(item.OptionEquip):
 			return e.items.Equip(int(m.Slot), e.levels())
 		case m.Option == proto.ItemOptionDrop && st.Def.Has(item.OptionDrop):
-			return errCantDrop
+			return r.dropItem(e, int(m.Slot))
 		}
 	case proto.ItemContainerEquipment:
 		s := item.Slot(m.Slot)

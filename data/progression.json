@@ -19,5 +19,11 @@
   },
   "server": {
     "tick_hz": 20
+  },
+  "interact": {
+    "reach_m": 2.0
+  },
+  "ground_items": {
+    "visible_s": 120
   }
 }

@@ -42,6 +42,9 @@ type Character struct {
 	// Items are the inventory and equipment as the item module saves them (item.Holder.Marshal), or
 	// nil if they never have been: the character then starts with the starting kit.
 	Items []byte
+	// Bank is the bank as the item module saves it (item.Bank.Marshal), or nil if it never has been
+	// (an empty bank).
+	Bank []byte
 }
 
 // Claim asks for a character's online lease.
@@ -70,9 +73,13 @@ type Save struct {
 	XP map[string]int64
 	// Items are the inventory and equipment (item.Holder.Marshal), or nil to leave them as they are.
 	Items []byte
+	// Bank is the bank (item.Bank.Marshal), or nil if it didn't change since the last save (it's left
+	// as it is). Items and the bank are written in the same statement, so a deposit can't be saved
+	// half done.
+	Bank []byte
 	// Release ends the lease after saving: the character is offline.
 	Release bool
-	// LeaseOnly releases the lease without writing Region, Pos, HP, XP or Items: a lease taken for a
+	// LeaseOnly releases the lease without writing Region, Pos, HP, XP, Items or Bank: a lease taken for a
 	// player who then never joined a region (the world was stopping).
 	LeaseOnly bool
 }

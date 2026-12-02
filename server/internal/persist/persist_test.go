@@ -233,7 +233,7 @@ func TestReleaseOnlyLeaseKeepsTheState(t *testing.T) {
 	}
 }
 
-// XP in a save that hasn't been written yet isn't lost when a newer save without XP replaces it.
+// XP (and items and the bank) in a save that hasn't been written yet isn't lost when a newer save without XP replaces it.
 func TestANewerSaveKeepsUnwrittenXP(t *testing.T) {
 	m := persist.NewMemStore()
 	s := persist.NewSaver(persist.SaverConfig{Store: m, World: 1})
@@ -242,20 +242,21 @@ func TestANewerSaveKeepsUnwrittenXP(t *testing.T) {
 	m.AddCharacter(acc, id)
 	_, lease, _ := s.Claim(ctx, acc, id)
 	items := []byte(`{"inventory":[],"equipment":[]}`)
+	bank := []byte(`{"slots":[{"item":"shells","qty":5}]}`)
 	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, XP: map[string]int64{"digging": 75},
-		Items: items})
+		Items: items, Bank: bank})
 	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: proto.Pos{X: 9}, HP: persist.HPFull})
 	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
 	if err := s.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if row, _ := m.Get(id); row.XP["digging"] != 75 || string(row.Items) != string(items) || row.Pos == nil || row.Pos.X != 9 || row.World != 0 {
+	if row, _ := m.Get(id); row.XP["digging"] != 75 || string(row.Items) != string(items) || string(row.Bank) != string(bank) || row.Pos == nil || row.Pos.X != 9 || row.World != 0 {
 		t.Fatalf("row %+v: want the XP, the items, the newer position and the lease released", row)
 	}
 }
 
-// The same when the write fails: a save that arrived during the failed write keeps the XP and items
-// of the one that failed.
+// The same when the write fails: a save that arrived during the failed write keeps the XP, items and
+// bank of the one that failed.
 func TestAFailedWriteKeepsUnwrittenXPAndItems(t *testing.T) {
 	m := persist.NewMemStore()
 	s := persist.NewSaver(persist.SaverConfig{Store: m, World: 1})
@@ -264,8 +265,9 @@ func TestAFailedWriteKeepsUnwrittenXPAndItems(t *testing.T) {
 	m.AddCharacter(acc, id)
 	_, lease, _ := s.Claim(ctx, acc, id)
 	items := []byte(`{"inventory":[],"equipment":[]}`)
+	bank := []byte(`{"slots":[{"item":"shells","qty":5}]}`)
 	s.Enqueue(persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, XP: map[string]int64{"digging": 75},
-		Items: items})
+		Items: items, Bank: bank})
 	m.Block()
 	m.Fail(errors.New("database down"))
 	done := make(chan error)
@@ -282,7 +284,7 @@ func TestAFailedWriteKeepsUnwrittenXPAndItems(t *testing.T) {
 	if err := s.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if row, _ := m.Get(id); row.XP["digging"] != 75 || string(row.Items) != string(items) || row.Pos == nil || row.Pos.X != 9 {
+	if row, _ := m.Get(id); row.XP["digging"] != 75 || string(row.Items) != string(items) || string(row.Bank) != string(bank) || row.Pos == nil || row.Pos.X != 9 {
 		t.Fatalf("row %+v: want the XP and items from the failed save, and the newer position", row)
 	}
 }

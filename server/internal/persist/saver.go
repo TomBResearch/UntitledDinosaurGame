@@ -102,13 +102,16 @@ func (s *Saver) Enqueue(sv Save) {
 		// the state it replaces.
 		sv.Release = sv.Release || old.Release
 		if sv.LeaseOnly && !old.LeaseOnly {
-			sv.Region, sv.Pos, sv.HP, sv.XP, sv.Items, sv.LeaseOnly = old.Region, old.Pos, old.HP, old.XP, old.Items, false
+			sv.Region, sv.Pos, sv.HP, sv.XP, sv.Items, sv.Bank, sv.LeaseOnly = old.Region, old.Pos, old.HP, old.XP, old.Items, old.Bank, false
 		}
-		// XP and items that changed in the older save still have to be written: a newer save without
-		// them carries them on (one with XP has every skill, and one with items has all of them, so it
-		// supersedes the older).
+		// XP, items and the bank that changed in the older save still have to be written: a newer
+		// save without them carries them on (one with XP has every skill, and one with items or the
+		// bank has all of them, so it supersedes the older).
 		if sv.Items == nil {
 			sv.Items = old.Items
+		}
+		if sv.Bank == nil {
+			sv.Bank = old.Bank
 		}
 		if sv.XP == nil {
 			sv.XP = old.XP
@@ -163,10 +166,13 @@ func (s *Saver) Flush(ctx context.Context) error {
 				if newer.Lease == sv.Lease {
 					newer.Release = newer.Release || sv.Release
 					if newer.LeaseOnly && !sv.LeaseOnly {
-						newer.Region, newer.Pos, newer.HP, newer.XP, newer.Items, newer.LeaseOnly = sv.Region, sv.Pos, sv.HP, sv.XP, sv.Items, false
+						newer.Region, newer.Pos, newer.HP, newer.XP, newer.Items, newer.Bank, newer.LeaseOnly = sv.Region, sv.Pos, sv.HP, sv.XP, sv.Items, sv.Bank, false
 					}
 					if newer.Items == nil {
 						newer.Items = sv.Items
+					}
+					if newer.Bank == nil {
+						newer.Bank = sv.Bank
 					}
 					if newer.XP == nil {
 						newer.XP = sv.XP

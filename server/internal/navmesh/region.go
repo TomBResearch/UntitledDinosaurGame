@@ -22,6 +22,9 @@ type Region struct {
 	Mesh          *Mesh
 	PlayerSpawns  []Vec3
 	RespawnPoints []Vec3
+	// Banks are where players stand to use a bank (a Stash Cave), in scene-tree order: a client names
+	// one by its index here.
+	Banks []Vec3
 	// Markers whose fields are read by the tasks that use them, so they're kept raw here. Their shapes are
 	// in docs/architecture/world-server.md.
 	CreatureSpawns []json.RawMessage
@@ -40,6 +43,7 @@ type regionFileV1 struct {
 	} `json:"navmesh"`
 	PlayerSpawns   []spawnV1         `json:"player_spawns"`
 	RespawnPoints  []spawnV1         `json:"respawn_points"`
+	Banks          []bankV1          `json:"banks"`
 	CreatureSpawns []json.RawMessage `json:"creature_spawns"`
 	ResourceNodes  []json.RawMessage `json:"resource_nodes"`
 	Exits          []json.RawMessage `json:"exits"`
@@ -48,6 +52,11 @@ type regionFileV1 struct {
 
 type spawnV1 struct {
 	Pos []float64 `json:"pos"`
+}
+
+type bankV1 struct {
+	Pos []float64 `json:"pos"`
+	Yaw float64   `json:"yaw"`
 }
 
 var (
@@ -145,6 +154,14 @@ func ParseRegion(raw []byte) (*Region, error) {
 	}
 	r.PlayerSpawns = points("player_spawns", f.PlayerSpawns)
 	r.RespawnPoints = points("respawn_points", f.RespawnPoints)
+	banks := make([]spawnV1, len(f.Banks))
+	for i, b := range f.Banks {
+		banks[i] = spawnV1{Pos: b.Pos}
+	}
+	r.Banks = points("banks", banks)
+	if len(r.Banks) > 256 {
+		bad("%d banks: a client names one with a u8, so at most 256", len(r.Banks))
+	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
 	}
