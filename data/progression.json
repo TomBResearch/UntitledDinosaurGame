@@ -19,5 +19,9 @@
   },
   "server": {
     "tick_hz": 20
+  },
+  "gathering": {
+    "reach_m": 2.0,
+    "stand_m": 1.2
   }
 }

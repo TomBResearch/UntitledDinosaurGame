@@ -1,0 +1,40 @@
+{
+  "about": "Digging nodes (docs/design/skills.md). Each attempt takes attempt_ms with a tool of speed_pct 100 (a faster tool divides it), and succeeds with chance base_pct at the node's level, plus per_level_pct for each level above it, up to max_pct. A success gives xp and one entry of gives, picked by weight. A node gives between yield.min and yield.max successes, then is used up for respawn_ms. model is its greybox look on the client.",
+  "skill": "digging",
+  "action": "Dig",
+  "tool": "shovel",
+  "nodes": [
+    {
+      "id": "bone_pit",
+      "name": "Bone pit",
+      "examine": "Loose earth with old bones sticking out.",
+      "level": 1,
+      "xp": 22,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 45, "per_level_pct": 2, "max_pct": 95 },
+      "gives": [
+        { "item": "bones", "qty": 1, "weight": 9 },
+        { "item": "small_tooth", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 2, "max": 4 },
+      "respawn_ms": 15000,
+      "model": { "shape": "dig_site", "colour": "#8b6b45", "depleted_colour": "#5e4a33" }
+    },
+    {
+      "id": "fossil_bed",
+      "name": "Fossil bed",
+      "examine": "Layered rock, full of stone shells.",
+      "level": 15,
+      "xp": 45,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 35, "per_level_pct": 1.5, "max_pct": 90 },
+      "gives": [
+        { "item": "fossil_fragment", "qty": 1, "weight": 17 },
+        { "item": "ammonite_fossil", "qty": 1, "weight": 3 }
+      ],
+      "yield": { "min": 3, "max": 5 },
+      "respawn_ms": 30000,
+      "model": { "shape": "dig_site", "colour": "#b59a6a", "depleted_colour": "#7a6748" }
+    }
+  ]
+}

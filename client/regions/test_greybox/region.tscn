@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://regions/test_greybox/heightmap_terrain.gd" id="1_kvcse"]
 [ext_resource type="Script" path="res://regions/markers/spawn_point.gd" id="2_bpcpa"]
 [ext_resource type="Script" path="res://regions/markers/respawn_point.gd" id="3_kel8p"]
+[ext_resource type="Script" path="res://regions/markers/resource_node.gd" id="4_bpcpa"]
 
 [sub_resource type="Environment" id="Environment_kv5do"]
 background_mode = 1
@@ -1880,3 +1881,75 @@ script = ExtResource("2_bpcpa")
 [node name="Respawn" type="Marker3D" parent="Markers" unique_id=1991319152]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.1875, 24)
 script = ExtResource("3_kel8p")
+
+[node name="ResourceNodes" type="Node3D" parent="Markers" unique_id=1138582292]
+
+[node name="FernTree1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=244071427]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.984, 6)
+script = ExtResource("4_bpcpa")
+node_id = "fern_tree"
+
+[node name="FernTree2" type="Marker3D" parent="Markers/ResourceNodes" unique_id=1089919540]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.936, 10)
+script = ExtResource("4_bpcpa")
+node_id = "fern_tree"
+
+[node name="FernTree3" type="Marker3D" parent="Markers/ResourceNodes" unique_id=1645327342]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1.172, 14)
+script = ExtResource("4_bpcpa")
+node_id = "fern_tree"
+
+[node name="HardwoodTree1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=1581853022]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0.94, 2)
+script = ExtResource("4_bpcpa")
+node_id = "hardwood_tree"
+
+[node name="HardwoodTree2" type="Marker3D" parent="Markers/ResourceNodes" unique_id=2080394367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0.973, -4)
+script = ExtResource("4_bpcpa")
+node_id = "hardwood_tree"
+
+[node name="Rock1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=538885618]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.675, 10)
+script = ExtResource("4_bpcpa")
+node_id = "rock"
+
+[node name="Rock2" type="Marker3D" parent="Markers/ResourceNodes" unique_id=872523522]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.546, 14)
+script = ExtResource("4_bpcpa")
+node_id = "rock"
+
+[node name="Rock3" type="Marker3D" parent="Markers/ResourceNodes" unique_id=617008747]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.515, 18)
+script = ExtResource("4_bpcpa")
+node_id = "rock"
+
+[node name="FlintRock1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=632669217]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.65, 2)
+script = ExtResource("4_bpcpa")
+node_id = "flint_rock"
+
+[node name="FlintRock2" type="Marker3D" parent="Markers/ResourceNodes" unique_id=1578020262]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1.638, 6)
+script = ExtResource("4_bpcpa")
+node_id = "flint_rock"
+
+[node name="ObsidianRock" type="Marker3D" parent="Markers/ResourceNodes" unique_id=523099725]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.404, -6)
+script = ExtResource("4_bpcpa")
+node_id = "obsidian_rock"
+
+[node name="BonePit1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=1949803812]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.552, 28)
+script = ExtResource("4_bpcpa")
+node_id = "bone_pit"
+
+[node name="BonePit2" type="Marker3D" parent="Markers/ResourceNodes" unique_id=800957055]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.326, 31)
+script = ExtResource("4_bpcpa")
+node_id = "bone_pit"
+
+[node name="FossilBed" type="Marker3D" parent="Markers/ResourceNodes" unique_id=1582934020]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.096, 32)
+script = ExtResource("4_bpcpa")
+node_id = "fossil_bed"

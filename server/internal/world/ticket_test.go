@@ -202,7 +202,7 @@ func TestJoinTicketLookIsShownToEveryone(t *testing.T) {
 
 	grug := w.dial(ctx, "/w/1")
 	send(t, ctx, grug, w.hello(joinTicket(t, ticketKey, func(p *ticket.Payload) { p.Appearance = &grugLook })))
-	if self := readUntil[*proto.EntityEnter](t, ctx, grug); self.Look == nil || *self.Look != *want {
+	if self := readPlayerEnter(t, ctx, grug); self.Look == nil || *self.Look != *want {
 		t.Fatalf("own entity_enter look %+v, want %+v", self.Look, want)
 	}
 
@@ -211,7 +211,7 @@ func TestJoinTicketLookIsShownToEveryone(t *testing.T) {
 	send(t, ctx, ugg, w.hello("dev:Ugg"))
 	seen := map[string]*proto.Look{}
 	for len(seen) < 2 {
-		e := readUntil[*proto.EntityEnter](t, ctx, ugg)
+		e := readPlayerEnter(t, ctx, ugg)
 		seen[e.Name] = e.Look
 	}
 	if l := seen["Grug"]; l == nil || *l != *want {
@@ -220,7 +220,7 @@ func TestJoinTicketLookIsShownToEveryone(t *testing.T) {
 	if seen["Ugg"] != nil {
 		t.Errorf("a dev player has a look: %+v", seen["Ugg"])
 	}
-	if e := readUntil[*proto.EntityEnter](t, ctx, grug); e.Name != "Ugg" || e.Look != nil {
+	if e := readPlayerEnter(t, ctx, grug); e.Name != "Ugg" || e.Look != nil {
 		t.Errorf("Grug sees %q with look %+v, want Ugg with none", e.Name, e.Look)
 	}
 

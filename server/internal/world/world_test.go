@@ -388,3 +388,14 @@ func TestSessionQueueIsBounded(t *testing.T) {
 		t.Fatalf("too slow should drop the connection abruptly, got mode %d", s.mode)
 	}
 }
+
+// readPlayerEnter reads up to the next entity_enter for a player (skipping resource nodes and other
+// kinds).
+func readPlayerEnter(t *testing.T, ctx context.Context, c *websocket.Conn) *proto.EntityEnter {
+	t.Helper()
+	for {
+		if e := readUntil[*proto.EntityEnter](t, ctx, c); e.Kind == proto.EntityKindPlayer {
+			return e
+		}
+	}
+}

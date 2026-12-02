@@ -11,10 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
@@ -47,6 +49,13 @@ type Progression struct {
 	Server struct {
 		TickHz int `json:"tick_hz"`
 	} `json:"server"`
+	Gathering struct {
+		// ReachM: a player gathers from a node within this distance of it (horizontally, and as much
+		// vertically).
+		ReachM float64 `json:"reach_m"`
+		// StandM: clicking a node walks you to this far from it, on your side.
+		StandM float64 `json:"stand_m"`
+	} `json:"gathering"`
 }
 
 // Skill is one entry in data/skills.json.
@@ -81,6 +90,8 @@ type Content struct {
 	Appearance *Appearance
 	// Items is data/items.json: every item, and a new character's starting kit.
 	Items *item.Catalog
+	// Nodes is data/nodes/*.json: the trees, rocks and dig sites, and what gathering from them gives.
+	Nodes *gather.Catalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -92,6 +103,7 @@ type Content struct {
 
 // The files that are copied to the client as they are. Everything server-only is left out (ADR 0011),
 // including chat_filter.json and name_filter.json: the client never filters, the server does.
+// Every nodes/*.json is copied too.
 var clientFiles = []string{"appearance.json", "items.json", "progression.json", "skills.json"}
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,47}$`)
@@ -127,6 +139,10 @@ func Load(dir string) (*Content, error) {
 	if err := c.readJSON(dir, "items.json", &items); err != nil {
 		problems = append(problems, err)
 	}
+	nodeFiles, err := c.readNodes(dir)
+	if err != nil {
+		problems = append(problems, err)
+	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
 	}
@@ -148,6 +164,9 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_logout_s must be 60..14400, got %d", s.IdleLogoutS))
 	} else if s.IdleWarningS < 1 || s.IdleWarningS >= s.IdleLogoutS || s.IdleWarningS > 65535 {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_warning_s must be 1..idle_logout_s-1, got %d", s.IdleWarningS))
+	}
+	if g := p.Gathering; !(g.ReachM >= 1 && g.ReachM <= 5) || !(g.StandM >= 0.5 && g.StandM < g.ReachM) {
+		problems = append(problems, fmt.Errorf("progression.json: gathering needs 1 <= reach_m <= 5 and 0.5 <= stand_m < reach_m"))
 	}
 	if f, err := chat.NewFilter(filter.Words, filter.Substitutions); err != nil {
 		problems = append(problems, fmt.Errorf("chat_filter.json: %w", err))
@@ -196,14 +215,53 @@ func Load(dir string) (*Content, error) {
 			problems = append(problems, fmt.Errorf("skills.json: %w", err))
 		}
 	}
+	if c.SkillSet != nil && len(problems) == 0 {
+		gathering := map[string]bool{}
+		for _, s := range c.Skills {
+			gathering[s.ID] = s.Group == "gathering"
+		}
+		var nodeProblems []error
+		c.Nodes, nodeProblems = gather.NewCatalog(nodeFiles, c.Items, c.SkillSet, gathering, p.MaxLevel)
+		problems = append(problems, nodeProblems...)
+	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)
 	problems = append(problems, regionProblems...)
+	if c.Nodes != nil {
+		for _, r := range c.Regions {
+			for i, n := range r.ResourceNodes {
+				if c.Nodes.Get(n.NodeID) == nil {
+					problems = append(problems, fmt.Errorf("regions/%s.region.json: resource_nodes[%d] is unknown node %q", r.ID, i, n.NodeID))
+				}
+			}
+		}
+	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
 	}
 	c.Hash = c.hash()
 	return c, nil
+}
+
+// readNodes reads every nodes/*.json, sorted by name.
+func (c *Content) readNodes(dir string) ([]gather.NamedFile, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "nodes", "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(paths)
+	var files []gather.NamedFile
+	var problems []error
+	for _, path := range paths {
+		name := "nodes/" + filepath.Base(path)
+		var f gather.File
+		if err := c.readJSON(dir, name, &f); err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		files = append(files, gather.NamedFile{Name: name, File: f})
+	}
+	return files, errors.Join(problems...)
 }
 
 // loadRegions reads and validates every regions/*.region.json, if there are any.
@@ -273,7 +331,25 @@ func (c *Content) EmitClient(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	for _, name := range clientFiles {
+	if err := os.MkdirAll(filepath.Join(dir, "nodes"), 0o755); err != nil {
+		return err
+	}
+	// Nodes files that are no longer in data/ mustn't linger in the client's copy.
+	old, _ := filepath.Glob(filepath.Join(dir, "nodes", "*.json"))
+	for _, path := range old {
+		if _, ok := c.files["nodes/"+filepath.Base(path)]; !ok {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+		}
+	}
+	names := slices.Clone(clientFiles)
+	for name := range c.files {
+		if strings.HasPrefix(name, "nodes/") {
+			names = append(names, name)
+		}
+	}
+	for _, name := range names {
 		var pretty bytes.Buffer
 		if err := json.Indent(&pretty, c.files[name], "", "  "); err != nil {
 			return err

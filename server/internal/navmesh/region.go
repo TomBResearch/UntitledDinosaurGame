@@ -22,10 +22,12 @@ type Region struct {
 	Mesh          *Mesh
 	PlayerSpawns  []Vec3
 	RespawnPoints []Vec3
+	// ResourceNodes are the trees, rocks and dig sites: a node type (data/nodes/) at a point within the
+	// snap radius of the navmesh.
+	ResourceNodes []ResourceNode
 	// Markers whose fields are read by the tasks that use them, so they're kept raw here. Their shapes are
 	// in docs/architecture/world-server.md.
 	CreatureSpawns []json.RawMessage
-	ResourceNodes  []json.RawMessage
 	Exits          []json.RawMessage
 	EntryPoints    []json.RawMessage
 }
@@ -41,13 +43,24 @@ type regionFileV1 struct {
 	PlayerSpawns   []spawnV1         `json:"player_spawns"`
 	RespawnPoints  []spawnV1         `json:"respawn_points"`
 	CreatureSpawns []json.RawMessage `json:"creature_spawns"`
-	ResourceNodes  []json.RawMessage `json:"resource_nodes"`
+	ResourceNodes  []resourceNodeV1  `json:"resource_nodes"`
 	Exits          []json.RawMessage `json:"exits"`
 	EntryPoints    []json.RawMessage `json:"entry_points"`
 }
 
 type spawnV1 struct {
 	Pos []float64 `json:"pos"`
+}
+
+type resourceNodeV1 struct {
+	NodeID string    `json:"node_id"`
+	Pos    []float64 `json:"pos"`
+}
+
+// ResourceNode is a resource node marker: which node type stands where.
+type ResourceNode struct {
+	NodeID string
+	Pos    Vec3
 }
 
 var (
@@ -126,7 +139,7 @@ func ParseRegion(raw []byte) (*Region, error) {
 	}
 	r := &Region{
 		ID: f.RegionID, SourceHash: f.SourceHash, Mesh: mesh,
-		CreatureSpawns: f.CreatureSpawns, ResourceNodes: f.ResourceNodes, Exits: f.Exits, EntryPoints: f.EntryPoints,
+		CreatureSpawns: f.CreatureSpawns, Exits: f.Exits, EntryPoints: f.EntryPoints,
 	}
 	points := func(name string, in []spawnV1) []Vec3 {
 		out := make([]Vec3, 0, len(in))
@@ -145,6 +158,15 @@ func ParseRegion(raw []byte) (*Region, error) {
 	}
 	r.PlayerSpawns = points("player_spawns", f.PlayerSpawns)
 	r.RespawnPoints = points("respawn_points", f.RespawnPoints)
+	for i, n := range f.ResourceNodes {
+		if n.NodeID == "" {
+			bad("resource_nodes[%d] has no node_id", i)
+		}
+		p := points(fmt.Sprintf("resource_nodes[%d]", i), []spawnV1{{Pos: n.Pos}})
+		if len(p) == 1 {
+			r.ResourceNodes = append(r.ResourceNodes, ResourceNode{NodeID: n.NodeID, Pos: p[0]})
+		}
+	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
 	}

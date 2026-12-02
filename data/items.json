@@ -1,5 +1,5 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. start is what a new character has.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). start is what a new character has.",
   "start": {
     "equipment": { "legs": "pelt_loincloth" },
     "inventory": []
@@ -21,6 +21,138 @@
       "stackable": true,
       "tradeable": true,
       "options": ["drop", "examine"]
+    },
+    {
+      "id": "logs",
+      "name": "Logs",
+      "examine": "Fern-tree logs. Light, and they burn well.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "hardwood_logs",
+      "name": "Hardwood logs",
+      "examine": "Dense, heavy wood. Good for handles and hafts.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "stone",
+      "name": "Stone",
+      "examine": "A fist-sized lump of stone.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "flint",
+      "name": "Flint",
+      "examine": "A nodule of flint. Knap it and it takes a fine edge.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "examine": "Black volcanic glass, sharper than anything.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "bones",
+      "name": "Bones",
+      "examine": "Old bones. Something big died here once.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "small_tooth",
+      "name": "Small tooth",
+      "examine": "A small, sharp tooth. Raptor, probably.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "fossil_fragment",
+      "name": "Fossil fragment",
+      "examine": "A chip of stone-turned bone.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "ammonite_fossil",
+      "name": "Ammonite fossil",
+      "examine": "A perfect spiral shell, turned to stone.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
+      "id": "flint_axe",
+      "name": "Flint axe",
+      "examine": "A flint head lashed to a stick. It chops.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand" },
+      "tool": { "skill": "lumberjacking", "tier": 1, "level": 1, "speed_pct": 100 }
+    },
+    {
+      "id": "obsidian_axe",
+      "name": "Obsidian axe",
+      "examine": "Black glass on a hardwood haft. Bites deep and fast.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": {"lumberjacking": 30} },
+      "tool": { "skill": "lumberjacking", "tier": 3, "level": 30, "speed_pct": 150 }
+    },
+    {
+      "id": "antler_pick",
+      "name": "Antler pick",
+      "examine": "A deer antler, good for prising rock apart.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand" },
+      "tool": { "skill": "excavating", "tier": 1, "level": 1, "speed_pct": 100 }
+    },
+    {
+      "id": "obsidian_pick",
+      "name": "Obsidian pick",
+      "examine": "An obsidian point on a hardwood haft. Rock gives way fast.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": {"excavating": 30} },
+      "tool": { "skill": "excavating", "tier": 3, "level": 30, "speed_pct": 150 }
+    },
+    {
+      "id": "bone_shovel",
+      "name": "Bone shovel",
+      "examine": "A shoulder blade on a stick. It digs.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand" },
+      "tool": { "skill": "digging", "tier": 1, "level": 1, "speed_pct": 100 }
+    },
+    {
+      "id": "obsidian_shovel",
+      "name": "Obsidian shovel",
+      "examine": "An obsidian-edged blade on a hardwood haft. It digs fast.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": {"digging": 30} },
+      "tool": { "skill": "digging", "tier": 3, "level": 30, "speed_pct": 150 }
     }
   ]
 }

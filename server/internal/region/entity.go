@@ -30,6 +30,10 @@ type entity struct {
 	gen  uint32   // the slot's generation, kept while it's free
 	kind proto.EntityKind
 	name string
+	// typeID is the content id of a node, creature, item or NPC type (empty for players).
+	typeID string
+	// node is set for resource nodes.
+	node *nodeState
 
 	// pos is where the entity is at the current tick, in metres. A standing entity is always exactly on
 	// the centimetre grid, so what clients are told is exactly what the server has.
@@ -75,6 +79,11 @@ type entity struct {
 	// skills is the player's XP and levels (grant with Region.grantXP). xpChanged: since the last save.
 	skills    skills.Set
 	xpChanged bool
+	// Gathering: the node the player is gathering from or walking to (0: none), whether they've
+	// started (reached it), and the tick of their next attempt.
+	gatherNode  EntityID
+	gathering   bool
+	nextAttempt uint32
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool

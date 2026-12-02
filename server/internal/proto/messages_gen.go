@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x6a2062b7
+const ProtocolHash uint32 = 0xeda96261
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -30,6 +30,7 @@ const (
 	MsgChatSay          MsgID = 4
 	MsgItemAction       MsgID = 8
 	MsgItemMove         MsgID = 9
+	MsgGather           MsgID = 15
 	MsgWelcome          MsgID = 64
 	MsgPong             MsgID = 65
 	MsgPathStarted      MsgID = 66
@@ -46,6 +47,10 @@ const (
 	MsgEquipmentChanged MsgID = 81
 	MsgItemRefused      MsgID = 82
 	MsgWornChanged      MsgID = 83
+	MsgNodeState        MsgID = 90
+	MsgGatherStarted    MsgID = 91
+	MsgGatherStopped    MsgID = 92
+	MsgGatherMessage    MsgID = 93
 )
 
 // String returns the message's schema name.
@@ -63,6 +68,8 @@ func (id MsgID) String() string {
 		return "item_action"
 	case MsgItemMove:
 		return "item_move"
+	case MsgGather:
+		return "gather"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -95,6 +102,14 @@ func (id MsgID) String() string {
 		return "item_refused"
 	case MsgWornChanged:
 		return "worn_changed"
+	case MsgNodeState:
+		return "node_state"
+	case MsgGatherStarted:
+		return "gather_started"
+	case MsgGatherStopped:
+		return "gather_stopped"
+	case MsgGatherMessage:
+		return "gather_message"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -114,6 +129,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 52, true
 	case MsgItemMove:
 		return FromClient, 2, true
+	case MsgGather:
+		return FromClient, 5, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -146,6 +163,14 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 35, true
 	case MsgWornChanged:
 		return FromServer, 545, true
+	case MsgNodeState:
+		return FromServer, 6, true
+	case MsgGatherStarted:
+		return FromServer, 10, true
+	case MsgGatherStopped:
+		return FromServer, 5, true
+	case MsgGatherMessage:
+		return FromServer, 117, true
 	}
 	return 0, 0, false
 }
@@ -164,6 +189,8 @@ func newMessage(id MsgID) Message {
 		return &ItemAction{}
 	case MsgItemMove:
 		return &ItemMove{}
+	case MsgGather:
+		return &Gather{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -196,6 +223,14 @@ func newMessage(id MsgID) Message {
 		return &ItemRefused{}
 	case MsgWornChanged:
 		return &WornChanged{}
+	case MsgNodeState:
+		return &NodeState{}
+	case MsgGatherStarted:
+		return &GatherStarted{}
+	case MsgGatherStopped:
+		return &GatherStopped{}
+	case MsgGatherMessage:
+		return &GatherMessage{}
 	}
 	return nil
 }
@@ -330,6 +365,30 @@ const (
 )
 
 const itemRefusalCount = 3
+
+// Why gathering didn't start or stopped, sent only to the gatherer (gather_message). The client
+// words it with the node's action and tool from data/nodes/ ("You need an axe to chop that").
+type GatherNote uint8
+
+// GatherNote values.
+const (
+	// Your inventory is full.
+	GatherNoteInventoryFull GatherNote = 0
+	// The node is used up. It comes back after a while.
+	GatherNoteDepleted GatherNote = 1
+	// You need `level` in `skill` to gather from it.
+	GatherNoteLevelTooLow GatherNote = 2
+	// You have no tool for its skill, in your inventory or main hand.
+	GatherNoteNoTool GatherNote = 3
+	// Your only tool for it (`item_id`) needs `level` in `skill`.
+	GatherNoteToolLevel GatherNote = 4
+	// Your tools are too weak for it: it needs a better tier.
+	GatherNoteToolTier GatherNote = 5
+	// You couldn't get close enough to it.
+	GatherNoteCantReach GatherNote = 6
+)
+
+const gatherNoteCount = 7
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -552,6 +611,25 @@ func (m *ItemMove) decode(d *decoder) {
 
 // MessageID returns MsgItemMove.
 func (*ItemMove) MessageID() MsgID { return MsgItemMove }
+
+// Gather from a resource node (a tree, rock or dig site) in view: walk up to it, then keep
+// trying until your inventory is full, it's used up, or you do something else. Moving, clicking
+// another node and item actions stop it. Rate limited with move_to.
+type Gather struct {
+	// The node's entity id.
+	Entity uint32
+}
+
+func (m *Gather) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *Gather) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgGather.
+func (*Gather) MessageID() MsgID { return MsgGather }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -978,6 +1056,99 @@ func (m *WornChanged) decode(d *decoder) {
 
 // MessageID returns MsgWornChanged.
 func (*WornChanged) MessageID() MsgID { return MsgWornChanged }
+
+// A resource node in view was used up or came back. Sent to everyone who can see it, and straight
+// after its entity_enter if it's used up then (it's available otherwise).
+type NodeState struct {
+	Entity   uint32
+	Depleted bool
+}
+
+func (m *NodeState) encode(e *encoder) {
+	var f uint64
+	if m.Depleted {
+		f |= 1 << 0
+	}
+	e.flags(f, 1)
+	e.u32(m.Entity)
+}
+
+func (m *NodeState) decode(d *decoder) {
+	f := d.flags(1, 1)
+	m.Entity = d.u32()
+	m.Depleted = f&(1<<0) != 0
+}
+
+// MessageID returns MsgNodeState.
+func (*NodeState) MessageID() MsgID { return MsgNodeState }
+
+// A player in view started gathering from a node (the client plays the animation). Sent to everyone
+// who can see them, them included.
+type GatherStarted struct {
+	Entity uint32
+	// The node's entity id.
+	Node uint32
+}
+
+func (m *GatherStarted) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u32(m.Node)
+}
+
+func (m *GatherStarted) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Node = d.u32()
+}
+
+// MessageID returns MsgGatherStarted.
+func (*GatherStarted) MessageID() MsgID { return MsgGatherStarted }
+
+// A player in view stopped gathering. Sent to everyone who can see them, them included.
+type GatherStopped struct {
+	Entity uint32
+}
+
+func (m *GatherStopped) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *GatherStopped) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgGatherStopped.
+func (*GatherStopped) MessageID() MsgID { return MsgGatherStopped }
+
+// Why your gathering didn't start or stopped. Sent only to you.
+type GatherMessage struct {
+	Note GatherNote
+	// The node type (data/nodes/), for the wording.
+	NodeID string
+	// For level_too_low and tool_level: the skill id and the level needed. Empty and 0 otherwise.
+	Skill string
+	Level uint8
+	// For tool_level and tool_tier: the tool. Empty otherwise.
+	ItemID string
+}
+
+func (m *GatherMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), gatherNoteCount)
+	e.str(m.NodeID, 32)
+	e.str(m.Skill, 32)
+	e.u8(m.Level)
+	e.str(m.ItemID, 48)
+}
+
+func (m *GatherMessage) decode(d *decoder) {
+	m.Note = GatherNote(d.enum(gatherNoteCount))
+	m.NodeID = d.str(32)
+	m.Skill = d.str(32)
+	m.Level = d.u8()
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgGatherMessage.
+func (*GatherMessage) MessageID() MsgID { return MsgGatherMessage }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

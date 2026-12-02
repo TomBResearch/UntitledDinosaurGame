@@ -111,6 +111,25 @@ enum ItemRefusal {
   cant_drop_yet = 2
 }
 
+# Why gathering didn't start or stopped, sent only to the gatherer (gather_message). The client
+# words it with the node's action and tool from data/nodes/ ("You need an axe to chop that").
+enum GatherNote {
+  # Your inventory is full.
+  inventory_full = 0
+  # The node is used up. It comes back after a while.
+  depleted = 1
+  # You need `level` in `skill` to gather from it.
+  level_too_low = 2
+  # You have no tool for its skill, in your inventory or main hand.
+  no_tool = 3
+  # Your only tool for it (`item_id`) needs `level` in `skill`.
+  tool_level = 4
+  # Your tools are too weak for it: it needs a better tier.
+  tool_tier = 5
+  # You couldn't get close enough to it.
+  cant_reach = 6
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -194,6 +213,14 @@ message item_action = 8 client {
 message item_move = 9 client {
   from: u8
   to: u8
+}
+
+# Gather from a resource node (a tree, rock or dig site) in view: walk up to it, then keep
+# trying until your inventory is full, it's used up, or you do something else. Moving, clicking
+# another node and item actions stop it. Rate limited with move_to.
+message gather = 15 client {
+  # The node's entity id.
+  entity: u32
 }
 
 ## Server -> client (events) ##
@@ -325,4 +352,36 @@ message worn_changed = 83 server {
   entity: u32
   # Every item id they're wearing now.
   worn: list<string<48>, 11>
+}
+
+# A resource node in view was used up or came back. Sent to everyone who can see it, and straight
+# after its entity_enter if it's used up then (it's available otherwise).
+message node_state = 90 server {
+  entity: u32
+  depleted: bool
+}
+
+# A player in view started gathering from a node (the client plays the animation). Sent to everyone
+# who can see them, them included.
+message gather_started = 91 server {
+  entity: u32
+  # The node's entity id.
+  node: u32
+}
+
+# A player in view stopped gathering. Sent to everyone who can see them, them included.
+message gather_stopped = 92 server {
+  entity: u32
+}
+
+# Why your gathering didn't start or stopped. Sent only to you.
+message gather_message = 93 server {
+  note: GatherNote
+  # The node type (data/nodes/), for the wording.
+  node_id: string<32>
+  # For level_too_low and tool_level: the skill id and the level needed. Empty and 0 otherwise.
+  skill: string<32>
+  level: u8
+  # For tool_level and tool_tier: the tool. Empty otherwise.
+  item_id: string<48>
 }

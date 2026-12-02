@@ -110,8 +110,20 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "appearance.json,content_hash.txt,items.json,progression.json,skills.json" {
+	if strings.Join(names, ",") != "appearance.json,content_hash.txt,items.json,nodes,progression.json,skills.json" {
 		t.Errorf("unexpected client files: %v", names)
+	}
+	nodes, _ := filepath.Glob(filepath.Join(out, "nodes", "*.json"))
+	if len(nodes) != 3 {
+		t.Errorf("expected the three nodes files, got %v", nodes)
+	}
+	// A nodes file that's gone from data/ goes from the client's copy too.
+	write(t, out, "nodes/old.json", "{}")
+	if err := c.EmitClient(out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "nodes", "old.json")); !os.IsNotExist(err) {
+		t.Error("a stale nodes file was left in the client data")
 	}
 	if strings.TrimSpace(read(t, out, "content_hash.txt")) != c.Hash {
 		t.Error("content_hash.txt doesn't match")
@@ -121,7 +133,11 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 func copyData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json"} {
+	if err := os.Mkdir(filepath.Join(dir, "nodes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
+		"nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
 	return dir
@@ -269,5 +285,82 @@ func TestRejectsBadItems(t *testing.T) {
 	}`)
 	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `unknown skill "juggling"`) {
 		t.Fatalf("expected an unknown skill error, got %v", err)
+	}
+}
+
+func TestNodesLoad(t *testing.T) {
+	c := mustLoad(t, repoData)
+	if len(c.Nodes.All()) < 6 {
+		t.Fatalf("expected the gathering nodes, got %d", len(c.Nodes.All()))
+	}
+	for _, skill := range []string{"lumberjacking", "excavating", "digging"} {
+		tiers := map[int]bool{}
+		for _, d := range c.Items.All() {
+			if d.Tool != nil && d.Tool.Skill == skill {
+				tiers[d.Tool.Tier] = true
+			}
+		}
+		if !tiers[1] || len(tiers) < 2 {
+			t.Errorf("%s needs a tier 1 tool and a better one, got tiers %v", skill, tiers)
+		}
+	}
+}
+
+func TestRejectsBadNodes(t *testing.T) {
+	cases := map[string][2]string{
+		"unknown item":       {`"item": "logs"`, `"item": "twigs"`},
+		"not gathering":      {`"skill": "lumberjacking"`, `"skill": "cooking"`},
+		"level 0":            {`"level": 1,`, `"level": 0,`},
+		"too quick":          {`"attempt_ms": 2400`, `"attempt_ms": 100`},
+		"chance over max":    {`"base_pct": 45`, `"base_pct": 99`},
+		"three decimals":     {`"per_level_pct": 2,`, `"per_level_pct": 2.125,`},
+		"yield backwards":    {`"min": 3, "max": 6`, `"min": 6, "max": 3`},
+		"no respawn":         {`"respawn_ms": 12000`, `"respawn_ms": 0`},
+		"unknown shape":      {`"shape": "tree"`, `"shape": "bush"`},
+		"bad colour":         {`"colour": "#3f7d33"`, `"colour": "green"`},
+		"tier nobody has":    {`"level": 15,`, `"level": 15, "min_tool_tier": 9,`},
+		"unknown field":      {`"xp": 25`, `"xp": 25, "xpp": 1`},
+		"two logs at a time": {`"qty": 1`, `"qty": 2`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := copyData(t)
+			text := read(t, dir, "nodes/lumberjacking.json")
+			if !strings.Contains(text, c[0]) {
+				t.Fatalf("the test's anchor %q isn't in the file", c[0])
+			}
+			write(t, dir, "nodes/lumberjacking.json", strings.Replace(text, c[0], c[1], 1))
+			if _, err := Load(dir); err == nil {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+func TestRejectsDuplicateNodesAcrossFiles(t *testing.T) {
+	dir := copyData(t)
+	write(t, dir, "nodes/more.json", read(t, dir, "nodes/lumberjacking.json"))
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "duplicate node id") {
+		t.Fatalf("expected a duplicate node error, got %v", err)
+	}
+}
+
+func TestRegionNodesMustExist(t *testing.T) {
+	dir := copyData(t)
+	if err := os.Mkdir(filepath.Join(dir, "regions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fixture := read(t, "../navmesh/testdata", "corridor.region.json")
+	withNode := strings.Replace(fixture, `"resource_nodes": []`, `"resource_nodes": [{"node_id": "%s", "pos": [1.0, 0.0, 1.0]}]`, 1)
+	if withNode == fixture {
+		t.Fatal("the fixture has no empty resource_nodes")
+	}
+	write(t, dir, "regions/corridor.region.json", strings.Replace(withNode, "%s", "fern_tree", 1))
+	if c := mustLoad(t, dir); len(c.Regions[0].ResourceNodes) != 1 {
+		t.Fatal("the node marker wasn't loaded")
+	}
+	write(t, dir, "regions/corridor.region.json", strings.Replace(withNode, "%s", "money_tree", 1))
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `unknown node "money_tree"`) {
+		t.Fatalf("expected an unknown node error, got %v", err)
 	}
 }

@@ -1,0 +1,53 @@
+{
+  "about": "Excavating nodes (docs/design/skills.md). Each attempt takes attempt_ms with a tool of speed_pct 100 (a faster tool divides it), and succeeds with chance base_pct at the node's level, plus per_level_pct for each level above it, up to max_pct. A success gives xp and one entry of gives, picked by weight. A node gives between yield.min and yield.max successes, then is used up for respawn_ms. model is its greybox look on the client.",
+  "skill": "excavating",
+  "action": "Mine",
+  "tool": "pick",
+  "nodes": [
+    {
+      "id": "rock",
+      "name": "Rock",
+      "examine": "A lump of plain grey stone.",
+      "level": 1,
+      "xp": 20,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 50, "per_level_pct": 2, "max_pct": 95 },
+      "gives": [
+        { "item": "stone", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 1, "max": 2 },
+      "respawn_ms": 5000,
+      "model": { "shape": "rock", "colour": "#8a8a84", "depleted_colour": "#55554f" }
+    },
+    {
+      "id": "flint_rock",
+      "name": "Flint rock",
+      "examine": "Dark flint nodules poke out of the chalk.",
+      "level": 10,
+      "xp": 35,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 40, "per_level_pct": 1.5, "max_pct": 90 },
+      "gives": [
+        { "item": "flint", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 1, "max": 3 },
+      "respawn_ms": 10000,
+      "model": { "shape": "rock", "colour": "#4a4f5a", "depleted_colour": "#33363d" }
+    },
+    {
+      "id": "obsidian_rock",
+      "name": "Obsidian rock",
+      "examine": "Glassy black rock from an old lava flow.",
+      "level": 30,
+      "xp": 80,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 30, "per_level_pct": 1.5, "max_pct": 85 },
+      "gives": [
+        { "item": "obsidian", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 1, "max": 2 },
+      "respawn_ms": 30000,
+      "model": { "shape": "rock", "colour": "#1d1a24", "depleted_colour": "#3a3640" }
+    }
+  ]
+}
