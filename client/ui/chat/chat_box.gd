@@ -17,6 +17,7 @@ const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
 const BADGE_COLOR := Color(1.0, 0.6, 0.3)
 const SYSTEM_COLOR := Color(1.0, 0.55, 0.5)
 const NOTICE_COLOR := Color(0.55, 1.0, 0.45)
+const INFO_COLOR := Color(0.92, 0.88, 0.8)
 
 var chat_log := ChatLog.new()
 var is_open: bool = false
@@ -57,6 +58,13 @@ func add_system(text: String) -> void:
 func add_notice(text: String) -> void:
 	var line := ChatLog.Line.new("", text, Proto.Role.NORMAL, false)
 	line.is_notice = true
+	_add(line)
+
+
+## Adds a line of game text that isn't a warning, like an item's examine text.
+func add_info(text: String) -> void:
+	var line := ChatLog.Line.new("", text, Proto.Role.NORMAL, false)
+	line.is_info = true
 	_add(line)
 
 
@@ -131,7 +139,7 @@ func _draw_line(line: ChatLog.Line, first: bool) -> void:
 	if not first:
 		_view.newline()
 	if line.is_system():
-		_view.push_color(NOTICE_COLOR if line.is_notice else SYSTEM_COLOR)
+		_view.push_color(NOTICE_COLOR if line.is_notice else INFO_COLOR if line.is_info else SYSTEM_COLOR)
 		_view.add_text(line.text)
 		_view.pop()
 		return

@@ -45,4 +45,7 @@ grep -q -- '--- PASS: TestTheWorldRoleIsRestricted ' <<<"$pg_out" || { echo "The
 echo "== Protocol decoder fuzzing (60 s)"
 (cd "$REPO_ROOT/server" && go test -run '^$' -fuzz '^FuzzDecode$' -fuzztime "${PROTO_FUZZTIME:-60s}" ./internal/proto)
 
+echo "== Item invariant fuzzing (60 s)"
+(cd "$REPO_ROOT/server" && go test -run '^$' -fuzz '^FuzzItemInvariant$' -fuzztime "${ITEM_FUZZTIME:-60s}" ./internal/item)
+
 echo "Slow lane passed."

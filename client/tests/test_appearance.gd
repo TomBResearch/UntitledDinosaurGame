@@ -67,7 +67,7 @@ func test_the_caveman_shows_a_look() -> void:
 	assert_almost_eq(model.scale.y, 0.97, 0.001)
 	var body: Node3D = model.get_node("Body")
 	assert_almost_eq(body.scale.x, 1.2, 0.001)
-	assert_true((model.get_node("Loincloth") as Node3D).visible, "the starting pelt loincloth")
+	assert_true((model.get_node("Gear/pelt_loincloth") as Node3D).visible, "the starting pelt loincloth")
 	model.apply({"hairStyle": "bald", "beard": "none"})
 	assert_eq(model.showing("hair"), "bald")
 	assert_eq(model.showing("beard"), "none")

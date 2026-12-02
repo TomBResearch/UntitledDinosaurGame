@@ -1,0 +1,106 @@
+package world
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+)
+
+// Items over a real connection: what a character joins with, and that it's saved.
+
+func TestANewCharacterStartsInTheStartingKitAndIsSavedWithIt(t *testing.T) {
+	store := persist.NewMemStore()
+	store.AddCharacter(ticketAccount, ticketCharacter)
+	w := ticketWorldWith(t, store, nil)
+	ctx := testCtx(t)
+	c := w.dial(ctx, "/w/1")
+	send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
+	readUntil[*proto.Welcome](t, ctx, c)
+	eq := readUntil[*proto.EquipmentChanged](t, ctx, c)
+	if len(eq.Slots) != 1 || eq.Slots[0] != (proto.EquipmentSlot{Slot: proto.EquipSlotLegs, ItemID: "pelt_loincloth", Qty: 1}) {
+		t.Fatalf("a new character wears %+v", eq.Slots)
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	row := w.waitRow(ctx, ticketCharacter, "the save on leaving", func(r persist.MemCharacter) bool { return r.World == 0 })
+	h, err := w.srv.cfg.Items.Load(row.Items)
+	if err != nil {
+		t.Fatalf("saved %s: %v", row.Items, err)
+	}
+	if h.Count(w.srv.cfg.Items.Get("pelt_loincloth")) != 1 {
+		t.Fatalf("saved %s", row.Items)
+	}
+}
+
+func saveItems(t *testing.T, store *persist.MemStore, items string) {
+	t.Helper()
+	ctx := context.Background()
+	lease := persist.NewLease()
+	if _, err := store.Claim(ctx, persist.Claim{AccountID: ticketAccount, CharacterID: ticketCharacter, World: 1, Lease: lease,
+		Now: ticketNow.Add(-time.Hour), Until: ticketNow.Add(-time.Hour + time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Write(ctx, 1, []persist.Save{{CharacterID: ticketCharacter, Lease: lease, Region: "test_greybox",
+		HP: persist.HPFull, Items: []byte(items), Release: true}}, ticketNow.Add(-time.Hour), ticketNow); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSavedItemsAreLoaded(t *testing.T) {
+	store := persist.NewMemStore()
+	store.AddCharacter(ticketAccount, ticketCharacter)
+	saveItems(t, store, `{"inventory":[{"slot":4,"item":"shells","qty":77},{"slot":9,"item":"pelt_loincloth","qty":1}],"equipment":[]}`)
+	w := ticketWorldWith(t, store, nil)
+	ctx := testCtx(t)
+	c := w.dial(ctx, "/w/1")
+	send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
+	inv := readUntil[*proto.InventoryChanged](t, ctx, c)
+	if len(inv.Slots) != 2 || inv.Slots[0] != (proto.InventorySlot{Slot: 4, ItemID: "shells", Qty: 77}) ||
+		inv.Slots[1] != (proto.InventorySlot{Slot: 9, ItemID: "pelt_loincloth", Qty: 1}) {
+		t.Fatalf("loaded %+v", inv.Slots)
+	}
+	// Nothing worn: the loincloth was taken off and stays off.
+	self := readUntil[*proto.EntityEnter](t, ctx, c)
+	if len(self.Worn) != 0 {
+		t.Fatalf("wearing %v", self.Worn)
+	}
+}
+
+// Items the world can't load exactly (here an item that's no longer in data/items.json) refuse the
+// join rather than lose them, and give the lease back.
+func TestUnloadableItemsRefuseTheJoin(t *testing.T) {
+	store := persist.NewMemStore()
+	store.AddCharacter(ticketAccount, ticketCharacter)
+	saveItems(t, store, `{"inventory":[{"slot":0,"item":"removed_item","qty":1}],"equipment":[]}`)
+	w := ticketWorldWith(t, store, nil)
+	ctx := testCtx(t)
+	c := w.dial(ctx, "/w/1")
+	send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
+	expectKick(t, ctx, c, proto.KickReasonUnavailable)
+	row := w.waitRow(ctx, ticketCharacter, "the lease given back", func(r persist.MemCharacter) bool { return r.World == 0 })
+	if string(row.Items) != `{"inventory":[{"slot":0,"item":"removed_item","qty":1}],"equipment":[]}` {
+		t.Fatalf("the saved items changed: %s", row.Items)
+	}
+}
+
+func TestDevPlayersGetTheDevKit(t *testing.T) {
+	w := startWorld(t, nil)
+	ctx := testCtx(t)
+	c := w.dial(ctx, "/w/dev")
+	send(t, ctx, c, w.hello("dev:Ugg"))
+	inv := readUntil[*proto.InventoryChanged](t, ctx, c)
+	if len(inv.Slots) != 1 || inv.Slots[0] != (proto.InventorySlot{Slot: 0, ItemID: "shells", Qty: devShells}) {
+		t.Fatalf("dev kit %+v", inv.Slots)
+	}
+	readUntil[*proto.EquipmentChanged](t, ctx, c)
+	// They can use them.
+	send(t, ctx, c, &proto.ItemMove{From: 0, To: 12})
+	inv = readUntil[*proto.InventoryChanged](t, ctx, c)
+	if len(inv.Slots) != 2 || inv.Slots[1] != (proto.InventorySlot{Slot: 12, ItemID: "shells", Qty: devShells}) {
+		t.Fatalf("after moving %+v", inv.Slots)
+	}
+}

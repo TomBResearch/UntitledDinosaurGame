@@ -1,0 +1,318 @@
+package item
+
+import (
+	"errors"
+	"fmt"
+	"math"
+)
+
+// InventorySize is how many slots the inventory has: a 5 × 6 grid (docs/design/items-and-bank.md).
+const InventorySize = 30
+
+// MaxStack is the most of one item a stack holds: the largest quantity the database and the
+// protocol can both carry.
+const MaxStack int32 = math.MaxInt32
+
+// Stack is what one slot holds: Qty of Def, or nothing (Def nil).
+type Stack struct {
+	Def *Def
+	Qty int32
+}
+
+// Empty reports whether the slot holds nothing.
+func (s Stack) Empty() bool { return s.Def == nil }
+
+// Reason says why items were created or destroyed (world-server.md, "Item safety").
+type Reason uint8
+
+const (
+	// ReasonStart: a new character's starting kit.
+	ReasonStart Reason = iota + 1
+	// ReasonDev: the dev-tickets kit (dev players only, never saved).
+	ReasonDev
+	// ReasonTest: tests only.
+	ReasonTest
+)
+
+func (r Reason) String() string {
+	switch r {
+	case ReasonStart:
+		return "start"
+	case ReasonDev:
+		return "dev"
+	case ReasonTest:
+		return "test"
+	}
+	return fmt.Sprintf("Reason(%d)", uint8(r))
+}
+
+// Ledger is told about every item created (delta > 0) or destroyed (delta < 0) and why. It's where
+// audit rows for rare items will be written; the invariant test checks the totals against it.
+type Ledger interface {
+	Record(r Reason, d *Def, delta int64)
+}
+
+// Levels are a player's skill levels, for equipment requirements.
+type Levels interface {
+	Level(skill string) int
+}
+
+// FixedLevels has every skill at the same level.
+type FixedLevels int
+
+// Level is l for every skill.
+func (l FixedLevels) Level(string) int { return int(l) }
+
+// Errors. An invalid operation is one a fair client never asks for (the slot is empty, out of range,
+// or holds something that can't do that); the region counts it as an invalid intent. A refused one is
+// fair but against the rules right now (no room, level too low): the player is told why.
+var (
+	ErrInvalid = errors.New("item: invalid operation")
+	ErrNoRoom  = errors.New("item: not enough inventory space")
+)
+
+// LevelError refuses an equip: the player needs Level in Skill.
+type LevelError struct{ Requirement }
+
+func (e *LevelError) Error() string {
+	return fmt.Sprintf("item: needs level %d %s", e.Level, e.Skill)
+}
+
+// Refused reports whether err is a refusal (as opposed to an invalid operation).
+func Refused(err error) bool {
+	var le *LevelError
+	return errors.Is(err, ErrNoRoom) || errors.As(err, &le)
+}
+
+func invalid(format string, args ...any) error {
+	return fmt.Errorf("%w: "+format, append([]any{ErrInvalid}, args...)...)
+}
+
+type containers struct {
+	inv   [InventorySize]Stack
+	equip [NumSlots]Stack
+}
+
+// Holder is one player's inventory and equipment. The zero Holder is empty. It's a plain value with
+// no pointers except to the shared, read-only Defs, so copying one copies the items.
+type Holder struct {
+	containers
+	// Slots changed since TakeDirty: bit i of dirtyInv is inventory slot i, bit s of dirtyEquip is
+	// equipment slot s.
+	dirtyInv   uint32
+	dirtyEquip uint16
+	// version counts committed changes, so the region knows when to save.
+	version uint64
+}
+
+// Inventory is what inventory slot i holds (empty if i is out of range).
+func (h *Holder) Inventory(i int) Stack {
+	if i < 0 || i >= InventorySize {
+		return Stack{}
+	}
+	return h.inv[i]
+}
+
+// Equipped is what's worn in slot s (empty if s is out of range).
+func (h *Holder) Equipped(s Slot) Stack {
+	if s >= NumSlots {
+		return Stack{}
+	}
+	return h.equip[s]
+}
+
+// Version changes whenever the items do.
+func (h *Holder) Version() uint64 { return h.version }
+
+// TakeDirty returns which slots changed since the last call, and clears them.
+func (h *Holder) TakeDirty() (inv uint32, equip uint16) {
+	inv, equip = h.dirtyInv, h.dirtyEquip
+	h.dirtyInv, h.dirtyEquip = 0, 0
+	return inv, equip
+}
+
+// Count is how many of an item the holder has, in both containers.
+func (h *Holder) Count(d *Def) int64 {
+	var n int64
+	for _, s := range h.inv {
+		if s.Def == d {
+			n += int64(s.Qty)
+		}
+	}
+	for _, s := range h.equip {
+		if s.Def == d {
+			n += int64(s.Qty)
+		}
+	}
+	return n
+}
+
+// commit makes n the holder's containers, marking every slot that changed.
+func (h *Holder) commit(n *containers) {
+	changed := false
+	for i := range n.inv {
+		if n.inv[i] != h.inv[i] {
+			h.dirtyInv |= 1 << i
+			changed = true
+		}
+	}
+	for s := range n.equip {
+		if n.equip[s] != h.equip[s] {
+			h.dirtyEquip |= 1 << s
+			changed = true
+		}
+	}
+	if changed {
+		h.containers = *n
+		h.version++
+	}
+}
+
+// place puts a stack in n's inventory: a stackable item joins the stack of it already there (if the
+// total fits), and anything else goes in slot prefer if that's empty, or the first empty slot.
+func (n *containers) place(s Stack, prefer int) bool {
+	if s.Def.Stackable {
+		for i := range n.inv {
+			if n.inv[i].Def == s.Def {
+				if int64(n.inv[i].Qty)+int64(s.Qty) > int64(MaxStack) {
+					return false
+				}
+				n.inv[i].Qty += s.Qty
+				return true
+			}
+		}
+	}
+	if prefer >= 0 && n.inv[prefer].Empty() {
+		n.inv[prefer] = s
+		return true
+	}
+	for i := range n.inv {
+		if n.inv[i].Empty() {
+			n.inv[i] = s
+			return true
+		}
+	}
+	return false
+}
+
+// Move swaps two inventory slots (either may be empty, but not from).
+func (h *Holder) Move(from, to int) error {
+	if from < 0 || from >= InventorySize || to < 0 || to >= InventorySize {
+		return invalid("move %d to %d: no such slot", from, to)
+	}
+	if h.inv[from].Empty() {
+		return invalid("move from empty slot %d", from)
+	}
+	n := h.containers
+	n.inv[from], n.inv[to] = n.inv[to], n.inv[from]
+	h.commit(&n)
+	return nil
+}
+
+// Equip wears the item in inventory slot i. Whatever has to come off (the item in that slot; both
+// hands for a two-handed weapon; a two-handed weapon for an off-hand item) goes into the
+// inventory, the first of it into slot i. Worn ammo of the same kind is added to.
+func (h *Holder) Equip(i int, lv Levels) error {
+	if i < 0 || i >= InventorySize {
+		return invalid("equip from slot %d: no such slot", i)
+	}
+	src := h.inv[i]
+	if src.Empty() || src.Def.Equip == nil {
+		return invalid("equip from slot %d: nothing wearable there", i)
+	}
+	e := src.Def.Equip
+	for _, r := range e.Requirements {
+		if lv.Level(r.Skill) < r.Level {
+			return &LevelError{r}
+		}
+	}
+	n := h.containers
+	n.inv[i] = Stack{}
+	var off [2]Stack
+	takeOff := func(s Slot) {
+		if !n.equip[s].Empty() {
+			off[0], off[1] = n.equip[s], off[0]
+			n.equip[s] = Stack{}
+		}
+	}
+	switch {
+	case src.Def.Stackable && n.equip[e.Slot].Def == src.Def:
+		if int64(n.equip[e.Slot].Qty)+int64(src.Qty) > int64(MaxStack) {
+			return ErrNoRoom
+		}
+		src.Qty += n.equip[e.Slot].Qty
+	case e.TwoHanded:
+		takeOff(OffHand)
+		takeOff(MainHand)
+	default:
+		if main := n.equip[MainHand]; e.Slot == OffHand && !main.Empty() && main.Def.Equip.TwoHanded {
+			takeOff(MainHand)
+		}
+		takeOff(e.Slot)
+	}
+	n.equip[e.Slot] = src
+	for _, s := range off {
+		if !s.Empty() && !n.place(s, i) {
+			return ErrNoRoom
+		}
+	}
+	h.commit(&n)
+	return nil
+}
+
+// Unequip takes off what's worn in slot s, into the inventory.
+func (h *Holder) Unequip(s Slot) error {
+	if s >= NumSlots || h.equip[s].Empty() {
+		return invalid("unequip %v: nothing worn there", s)
+	}
+	n := h.containers
+	w := n.equip[s]
+	n.equip[s] = Stack{}
+	if !n.place(w, -1) {
+		return ErrNoRoom
+	}
+	h.commit(&n)
+	return nil
+}
+
+// Add creates qty of an item in the inventory (a source): one stack for a stackable item, otherwise
+// one slot each. It adds all of them or none.
+func (h *Holder) Add(d *Def, qty int32, r Reason, l Ledger) error {
+	if d == nil || qty < 1 || !d.Stackable && qty > InventorySize {
+		return invalid("add %d of %v", qty, d)
+	}
+	n := h.containers
+	if d.Stackable {
+		if !n.place(Stack{Def: d, Qty: qty}, -1) {
+			return ErrNoRoom
+		}
+	} else {
+		for range qty {
+			if !n.place(Stack{Def: d, Qty: 1}, -1) {
+				return ErrNoRoom
+			}
+		}
+	}
+	h.commit(&n)
+	if l != nil {
+		l.Record(r, d, int64(qty))
+	}
+	return nil
+}
+
+// Remove destroys qty of the item in inventory slot i (a sink).
+func (h *Holder) Remove(i int, qty int32, r Reason, l Ledger) error {
+	if i < 0 || i >= InventorySize || h.inv[i].Empty() || qty < 1 || qty > h.inv[i].Qty {
+		return invalid("remove %d from slot %d", qty, i)
+	}
+	d := h.inv[i].Def
+	n := h.containers
+	if n.inv[i].Qty -= qty; n.inv[i].Qty == 0 {
+		n.inv[i] = Stack{}
+	}
+	h.commit(&n)
+	if l != nil {
+		l.Record(r, d, -int64(qty))
+	}
+	return nil
+}

@@ -27,7 +27,8 @@ type MemCharacter struct {
 	Pos        *proto.Pos
 	HP         int32
 	XP         map[string]int64
-	World      int // 0: no lease
+	Items      []byte // nil until first saved
+	World      int    // 0: no lease
 	LeaseUntil time.Time
 	Lease      string
 	LastPlayed time.Time
@@ -71,6 +72,7 @@ func (m *MemStore) Get(id string) (MemCharacter, bool) {
 		return MemCharacter{}, false
 	}
 	out := *c
+	out.Items = clone(c.Items)
 	if c.Pos != nil {
 		p := *c.Pos
 		out.Pos = &p
@@ -164,7 +166,8 @@ func (m *MemStore) Claim(ctx context.Context, c Claim) (Character, error) {
 		}
 	}
 	row.World, row.LeaseUntil, row.Lease = c.World, c.Until, c.Lease
-	out := Character{ID: c.CharacterID, AccountID: c.AccountID, Region: row.Region, HP: row.HP, XP: maps.Clone(row.XP)}
+	out := Character{ID: c.CharacterID, AccountID: c.AccountID, Region: row.Region, HP: row.HP, XP: maps.Clone(row.XP),
+		Items: clone(row.Items)}
 	if row.Pos != nil {
 		p := *row.Pos
 		out.Pos = &p
@@ -201,6 +204,9 @@ func (m *MemStore) Write(ctx context.Context, world int, saves []Save, now, unti
 					row.XP = map[string]int64{}
 				}
 				maps.Copy(row.XP, s.XP)
+			}
+			if s.Items != nil {
+				row.Items = clone(s.Items)
 			}
 		}
 		if s.Release {
@@ -246,4 +252,11 @@ func (m *MemStore) ReleaseWorld(ctx context.Context, world int) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+func clone(b []byte) []byte {
+	if b == nil {
+		return nil
+	}
+	return append([]byte{}, b...)
 }

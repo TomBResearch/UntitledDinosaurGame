@@ -14,32 +14,38 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x74ce6f08
+const ProtocolHash uint32 = 0x6a2062b7
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
 
 // MaxServerMessageSize is the largest encoded server-to-client message, header included.
-const MaxServerMessageSize = 1260
+const MaxServerMessageSize = 1800
 
 // Message ids.
 const (
-	MsgHello         MsgID = 1
-	MsgPing          MsgID = 2
-	MsgMoveTo        MsgID = 3
-	MsgChatSay       MsgID = 4
-	MsgWelcome       MsgID = 64
-	MsgPong          MsgID = 65
-	MsgPathStarted   MsgID = 66
-	MsgPathStopped   MsgID = 67
-	MsgEntityEnter   MsgID = 68
-	MsgEntityLeave   MsgID = 69
-	MsgChat          MsgID = 70
-	MsgKick          MsgID = 71
-	MsgSystemMessage MsgID = 72
-	MsgSkills        MsgID = 73
-	MsgXPGained      MsgID = 74
-	MsgLevelUp       MsgID = 75
+	MsgHello            MsgID = 1
+	MsgPing             MsgID = 2
+	MsgMoveTo           MsgID = 3
+	MsgChatSay          MsgID = 4
+	MsgItemAction       MsgID = 8
+	MsgItemMove         MsgID = 9
+	MsgWelcome          MsgID = 64
+	MsgPong             MsgID = 65
+	MsgPathStarted      MsgID = 66
+	MsgPathStopped      MsgID = 67
+	MsgEntityEnter      MsgID = 68
+	MsgEntityLeave      MsgID = 69
+	MsgChat             MsgID = 70
+	MsgKick             MsgID = 71
+	MsgSystemMessage    MsgID = 72
+	MsgSkills           MsgID = 73
+	MsgXPGained         MsgID = 74
+	MsgLevelUp          MsgID = 75
+	MsgInventoryChanged MsgID = 80
+	MsgEquipmentChanged MsgID = 81
+	MsgItemRefused      MsgID = 82
+	MsgWornChanged      MsgID = 83
 )
 
 // String returns the message's schema name.
@@ -53,6 +59,10 @@ func (id MsgID) String() string {
 		return "move_to"
 	case MsgChatSay:
 		return "chat_say"
+	case MsgItemAction:
+		return "item_action"
+	case MsgItemMove:
+		return "item_move"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -77,6 +87,14 @@ func (id MsgID) String() string {
 		return "xp_gained"
 	case MsgLevelUp:
 		return "level_up"
+	case MsgInventoryChanged:
+		return "inventory_changed"
+	case MsgEquipmentChanged:
+		return "equipment_changed"
+	case MsgItemRefused:
+		return "item_refused"
+	case MsgWornChanged:
+		return "worn_changed"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -92,6 +110,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 15, true
 	case MsgChatSay:
 		return FromClient, 482, true
+	case MsgItemAction:
+		return FromClient, 52, true
+	case MsgItemMove:
+		return FromClient, 2, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -101,7 +123,7 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgPathStopped:
 		return FromServer, 25, true
 	case MsgEntityEnter:
-		return FromServer, 1257, true
+		return FromServer, 1797, true
 	case MsgEntityLeave:
 		return FromServer, 5, true
 	case MsgChat:
@@ -116,6 +138,14 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 11, true
 	case MsgLevelUp:
 		return FromServer, 2, true
+	case MsgInventoryChanged:
+		return FromServer, 1651, true
+	case MsgEquipmentChanged:
+		return FromServer, 606, true
+	case MsgItemRefused:
+		return FromServer, 35, true
+	case MsgWornChanged:
+		return FromServer, 545, true
 	}
 	return 0, 0, false
 }
@@ -130,6 +160,10 @@ func newMessage(id MsgID) Message {
 		return &MoveTo{}
 	case MsgChatSay:
 		return &ChatSay{}
+	case MsgItemAction:
+		return &ItemAction{}
+	case MsgItemMove:
+		return &ItemMove{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -154,6 +188,14 @@ func newMessage(id MsgID) Message {
 		return &XPGained{}
 	case MsgLevelUp:
 		return &LevelUp{}
+	case MsgInventoryChanged:
+		return &InventoryChanged{}
+	case MsgEquipmentChanged:
+		return &EquipmentChanged{}
+	case MsgItemRefused:
+		return &ItemRefused{}
+	case MsgWornChanged:
+		return &WornChanged{}
 	}
 	return nil
 }
@@ -224,6 +266,71 @@ const (
 
 const systemKeyCount = 3
 
+// An equipment slot (docs/design/items-and-bank.md). A two-handed weapon is worn in main_hand and
+// keeps off_hand empty.
+type EquipSlot uint8
+
+// EquipSlot values.
+const (
+	EquipSlotHead     EquipSlot = 0
+	EquipSlotNeck     EquipSlot = 1
+	EquipSlotBack     EquipSlot = 2
+	EquipSlotBody     EquipSlot = 3
+	EquipSlotLegs     EquipSlot = 4
+	EquipSlotHands    EquipSlot = 5
+	EquipSlotFeet     EquipSlot = 6
+	EquipSlotRing     EquipSlot = 7
+	EquipSlotMainHand EquipSlot = 8
+	EquipSlotOffHand  EquipSlot = 9
+	EquipSlotAmmo     EquipSlot = 10
+)
+
+const equipSlotCount = 11
+
+// Which of your item containers an item_action is about.
+type ItemContainer uint8
+
+// ItemContainer values.
+const (
+	// slot is 0-29.
+	ItemContainerInventory ItemContainer = 0
+	// slot is an EquipSlot.
+	ItemContainerEquipment ItemContainer = 1
+)
+
+const itemContainerCount = 2
+
+// What to do with an item. Examine never reaches the server: the text is in the client's item data.
+type ItemOption uint8
+
+// ItemOption values.
+const (
+	// Wear or wield an inventory item. Only for items whose data lists the equip option.
+	ItemOptionEquip ItemOption = 0
+	// Take off a worn item, into the inventory.
+	ItemOptionRemove ItemOption = 1
+	// Drop an inventory item. Only for items whose data lists the drop option. Refused for now
+	// (item_refused(cant_drop_yet)): ground items come later.
+	ItemOptionDrop ItemOption = 2
+)
+
+const itemOptionCount = 3
+
+// Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
+type ItemRefusal uint8
+
+// ItemRefusal values.
+const (
+	// There isn't enough room in your inventory.
+	ItemRefusalNoRoom ItemRefusal = 0
+	// You need `level` in `skill` to wear that.
+	ItemRefusalLevelTooLow ItemRefusal = 1
+	// Dropping items isn't possible yet.
+	ItemRefusalCantDropYet ItemRefusal = 2
+)
+
+const itemRefusalCount = 3
+
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
 type Path struct {
@@ -279,6 +386,46 @@ func (m *Look) decode(d *decoder) {
 	m.HairStyle = d.str(32)
 	m.HairColour = d.str(32)
 	m.Beard = d.str(32)
+}
+
+// One inventory slot. An empty item_id means the slot is empty (qty 0).
+type InventorySlot struct {
+	// 0-29: row by row, five to a row.
+	Slot uint8
+	// Item id from data/items.json.
+	ItemID string
+	Qty    uint32
+}
+
+func (m *InventorySlot) encode(e *encoder) {
+	e.u8(m.Slot)
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *InventorySlot) decode(d *decoder) {
+	m.Slot = d.u8()
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+}
+
+// One equipment slot. An empty item_id means nothing is worn there (qty 0).
+type EquipmentSlot struct {
+	Slot   EquipSlot
+	ItemID string
+	Qty    uint32
+}
+
+func (m *EquipmentSlot) encode(e *encoder) {
+	e.enum(uint8(m.Slot), equipSlotCount)
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *EquipmentSlot) decode(d *decoder) {
+	m.Slot = EquipSlot(d.enum(equipSlotCount))
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
 }
 
 // The first message on a connection. Its id and first field never change, so a server can
@@ -359,6 +506,52 @@ func (m *ChatSay) decode(d *decoder) {
 
 // MessageID returns MsgChatSay.
 func (*ChatSay) MessageID() MsgID { return MsgChatSay }
+
+// Do something with one of your items: equip or drop an inventory item, or remove a worn one.
+// item_id is the id the client shows in that slot; if the slot holds something else by the time the
+// server sees it (or nothing), the action is invalid. 10 a second, shared with item_move.
+type ItemAction struct {
+	Container ItemContainer
+	Slot      uint8
+	ItemID    string
+	Option    ItemOption
+}
+
+func (m *ItemAction) encode(e *encoder) {
+	e.enum(uint8(m.Container), itemContainerCount)
+	e.u8(m.Slot)
+	e.str(m.ItemID, 48)
+	e.enum(uint8(m.Option), itemOptionCount)
+}
+
+func (m *ItemAction) decode(d *decoder) {
+	m.Container = ItemContainer(d.enum(itemContainerCount))
+	m.Slot = d.u8()
+	m.ItemID = d.str(48)
+	m.Option = ItemOption(d.enum(itemOptionCount))
+}
+
+// MessageID returns MsgItemAction.
+func (*ItemAction) MessageID() MsgID { return MsgItemAction }
+
+// Move an inventory item to another inventory slot, swapping with whatever is there.
+type ItemMove struct {
+	From uint8
+	To   uint8
+}
+
+func (m *ItemMove) encode(e *encoder) {
+	e.u8(m.From)
+	e.u8(m.To)
+}
+
+func (m *ItemMove) decode(d *decoder) {
+	m.From = d.u8()
+	m.To = d.u8()
+}
+
+// MessageID returns MsgItemMove.
+func (*ItemMove) MessageID() MsgID { return MsgItemMove }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -469,6 +662,8 @@ type EntityEnter struct {
 	// A player's appearance, from their character. Not set for dev players or other kinds: the
 	// client draws the default look.
 	Look *Look
+	// The item ids a player is wearing, so the client can draw them. Empty for other kinds.
+	Worn []string
 }
 
 func (m *EntityEnter) encode(e *encoder) {
@@ -495,6 +690,11 @@ func (m *EntityEnter) encode(e *encoder) {
 	if m.Look != nil {
 		m.Look.encode(e)
 	}
+	if e.listLen(len(m.Worn), 11) {
+		for i := range m.Worn {
+			e.str(m.Worn[i], 48)
+		}
+	}
 }
 
 func (m *EntityEnter) decode(d *decoder) {
@@ -513,6 +713,12 @@ func (m *EntityEnter) decode(d *decoder) {
 	if f&(1<<2) != 0 {
 		m.Look = new(Look)
 		m.Look.decode(d)
+	}
+	if n := d.listLen(11); n > 0 {
+		m.Worn = make([]string, n)
+		for i := range m.Worn {
+			m.Worn[i] = d.str(48)
+		}
 	}
 }
 
@@ -669,6 +875,109 @@ func (m *LevelUp) decode(d *decoder) {
 
 // MessageID returns MsgLevelUp.
 func (*LevelUp) MessageID() MsgID { return MsgLevelUp }
+
+// Inventory slots that changed. Just after welcome it holds every slot with something in it; the
+// client starts from an empty inventory.
+type InventoryChanged struct {
+	Slots []InventorySlot
+}
+
+func (m *InventoryChanged) encode(e *encoder) {
+	if e.listLen(len(m.Slots), 30) {
+		for i := range m.Slots {
+			m.Slots[i].encode(e)
+		}
+	}
+}
+
+func (m *InventoryChanged) decode(d *decoder) {
+	if n := d.listLen(30); n > 0 {
+		m.Slots = make([]InventorySlot, n)
+		for i := range m.Slots {
+			m.Slots[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgInventoryChanged.
+func (*InventoryChanged) MessageID() MsgID { return MsgInventoryChanged }
+
+// Equipment slots that changed. Just after welcome it holds every worn item.
+type EquipmentChanged struct {
+	Slots []EquipmentSlot
+}
+
+func (m *EquipmentChanged) encode(e *encoder) {
+	if e.listLen(len(m.Slots), 11) {
+		for i := range m.Slots {
+			m.Slots[i].encode(e)
+		}
+	}
+}
+
+func (m *EquipmentChanged) decode(d *decoder) {
+	if n := d.listLen(11); n > 0 {
+		m.Slots = make([]EquipmentSlot, n)
+		for i := range m.Slots {
+			m.Slots[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgEquipmentChanged.
+func (*EquipmentChanged) MessageID() MsgID { return MsgEquipmentChanged }
+
+// An item action you asked for was refused (nothing changed). Sent only to you.
+type ItemRefused struct {
+	Reason ItemRefusal
+	// For level_too_low: the skill id (data/skills.json) and the level needed. Empty and 0 otherwise.
+	Skill string
+	Level uint8
+}
+
+func (m *ItemRefused) encode(e *encoder) {
+	e.enum(uint8(m.Reason), itemRefusalCount)
+	e.str(m.Skill, 32)
+	e.u8(m.Level)
+}
+
+func (m *ItemRefused) decode(d *decoder) {
+	m.Reason = ItemRefusal(d.enum(itemRefusalCount))
+	m.Skill = d.str(32)
+	m.Level = d.u8()
+}
+
+// MessageID returns MsgItemRefused.
+func (*ItemRefused) MessageID() MsgID { return MsgItemRefused }
+
+// A player in view changed what they're wearing. Sent to everyone who can see them, them included.
+type WornChanged struct {
+	Entity uint32
+	// Every item id they're wearing now.
+	Worn []string
+}
+
+func (m *WornChanged) encode(e *encoder) {
+	e.u32(m.Entity)
+	if e.listLen(len(m.Worn), 11) {
+		for i := range m.Worn {
+			e.str(m.Worn[i], 48)
+		}
+	}
+}
+
+func (m *WornChanged) decode(d *decoder) {
+	m.Entity = d.u32()
+	if n := d.listLen(11); n > 0 {
+		m.Worn = make([]string, n)
+		for i := range m.Worn {
+			m.Worn[i] = d.str(48)
+		}
+	}
+}
+
+// MessageID returns MsgWornChanged.
+func (*WornChanged) MessageID() MsgID { return MsgWornChanged }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

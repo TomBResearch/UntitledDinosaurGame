@@ -3,8 +3,9 @@ extends GutTest
 ## -dev-tickets, two clients "Grug" and "Ugg"). No socket is opened: frames go straight into
 ## handle_frame with an explicit arrival time.
 
-## welcome (Grug, entity 1048577, tick 1385), entity_enter Grug, entity_enter Ugg.
-const WELCOME := "40138180400c746573745f67726579626f78e90a1444120081804000000447727567af09a402f015ff44120080808001000003556767af09a402f015ff"
+## welcome (Grug, entity 1048577, tick 1385), entity_enter Grug, entity_enter Ugg. (Recorded before
+## entity_enter.worn existed; each entity_enter has an empty worn list added.)
+const WELCOME := "40138180400c746573745f67726579626f78e90a1444130081804000000447727567af09a402f015ff0044130080808001000003556767af09a402f015ff00"
 ## pong: client_time 222656 µs, server_tick 1385, tick_phase 255.
 const PONG := "4106c0cb0de90aff"
 ## path_started for Ugg: tick 1414, 400 cm/s, 3 waypoints.

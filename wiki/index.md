@@ -1,7 +1,7 @@
 ---
 title: Untitled Dinosaur Game wiki
 status: draft
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 # Untitled Dinosaur Game wiki
@@ -20,5 +20,6 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Levels and XP](levels-and-xp.md): how levelling works, and the full XP table
 - [Worlds and Premium](worlds-and-premium.md): picking a world, and what Premium means
 - [Dying](dying.md): what happens when a dinosaur wins
+- [Inventory and equipment](inventory-and-equipment.md): carrying, wearing and examining items
 - [The bank](bank.md): keeping your stuff safe
 - [Changelog](changelog.md): what's changed in each update

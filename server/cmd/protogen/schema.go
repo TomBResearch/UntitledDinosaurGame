@@ -104,7 +104,7 @@ type Schema struct {
 var (
 	camelName  = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 	snakeName  = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
-	listType   = regexp.MustCompile(`^list<\s*([A-Za-z0-9_]+\??)\s*,\s*([0-9]+)\s*>$`)
+	listType   = regexp.MustCompile(`^list<\s*([A-Za-z0-9_]+\??|string<\s*[0-9]+\s*>)\s*,\s*([0-9]+)\s*>$`)
 	stringType = regexp.MustCompile(`^string<\s*([0-9]+)\s*>$`)
 	// Names used by the generated runtimes, which declarations must not reuse.
 	reservedTypeNames = map[string]bool{

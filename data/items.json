@@ -1,0 +1,26 @@
+{
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. start is what a new character has.",
+  "start": {
+    "equipment": { "legs": "pelt_loincloth" },
+    "inventory": []
+  },
+  "items": [
+    {
+      "id": "pelt_loincloth",
+      "name": "Pelt loincloth",
+      "examine": "Warm, if a little drafty.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "legs" }
+    },
+    {
+      "id": "shells",
+      "name": "Shells",
+      "examine": "Shiny shells. Everyone seems to want them.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    }
+  ]
+}

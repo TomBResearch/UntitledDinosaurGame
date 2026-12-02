@@ -64,27 +64,27 @@ Flat colours, no textures. The navmesh is one connected piece. `client/regions/t
 
 ## Content data (`data/`)
 
-[ADR 0011](../decisions/0011-content-as-json-data.md). An example item:
+[ADR 0011](../decisions/0011-content-as-json-data.md). Items are `data/items.json` (the fields and checks are in [world-server.md](world-server.md#items)). An example item:
 
 ```json
 {
   "id": "bone_club",
   "name": "Bone club",
   "examine": "A heavy femur. Still smells of raptor.",
-  "icon": "items/bone_club.png",
-  "model": "items/bone_club.glb",
   "stackable": false,
   "tradeable": true,
-  "premium": false,
+  "options": ["equip", "drop", "examine"],
   "equip": {
-    "slot": "weapon",
-    "requirements": { "strength": 5 },
-    "attack_speed_ms": 2400,
-    "style": "crush",
-    "bonuses": { "accuracy_melee": 8, "strength_melee": 10 }
+    "slot": "main_hand",
+    "two_handed": false,
+    "requirements": { "strength": 5 }
   }
 }
 ```
+
+`options` is the right-click menu in order; the first is what a left click does (never a drop: that examines instead). Later milestones add more fields as they need them, for example `icon`, `model` and `premium`, and in the `equip` block `attack_speed_ms`, `style` and `bonuses` (combat, M3). Until then the loader refuses them, like any unknown field.
+
+**Drawing worn items:** the caveman (`client/entities/player/caveman.tscn`) has a node under `Gear` named after each item id that it can draw (only `pelt_loincloth` so far). An item with no node there is worn but not drawn.
 
 A drop table:
 

@@ -23,5 +23,6 @@ Each significant technical choice gets a short record: the context, the decision
 | [0015](0015-login-on-the-landing-page.md) | Log in on the landing page, not inside the game | Accepted |
 | [0016](0016-backend-api-libraries.md) | Backend API: pgx, built-in migrations, token checks with the standard library | Proposed |
 | [0017](0017-world-saves-to-postgres-directly.md) | The world saves to Postgres directly, as a restricted role, with lease tokens | Proposed |
+| [0018](0018-item-module-and-saved-items.md) | One item module that works on copies, and items saved as one jsonb value | Proposed |
 
 Template: [0000-template.md](0000-template.md)

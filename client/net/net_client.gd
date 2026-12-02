@@ -4,8 +4,8 @@ extends Node
 ## binary frames of messages from the generated codec (res://net/proto/messages.gd), decoded and
 ## passed on as typed signals. Pings double as clock sync (ClockSync).
 ##
-## The client only sends intents (hello, ping, move_to, chat_say). Everything it shows comes from
-## these signals.
+## The client only sends intents (hello, ping, move_to, chat_say, item_action, item_move).
+## Everything it shows comes from these signals.
 
 signal state_changed(state: State)
 signal welcomed(msg: Proto.Welcome)
@@ -22,6 +22,13 @@ signal skills_received(msg: Proto.Skills)
 signal xp_gained(msg: Proto.XPGained)
 ## You reached a new level in a skill (after its xp_gained).
 signal levelled_up(msg: Proto.LevelUp)
+## Your inventory or equipment slots that changed (all filled ones just after welcome).
+signal inventory_changed(msg: Proto.InventoryChanged)
+signal equipment_changed(msg: Proto.EquipmentChanged)
+## An item action you asked for was refused.
+signal item_refused(msg: Proto.ItemRefused)
+## A player in view changed what they're wearing.
+signal worn_changed(msg: Proto.WornChanged)
 ## The server is closing the connection for this reason. disconnected follows.
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
@@ -108,6 +115,25 @@ func send_move_to(position_cm: Vector3i) -> void:
 func send_chat(text: String) -> void:
 	var m := Proto.ChatSay.new()
 	m.text = text
+	_send(m)
+
+
+## Asks to do something with an item: container is Proto.ItemContainer, slot an inventory slot
+## (0-29) or a Proto.EquipSlot, item_id what the client shows there, option a Proto.ItemOption.
+func send_item_action(container: Proto.ItemContainer, slot: int, item_id: String, option: Proto.ItemOption) -> void:
+	var m := Proto.ItemAction.new()
+	m.container = container
+	m.slot = slot
+	m.item_id = item_id
+	m.option = option
+	_send(m)
+
+
+## Asks to move an inventory item to another slot (swapping).
+func send_item_move(from: int, to: int) -> void:
+	var m := Proto.ItemMove.new()
+	m.from = from
+	m.to = to
 	_send(m)
 
 
@@ -212,6 +238,14 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			xp_gained.emit(m as Proto.XPGained)
 		Proto.MSG_LEVEL_UP:
 			levelled_up.emit(m as Proto.LevelUp)
+		Proto.MSG_INVENTORY_CHANGED:
+			inventory_changed.emit(m as Proto.InventoryChanged)
+		Proto.MSG_EQUIPMENT_CHANGED:
+			equipment_changed.emit(m as Proto.EquipmentChanged)
+		Proto.MSG_ITEM_REFUSED:
+			item_refused.emit(m as Proto.ItemRefused)
+		Proto.MSG_WORN_CHANGED:
+			worn_changed.emit(m as Proto.WornChanged)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

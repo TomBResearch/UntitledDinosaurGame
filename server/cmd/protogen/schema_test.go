@@ -73,6 +73,7 @@ struct P {
   a: bool
   b: u16
   c: list<pos, 3>
+  d: list<string<4>, 2>
 }
 message m = 2 server {
   p: P?
@@ -88,8 +89,8 @@ enum E {
 		t.Fatal(err)
 	}
 	p, m := s.Structs[0], s.Messages[1]
-	// P: 1 flag byte + u16 + (1 + 3*15). m: 1 flag byte + P + (2 + 200) + enum.
-	if p.MaxSize() != 1+2+1+45 || m.MaxSize() != 1+49+202+1 {
+	// P: 1 flag byte + u16 + (1 + 3*15) + (1 + 2*(1+4)). m: 1 flag byte + P + (2 + 200) + enum.
+	if p.MaxSize() != 1+2+1+45+11 || m.MaxSize() != 1+60+202+1 {
 		t.Errorf("sizes: P %d, m %d", p.MaxSize(), m.MaxSize())
 	}
 	if m.FlagBits != 2 || m.Fields[0].Flag != 0 || m.Fields[3].Flag != 1 {

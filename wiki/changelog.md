@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- You have an inventory (30 spaces) and equipment. Wear and take off your pelt loincloth, move items around, and examine them; everything is saved with your character. Shells, the game's money, stack in one space. See [Inventory and equipment](inventory-and-equipment.md).
 - Your characters now have skills: press the Skills button to see every skill's level, your XP on hover, and your total level. Earning XP shows a "+XP" note, and reaching a level is announced in the chat box. Nothing gives XP yet: gathering skills come next. See [Levels and XP](levels-and-xp.md#seeing-your-skills).
 - Deleting your Untitled Games account deletes your characters in this game too. See [Characters](characters.md#deleting-your-account).
 - After pressing Play you see your characters. Make up to 3, each with a name and a look (body, skin, hair, hair colour and beard), starting in a pelt loincloth. You can rename and delete them too, and other players see your look. See [Characters](characters.md).

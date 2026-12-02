@@ -1,7 +1,7 @@
 ---
 title: Logging out
 status: draft
-updated: 2026-11-25
+updated: 2026-12-01
 ---
 
 # Logging out
@@ -10,7 +10,7 @@ Your character is saved as you play, so you can stop whenever you like.
 
 ## Where you come back
 
-When you log back in, you appear where you were standing when you left, with the same health. If you left in the middle of a walk, you appear where you'd got to.
+When you log back in, you appear where you were standing when you left, with the same health, carrying and wearing the same things. If you left in the middle of a walk, you appear where you'd got to.
 
 Your character is saved:
 - when you log out or close the game;

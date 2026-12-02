@@ -11,7 +11,7 @@
 #   i32                zigzag varint
 #   pos                3 x i32 (x, y, z) in centimetres from the region origin
 #   string<N>          UTF-8, varint byte length, at most N bytes (character limits are game rules)
-#   list<T, N>         varint count, at most N elements of T (not bool, list or optional)
+#   list<T, N>         varint count, at most N elements of T (not bool, list or optional; string<M> is fine)
 #   Name               an enum (u8 on the wire) or a struct declared below
 #   Name?              an optional struct: one bit in the flag bytes, then the struct if set
 #
@@ -66,6 +66,51 @@ enum SystemKey {
   shutdown_warning = 2
 }
 
+# An equipment slot (docs/design/items-and-bank.md). A two-handed weapon is worn in main_hand and
+# keeps off_hand empty.
+enum EquipSlot {
+  head = 0
+  neck = 1
+  back = 2
+  body = 3
+  legs = 4
+  hands = 5
+  feet = 6
+  ring = 7
+  main_hand = 8
+  off_hand = 9
+  ammo = 10
+}
+
+# Which of your item containers an item_action is about.
+enum ItemContainer {
+  # slot is 0-29.
+  inventory = 0
+  # slot is an EquipSlot.
+  equipment = 1
+}
+
+# What to do with an item. Examine never reaches the server: the text is in the client's item data.
+enum ItemOption {
+  # Wear or wield an inventory item. Only for items whose data lists the equip option.
+  equip = 0
+  # Take off a worn item, into the inventory.
+  remove = 1
+  # Drop an inventory item. Only for items whose data lists the drop option. Refused for now
+  # (item_refused(cant_drop_yet)): ground items come later.
+  drop = 2
+}
+
+# Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
+enum ItemRefusal {
+  # There isn't enough room in your inventory.
+  no_room = 0
+  # You need `level` in `skill` to wear that.
+  level_too_low = 1
+  # Dropping items isn't possible yet.
+  cant_drop_yet = 2
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -86,6 +131,22 @@ struct Look {
   hair_style: string<32>
   hair_colour: string<32>
   beard: string<32>
+}
+
+# One inventory slot. An empty item_id means the slot is empty (qty 0).
+struct InventorySlot {
+  # 0-29: row by row, five to a row.
+  slot: u8
+  # Item id from data/items.json.
+  item_id: string<48>
+  qty: u32
+}
+
+# One equipment slot. An empty item_id means nothing is worn there (qty 0).
+struct EquipmentSlot {
+  slot: EquipSlot
+  item_id: string<48>
+  qty: u32
 }
 
 ## Client -> server (intents) ##
@@ -117,6 +178,22 @@ message move_to = 3 client {
 # (code points, data/progression.json chat.max_chars) and masks filtered words.
 message chat_say = 4 client {
   text: string<480>
+}
+
+# Do something with one of your items: equip or drop an inventory item, or remove a worn one.
+# item_id is the id the client shows in that slot; if the slot holds something else by the time the
+# server sees it (or nothing), the action is invalid. 10 a second, shared with item_move.
+message item_action = 8 client {
+  container: ItemContainer
+  slot: u8
+  item_id: string<48>
+  option: ItemOption
+}
+
+# Move an inventory item to another inventory slot, swapping with whatever is there.
+message item_move = 9 client {
+  from: u8
+  to: u8
 }
 
 ## Server -> client (events) ##
@@ -170,6 +247,8 @@ message entity_enter = 68 server {
   # A player's appearance, from their character. Not set for dev players or other kinds: the
   # client draws the default look.
   look: Look?
+  # The item ids a player is wearing, so the client can draw them. Empty for other kinds.
+  worn: list<string<48>, 11>
 }
 
 # An entity left view (or the region).
@@ -221,4 +300,29 @@ message level_up = 75 server {
   skill: u8
   # The new level.
   level: u8
+}
+# Inventory slots that changed. Just after welcome it holds every slot with something in it; the
+# client starts from an empty inventory.
+message inventory_changed = 80 server {
+  slots: list<InventorySlot, 30>
+}
+
+# Equipment slots that changed. Just after welcome it holds every worn item.
+message equipment_changed = 81 server {
+  slots: list<EquipmentSlot, 11>
+}
+
+# An item action you asked for was refused (nothing changed). Sent only to you.
+message item_refused = 82 server {
+  reason: ItemRefusal
+  # For level_too_low: the skill id (data/skills.json) and the level needed. Empty and 0 otherwise.
+  skill: string<32>
+  level: u8
+}
+
+# A player in view changed what they're wearing. Sent to everyone who can see them, them included.
+message worn_changed = 83 server {
+  entity: u32
+  # Every item id they're wearing now.
+  worn: list<string<48>, 11>
 }

@@ -39,6 +39,9 @@ type Character struct {
 	HP int32
 	// XP is the saved XP by skill id. Skills without any XP may be missing; nil for none at all.
 	XP map[string]int64
+	// Items are the inventory and equipment as the item module saves them (item.Holder.Marshal), or
+	// nil if they never have been: the character then starts with the starting kit.
+	Items []byte
 }
 
 // Claim asks for a character's online lease.
@@ -65,10 +68,12 @@ type Save struct {
 	// XP is every skill's XP by id, or nil if no XP changed since the last save (it's left as it is).
 	// The region hands over a fresh map that nothing else touches.
 	XP map[string]int64
+	// Items are the inventory and equipment (item.Holder.Marshal), or nil to leave them as they are.
+	Items []byte
 	// Release ends the lease after saving: the character is offline.
 	Release bool
-	// LeaseOnly releases the lease without writing Region, Pos, HP or XP: a lease taken for a player
-	// who then never joined a region (the world was stopping).
+	// LeaseOnly releases the lease without writing Region, Pos, HP, XP or Items: a lease taken for a
+	// player who then never joined a region (the world was stopping).
 	LeaseOnly bool
 }
 

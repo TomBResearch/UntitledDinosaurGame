@@ -18,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/platform"
@@ -46,6 +47,9 @@ type Config struct {
 	// database). Real join tickets need it: without one they're refused, since the world couldn't
 	// keep one character per account online.
 	Saver *persist.Saver
+	// Items is the item catalog (data/items.json): saved items are loaded with it, and new characters
+	// get its starting kit. Nil (some tests): players join with no items.
+	Items *item.Catalog
 	// ClaimTimeout bounds loading a character when it joins.
 	ClaimTimeout time.Duration
 	// Now is the clock for ticket expiry (tests set it). Nil means time.Now.

@@ -239,6 +239,7 @@ func samples() -> Array[Sample]:
 	moving.look.hair_style = "topknot"
 	moving.look.hair_colour = "auburn"
 	moving.look.beard = "none"
+	moving.worn = ["pelt_loincloth", "bone_club"]
 
 	var leave := Proto.EntityLeave.new()
 	leave.entity = 300
@@ -277,6 +278,38 @@ func samples() -> Array[Sample]:
 	level_up.skill = 6
 	level_up.level = 10
 
+	var action := Proto.ItemAction.new()
+	action.container = Proto.ItemContainer.EQUIPMENT
+	action.slot = Proto.EquipSlot.LEGS
+	action.item_id = "pelt_loincloth"
+	action.option = Proto.ItemOption.REMOVE
+	var item_move := Proto.ItemMove.new()
+	item_move.from = 0
+	item_move.to = 29
+	var inv := Proto.InventoryChanged.new()
+	var inv_a := Proto.InventorySlot.new()
+	inv_a.slot = 0
+	inv_a.item_id = "shells"
+	inv_a.qty = 2147483647
+	var inv_b := Proto.InventorySlot.new()
+	inv_b.slot = 29
+	inv.slots = [inv_a, inv_b]
+	var equip := Proto.EquipmentChanged.new()
+	var eq_a := Proto.EquipmentSlot.new()
+	eq_a.slot = Proto.EquipSlot.LEGS
+	eq_a.item_id = "pelt_loincloth"
+	eq_a.qty = 1
+	var eq_b := Proto.EquipmentSlot.new()
+	eq_b.slot = Proto.EquipSlot.AMMO
+	equip.slots = [eq_a, eq_b]
+	var refused := Proto.ItemRefused.new()
+	refused.reason = Proto.ItemRefusal.LEVEL_TOO_LOW
+	refused.skill = "strength"
+	refused.level = 100
+	var worn := Proto.WornChanged.new()
+	worn.entity = 9
+	worn.worn = ["pelt_loincloth"]
+
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
 	f_stopped.tick = 1300
@@ -310,6 +343,12 @@ func samples() -> Array[Sample]:
 		Sample.new("system_message", [system]),
 		Sample.new("system_message_idle", [system_idle]),
 		Sample.new("kick_idle", [kick_idle]),
+		Sample.new("item_action", [action]),
+		Sample.new("item_move", [item_move]),
+		Sample.new("inventory_changed", [inv]),
+		Sample.new("equipment_changed", [equip]),
+		Sample.new("item_refused", [refused]),
+		Sample.new("worn_changed", [worn]),
 		Sample.new("skills", [skills]),
 		Sample.new("skills_empty", [skills_empty]),
 		Sample.new("xp_gained_level_up", [gained, level_up]),

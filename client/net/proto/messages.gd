@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x74ce6f08
+const PROTOCOL_HASH: int = 0x6a2062b7
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -58,11 +58,58 @@ enum SystemKey {
 	SHUTDOWN_WARNING = 2,
 }
 
+## An equipment slot (docs/design/items-and-bank.md). A two-handed weapon is worn in main_hand and
+## keeps off_hand empty.
+enum EquipSlot {
+	HEAD = 0,
+	NECK = 1,
+	BACK = 2,
+	BODY = 3,
+	LEGS = 4,
+	HANDS = 5,
+	FEET = 6,
+	RING = 7,
+	MAIN_HAND = 8,
+	OFF_HAND = 9,
+	AMMO = 10,
+}
+
+## Which of your item containers an item_action is about.
+enum ItemContainer {
+	## slot is 0-29.
+	INVENTORY = 0,
+	## slot is an EquipSlot.
+	EQUIPMENT = 1,
+}
+
+## What to do with an item. Examine never reaches the server: the text is in the client's item data.
+enum ItemOption {
+	## Wear or wield an inventory item. Only for items whose data lists the equip option.
+	EQUIP = 0,
+	## Take off a worn item, into the inventory.
+	REMOVE = 1,
+	## Drop an inventory item. Only for items whose data lists the drop option. Refused for now
+	## (item_refused(cant_drop_yet)): ground items come later.
+	DROP = 2,
+}
+
+## Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
+enum ItemRefusal {
+	## There isn't enough room in your inventory.
+	NO_ROOM = 0,
+	## You need `level` in `skill` to wear that.
+	LEVEL_TOO_LOW = 1,
+	## Dropping items isn't possible yet.
+	CANT_DROP_YET = 2,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
 const MSG_MOVE_TO: int = 3
 const MSG_CHAT_SAY: int = 4
+const MSG_ITEM_ACTION: int = 8
+const MSG_ITEM_MOVE: int = 9
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -75,6 +122,10 @@ const MSG_SYSTEM_MESSAGE: int = 72
 const MSG_SKILLS: int = 73
 const MSG_XP_GAINED: int = 74
 const MSG_LEVEL_UP: int = 75
+const MSG_INVENTORY_CHANGED: int = 80
+const MSG_EQUIPMENT_CHANGED: int = 81
+const MSG_ITEM_REFUSED: int = 82
+const MSG_WORN_CHANGED: int = 83
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -364,6 +415,10 @@ static func new_message(id: int) -> Message:
 			return MoveTo.new()
 		MSG_CHAT_SAY:
 			return ChatSay.new()
+		MSG_ITEM_ACTION:
+			return ItemAction.new()
+		MSG_ITEM_MOVE:
+			return ItemMove.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -388,6 +443,14 @@ static func new_message(id: int) -> Message:
 			return XPGained.new()
 		MSG_LEVEL_UP:
 			return LevelUp.new()
+		MSG_INVENTORY_CHANGED:
+			return InventoryChanged.new()
+		MSG_EQUIPMENT_CHANGED:
+			return EquipmentChanged.new()
+		MSG_ITEM_REFUSED:
+			return ItemRefused.new()
+		MSG_WORN_CHANGED:
+			return WornChanged.new()
 	return null
 
 
@@ -436,6 +499,42 @@ class Look extends RefCounted:
 		hair_style = r.utf8(32)
 		hair_colour = r.utf8(32)
 		beard = r.utf8(32)
+
+
+## One inventory slot. An empty item_id means the slot is empty (qty 0).
+class InventorySlot extends RefCounted:
+	## 0-29: row by row, five to a row.
+	var slot: int = 0
+	## Item id from data/items.json.
+	var item_id: String = ""
+	var qty: int = 0
+
+	func encode_body(w: Writer) -> void:
+		w.u8(slot)
+		w.utf8(item_id, 48)
+		w.u32(qty)
+
+	func decode_body(r: Reader) -> void:
+		slot = r.u8()
+		item_id = r.utf8(48)
+		qty = r.u32()
+
+
+## One equipment slot. An empty item_id means nothing is worn there (qty 0).
+class EquipmentSlot extends RefCounted:
+	var slot: EquipSlot = EquipSlot.HEAD
+	var item_id: String = ""
+	var qty: int = 0
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(slot, 11)
+		w.utf8(item_id, 48)
+		w.u32(qty)
+
+	func decode_body(r: Reader) -> void:
+		slot = r.enum8(11) as EquipSlot
+		item_id = r.utf8(48)
+		qty = r.u32()
 
 
 ## The first message on a connection. Its id and first field never change, so a server can
@@ -543,6 +642,66 @@ class ChatSay extends Message:
 
 	func decode_body(r: Reader) -> void:
 		text = r.utf8(480)
+
+
+## Do something with one of your items: equip or drop an inventory item, or remove a worn one.
+## item_id is the id the client shows in that slot; if the slot holds something else by the time the
+## server sees it (or nothing), the action is invalid. 10 a second, shared with item_move.
+class ItemAction extends Message:
+	var container: ItemContainer = ItemContainer.INVENTORY
+	var slot: int = 0
+	var item_id: String = ""
+	var option: ItemOption = ItemOption.EQUIP
+
+	func message_id() -> int:
+		return MSG_ITEM_ACTION
+
+	func message_name() -> String:
+		return "item_action"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 52
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(container, 2)
+		w.u8(slot)
+		w.utf8(item_id, 48)
+		w.enum8(option, 3)
+
+	func decode_body(r: Reader) -> void:
+		container = r.enum8(2) as ItemContainer
+		slot = r.u8()
+		item_id = r.utf8(48)
+		option = r.enum8(3) as ItemOption
+
+
+## Move an inventory item to another inventory slot, swapping with whatever is there.
+class ItemMove extends Message:
+	var from: int = 0
+	var to: int = 0
+
+	func message_id() -> int:
+		return MSG_ITEM_MOVE
+
+	func message_name() -> String:
+		return "item_move"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 2
+
+	func encode_body(w: Writer) -> void:
+		w.u8(from)
+		w.u8(to)
+
+	func decode_body(r: Reader) -> void:
+		from = r.u8()
+		to = r.u8()
 
 
 ## Reply to hello once the ticket is accepted.
@@ -686,6 +845,8 @@ class EntityEnter extends Message:
 	## A player's appearance, from their character. Not set for dev players or other kinds: the
 	## client draws the default look.
 	var look: Look = null
+	## The item ids a player is wearing, so the client can draw them. Empty for other kinds.
+	var worn: Array[String] = []
 
 	func message_id() -> int:
 		return MSG_ENTITY_ENTER
@@ -697,7 +858,7 @@ class EntityEnter extends Message:
 		return Dir.FROM_SERVER
 
 	func max_body_size() -> int:
-		return 1257
+		return 1797
 
 	func encode_body(w: Writer) -> void:
 		var f: int = 0
@@ -718,6 +879,9 @@ class EntityEnter extends Message:
 		w.u8(hp)
 		if look != null:
 			look.encode_body(w)
+		if w.list_len(worn.size(), 11):
+			for item in worn:
+				w.utf8(item, 48)
 
 	func decode_body(r: Reader) -> void:
 		var f: int = r.flags(1, 3)
@@ -734,6 +898,8 @@ class EntityEnter extends Message:
 		if (f & (1 << 2)) != 0:
 			look = Look.new()
 			look.decode_body(r)
+		for _i in range(r.list_len(11)):
+			worn.append(r.utf8(48))
 
 
 ## An entity left view (or the region).
@@ -928,3 +1094,126 @@ class LevelUp extends Message:
 	func decode_body(r: Reader) -> void:
 		skill = r.u8()
 		level = r.u8()
+
+
+## Inventory slots that changed. Just after welcome it holds every slot with something in it; the
+## client starts from an empty inventory.
+class InventoryChanged extends Message:
+	var slots: Array[InventorySlot] = []
+
+	func message_id() -> int:
+		return MSG_INVENTORY_CHANGED
+
+	func message_name() -> String:
+		return "inventory_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1651
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(slots.size(), 30):
+			for item in slots:
+				if item == null:
+					w.fail("slots has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(30)):
+			var item := InventorySlot.new()
+			item.decode_body(r)
+			slots.append(item)
+
+
+## Equipment slots that changed. Just after welcome it holds every worn item.
+class EquipmentChanged extends Message:
+	var slots: Array[EquipmentSlot] = []
+
+	func message_id() -> int:
+		return MSG_EQUIPMENT_CHANGED
+
+	func message_name() -> String:
+		return "equipment_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 606
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(slots.size(), 11):
+			for item in slots:
+				if item == null:
+					w.fail("slots has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(11)):
+			var item := EquipmentSlot.new()
+			item.decode_body(r)
+			slots.append(item)
+
+
+## An item action you asked for was refused (nothing changed). Sent only to you.
+class ItemRefused extends Message:
+	var reason: ItemRefusal = ItemRefusal.NO_ROOM
+	## For level_too_low: the skill id (data/skills.json) and the level needed. Empty and 0 otherwise.
+	var skill: String = ""
+	var level: int = 0
+
+	func message_id() -> int:
+		return MSG_ITEM_REFUSED
+
+	func message_name() -> String:
+		return "item_refused"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 35
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(reason, 3)
+		w.utf8(skill, 32)
+		w.u8(level)
+
+	func decode_body(r: Reader) -> void:
+		reason = r.enum8(3) as ItemRefusal
+		skill = r.utf8(32)
+		level = r.u8()
+
+
+## A player in view changed what they're wearing. Sent to everyone who can see them, them included.
+class WornChanged extends Message:
+	var entity: int = 0
+	## Every item id they're wearing now.
+	var worn: Array[String] = []
+
+	func message_id() -> int:
+		return MSG_WORN_CHANGED
+
+	func message_name() -> String:
+		return "worn_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 545
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		if w.list_len(worn.size(), 11):
+			for item in worn:
+				w.utf8(item, 48)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		for _i in range(r.list_len(11)):
+			worn.append(r.utf8(48))

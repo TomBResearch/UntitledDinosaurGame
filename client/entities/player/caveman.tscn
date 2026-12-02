@@ -74,15 +74,19 @@ script = ExtResource("1_caveman")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
 mesh = SubResource("BodyMesh")
 
-[node name="Loincloth" type="MeshInstance3D" parent="."]
+[node name="Gear" type="Node3D" parent="."]
+
+[node name="pelt_loincloth" type="Node3D" parent="Gear"]
+
+[node name="Loincloth" type="MeshInstance3D" parent="Gear/pelt_loincloth"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
 mesh = SubResource("LoinclothMesh")
 
-[node name="Flap" type="MeshInstance3D" parent="Loincloth"]
+[node name="Flap" type="MeshInstance3D" parent="Gear/pelt_loincloth/Loincloth"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, -0.3)
 mesh = SubResource("FlapMesh")
 
-[node name="Strap" type="MeshInstance3D" parent="."]
+[node name="Strap" type="MeshInstance3D" parent="Gear/pelt_loincloth"]
 transform = Transform3D(0.82, -0.57, 0, 0.57, 0.82, 0, 0, 0, 1, 0, 1.08, 0)
 mesh = SubResource("StrapMesh")
 

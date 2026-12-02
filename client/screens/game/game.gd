@@ -1,9 +1,9 @@
 class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view, your camera and the click marker, plus a
-## HUD with connection status, the chat box, the skills panel and XP drops. It sends intents
-## (move_to, chat_say) and draws what the server sends; nothing here decides an outcome (CLAUDE.md
-## rule 2).
+## HUD with connection status, the chat box, the inventory, equipment and skills panels, and XP
+## drops. It sends intents (move_to, chat_say, item_action, item_move) and draws what the server
+## sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -45,6 +45,8 @@ var _overlay_action: Callable = Callable()
 ## Your XP in every skill, as the server sends it (shown in the skills panel).
 var skills: PlayerSkills = null
 var _rng := RandomNumberGenerator.new()
+## Your inventory and equipment, as the server sent them.
+var items := PlayerItems.new()
 
 @onready var _entities: EntityManager = $Entities
 @onready var _camera: OrbitCamera = $CameraRig
@@ -57,14 +59,26 @@ var _rng := RandomNumberGenerator.new()
 @onready var _chat: ChatBox = $Hud/ChatBox
 @onready var _log_out: Button = $Hud/LogOut
 @onready var _characters: Button = $Hud/Characters
-@onready var _skills_button: Button = $Hud/SkillsButton
-@onready var _skills_panel: SkillsPanel = $Hud/SkillsPanel
+@onready var _inventory: InventoryPanel = $Hud/Items/InventoryPanel
+@onready var _equipment: EquipmentPanel = $Hud/Items/EquipmentPanel
+@onready var _inventory_tab: Button = $Hud/Items/Tabs/Inventory
+@onready var _equipment_tab: Button = $Hud/Items/Tabs/Equipment
+@onready var _skills_tab: Button = $Hud/Items/Tabs/Skills
+@onready var _skills_panel: SkillsPanel = $Hud/Items/SkillsPanel
 @onready var _xp_drops: XPDrops = $Hud/XPDrops
 
 
 func _ready() -> void:
 	_overlay_button.pressed.connect(func() -> void: _overlay_action.call())
-	_skills_button.toggled.connect(func(on: bool) -> void: _skills_panel.visible = on)
+	var catalog := ItemCatalog.shared()
+	for panel: ItemPanel in [_inventory, _equipment]:
+		panel.bind(items, catalog)
+		panel.action_requested.connect(_on_item_action)
+		panel.examine_requested.connect(func(id: String) -> void: _chat.add_info(catalog.examine_of(id)))
+	_inventory.move_requested.connect(_on_item_move)
+	_inventory_tab.toggled.connect(_on_tab_toggled.bind(_inventory_tab))
+	_equipment_tab.toggled.connect(_on_tab_toggled.bind(_equipment_tab))
+	_skills_tab.toggled.connect(_on_tab_toggled.bind(_skills_tab))
 	skills = PlayerSkills.load_default()
 	_skills_panel.bind(skills)
 
@@ -86,6 +100,10 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.skills_received.connect(_on_skills)
 	net.xp_gained.connect(_on_xp_gained)
 	net.levelled_up.connect(_on_level_up)
+	net.inventory_changed.connect(items.apply_inventory)
+	net.equipment_changed.connect(items.apply_equipment)
+	net.item_refused.connect(func(m: Proto.ItemRefused) -> void:
+		_chat.add_system(ChatLog.item_refused_text(m, ItemCatalog.shared())))
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -137,6 +155,8 @@ func _reconnect() -> void:
 
 
 func _on_welcomed(w: Proto.Welcome) -> void:
+	# The server sends every item straight after welcome.
+	items.clear()
 	_status.visible = false
 	_marker.clear()
 	_click_tick = -INF
@@ -196,9 +216,9 @@ func _on_level_up(m: Proto.LevelUp) -> void:
 		_chat.add_notice(ChatLog.level_up_text(skills.names[m.skill], m.level))
 
 
-## Opens or closes the skills panel (the HUD's Skills button).
+## Opens or closes the skills panel (the Skills button in the HUD's tab bar).
 func toggle_skills(on: bool) -> void:
-	_skills_button.button_pressed = on
+	_skills_tab.button_pressed = on
 
 
 func skills_panel() -> SkillsPanel:
@@ -216,6 +236,41 @@ func chat_box() -> ChatBox:
 func _on_chat_submitted(text: String) -> void:
 	if net != null and net.state == NetClient.State.IN_WORLD:
 		net.send_chat(text)
+
+
+## An item panel asked for an action ("equip", "drop" or "remove"): send it. The panels redraw
+## when the server's answer arrives.
+func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String, option: String) -> void:
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	var opt: Proto.ItemOption
+	match option:
+		"equip":
+			opt = Proto.ItemOption.EQUIP
+		"drop":
+			opt = Proto.ItemOption.DROP
+		"remove":
+			opt = Proto.ItemOption.REMOVE
+		_:
+			return
+	net.send_item_action(container, slot, item_id, opt)
+
+
+func _on_item_move(from: int, to: int) -> void:
+	if net != null and net.state == NetClient.State.IN_WORLD:
+		net.send_item_move(from, to)
+
+
+## The Inventory, Equipment and Skills buttons: one panel at a time, and pressing the open one
+## closes it.
+func _on_tab_toggled(on: bool, tab: Button) -> void:
+	if on:
+		for other: Button in [_inventory_tab, _equipment_tab, _skills_tab]:
+			if other != tab:
+				other.set_pressed_no_signal(false)
+	_inventory.visible = _inventory_tab.button_pressed
+	_equipment.visible = _equipment_tab.button_pressed
+	_skills_panel.visible = _skills_tab.button_pressed
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -324,6 +379,7 @@ func _on_kicked(reason: Proto.KickReason) -> void:
 
 func _on_disconnected(detail: String, was_kicked: bool) -> void:
 	_entities.clear()
+	items.clear()
 	_marker.clear()
 	_camera.follow(null)
 	if was_kicked:

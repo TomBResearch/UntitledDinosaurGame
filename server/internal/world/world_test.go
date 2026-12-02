@@ -53,6 +53,7 @@ func startWorld(t *testing.T, tweak func(*Config)) *testWorld {
 	}
 	cfg := DefaultConfig("dev", data.Hash)
 	cfg.DevTickets = true
+	cfg.Items = data.Items
 	if tweak != nil {
 		tweak(&cfg)
 	}

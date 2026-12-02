@@ -1,6 +1,6 @@
 class_name PlayerView
 extends Node3D
-## A player as the client draws it: the placeholder caveman (CavemanModel, in his pelt loincloth)
+## A player as the client draws it: the placeholder caveman (CavemanModel, in what they're wearing)
 ## and a name label. It never decides where it is: its position is its MotionTrack at the tick the
 ## entity manager passes in, plus any ErrorBlend correction still running. Its height comes from
 ## the path's waypoints (the server sends y), so it follows the navmesh up slopes and steps.
@@ -39,9 +39,11 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, self_entity: bool) -> void:
 	if is_node_ready():
 		_apply_label(enter.name)
 		apply_look(look)
+		apply_worn(enter.worn)
 	else:
 		ready.connect(_apply_label.bind(enter.name), CONNECT_ONE_SHOT)
 		ready.connect(apply_look.bind(look), CONNECT_ONE_SHOT)
+		ready.connect(apply_worn.bind(enter.worn), CONNECT_ONE_SHOT)
 
 
 func _apply_label(player_name: String) -> void:
@@ -63,6 +65,11 @@ static func look_of(l: Proto.Look) -> Dictionary:
 ## draw as the default.
 func apply_look(look: Dictionary) -> void:
 	_model.apply(look)
+
+
+## Draws what the player is wearing (item ids, from entity_enter and worn_changed).
+func apply_worn(ids: Array[String]) -> void:
+	_model.apply_worn(ids)
 
 
 func model() -> CavemanModel:

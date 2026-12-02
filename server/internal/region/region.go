@@ -13,6 +13,7 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
@@ -92,6 +93,10 @@ type Input struct {
 	HP int32
 	// InputJoin: the saved XP by skill id (nil for none: a new character or a dev player).
 	XP map[string]int64
+	// InputJoin: the player's inventory and equipment, as loaded (or a new character's starting kit),
+	// which the region copies. Nil: nothing, and a saved character's items are then left as they are
+	// in the database rather than saved.
+	Items *item.Holder
 }
 
 // Saver takes character saves off the tick (persist.Saver). Enqueue must never block or wait for the
@@ -128,8 +133,9 @@ type Config struct {
 	// ChatFilter masks words in chat (data/chat_filter.json). Nil masks nothing.
 	ChatFilter *chat.Filter
 	// Rate limits per player, per message type (docs/architecture/networking.md), and the invalid
-	// intent limit that disconnects a player (docs/architecture/security.md).
-	MoveLimit, ChatLimit, InvalidLimit Limit
+	// intent limit that disconnects a player (docs/architecture/security.md). ItemLimit is shared by
+	// item_action and item_move.
+	MoveLimit, ChatLimit, ItemLimit, InvalidLimit Limit
 
 	// Saver gets each saved character's saves: every SaveEvery ticks if it changed, and when it leaves
 	// the region for any reason (releasing its lease). Nil saves nothing.
@@ -165,6 +171,7 @@ func DefaultConfig(tickHz int, walkSpeed float64) Config {
 		Paths:            navmesh.DefaultLimits,
 		MoveLimit:        Limit{PerMinute: 600, Burst: 10}, // 10/s
 		ChatLimit:        Limit{PerMinute: 60, Burst: 3},   // 1/s, burst 3
+		ItemLimit:        Limit{PerMinute: 600, Burst: 10}, // 10/s
 		InvalidLimit:     Limit{PerMinute: 50, Burst: 50},  // more than 50 a minute disconnects
 		SaveEvery:        uint32(60 * tickHz),              // world-server.md: every 60 s if changed
 	}
@@ -193,6 +200,9 @@ type Stats struct {
 	ChatEmpty, ChatMuted uint64
 	// Chat lines sent, and how many of them had a word masked. Never the text itself.
 	ChatSent, ChatFiltered uint64
+	// Item intents (item_action, item_move): over the rate limit or invalid (both counted as invalid
+	// intents), refused (fair, but against the rules just then: the player is told), and done.
+	ItemRateLimited, ItemInvalid, ItemRefused, ItemDone uint64
 	// Players dropped by the region.
 	Misbehaving, TooSlow, Idle uint64
 	// Saves handed to the Saver.
@@ -236,6 +246,10 @@ type Region struct {
 	mLeave   proto.EntityLeave
 	mChat    proto.Chat
 	mSystem  proto.SystemMessage
+	mInv     proto.InventoryChanged
+	mEquip   proto.EquipmentChanged
+	mRefused proto.ItemRefused
+	mWorn    proto.WornChanged
 	mSkills  proto.Skills
 	mXP      proto.XPGained
 	mLevel   proto.LevelUp
@@ -392,6 +406,7 @@ func (r *Region) join(in Input) {
 	e.nextSave = r.tick + r.cfg.SaveEvery
 	e.moveTokens.fill(r.cfg.MoveLimit, r.tick, r.ticksPerMinute)
 	e.chatTokens.fill(r.cfg.ChatLimit, r.tick, r.ticksPerMinute)
+	e.itemTokens.fill(r.cfg.ItemLimit, r.tick, r.ticksPerMinute)
 	e.invalidTokens.fill(r.cfg.InvalidLimit, r.tick, r.ticksPerMinute)
 	r.sessions[in.Session] = e.id
 
@@ -400,6 +415,7 @@ func (r *Region) join(in Input) {
 	e.out = mustAppend(e.out, &r.mWelcome)
 	r.mSkills.XP = e.skills.AppendXP(r.mSkills.XP[:0])
 	e.out = mustAppend(e.out, &r.mSkills)
+	r.joinItems(e, in.Items)
 	r.grid.insert(r, e)
 }
 
@@ -438,14 +454,17 @@ func (r *Region) save(e *entity, release bool) {
 		return
 	}
 	pos := quantise(e.pos)
-	if !release && pos == e.savedPos && e.hp == e.savedHP && !e.xpChanged {
+	if !release && pos == e.savedPos && e.hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems {
 		return
 	}
 	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: e.hp, Release: release}
 	if e.xpChanged {
 		sv.XP = e.skills.Saved()
 	}
-	e.savedPos, e.savedHP, e.xpChanged = pos, e.hp, false
+	if e.hasItems {
+		sv.Items = e.items.Marshal()
+	}
+	e.savedPos, e.savedHP, e.xpChanged, e.savedItems = pos, e.hp, false, e.items.Version()
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }
@@ -535,6 +554,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		e.moveTarget = target
 	case *proto.ChatSay:
 		r.chat(e, m)
+	case *proto.ItemAction, *proto.ItemMove:
+		r.itemIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -633,6 +654,7 @@ func (r *Region) sendEnter(to, e *entity) {
 		Position: quantise(e.pos),
 		HP:       255,
 		Look:     e.look,
+		Worn:     e.worn,
 	}
 	if e.moving {
 		r.mEnter.Path = &e.path

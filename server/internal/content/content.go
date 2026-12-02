@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
@@ -78,6 +79,8 @@ type Content struct {
 	NameFilter *names.Filter
 	// Appearance is data/appearance.json: the character creation choices.
 	Appearance *Appearance
+	// Items is data/items.json: every item, and a new character's starting kit.
+	Items *item.Catalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -89,7 +92,7 @@ type Content struct {
 
 // The files that are copied to the client as they are. Everything server-only is left out (ADR 0011),
 // including chat_filter.json and name_filter.json: the client never filters, the server does.
-var clientFiles = []string{"appearance.json", "progression.json", "skills.json"}
+var clientFiles = []string{"appearance.json", "items.json", "progression.json", "skills.json"}
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,47}$`)
 var skillGroups = map[string]bool{"combat": true, "gathering": true, "processing": true, "other": true}
@@ -118,6 +121,10 @@ func Load(dir string) (*Content, error) {
 	}
 	var appearance AppearanceFile
 	if err := c.readJSON(dir, "appearance.json", &appearance); err != nil {
+		problems = append(problems, err)
+	}
+	var items item.File
+	if err := c.readJSON(dir, "items.json", &items); err != nil {
 		problems = append(problems, err)
 	}
 	if len(problems) > 0 {
@@ -177,6 +184,9 @@ func Load(dir string) (*Content, error) {
 			problems = append(problems, fmt.Errorf("skills.json: %q has unknown group %q", s.ID, s.Group))
 		}
 	}
+	var itemProblems []error
+	c.Items, itemProblems = item.NewCatalog(items, seen, p.MaxLevel)
+	problems = append(problems, itemProblems...)
 	if table != nil && len(problems) == 0 {
 		ids := make([]string, len(c.Skills))
 		for i, s := range c.Skills {

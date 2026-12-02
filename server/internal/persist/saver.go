@@ -102,10 +102,14 @@ func (s *Saver) Enqueue(sv Save) {
 		// the state it replaces.
 		sv.Release = sv.Release || old.Release
 		if sv.LeaseOnly && !old.LeaseOnly {
-			sv.Region, sv.Pos, sv.HP, sv.XP, sv.LeaseOnly = old.Region, old.Pos, old.HP, old.XP, false
+			sv.Region, sv.Pos, sv.HP, sv.XP, sv.Items, sv.LeaseOnly = old.Region, old.Pos, old.HP, old.XP, old.Items, false
 		}
-		// XP that changed in the older save still has to be written: a newer save without XP
-		// carries it on (one with XP has every skill, so it supersedes it).
+		// XP and items that changed in the older save still have to be written: a newer save without
+		// them carries them on (one with XP has every skill, and one with items has all of them, so it
+		// supersedes the older).
+		if sv.Items == nil {
+			sv.Items = old.Items
+		}
 		if sv.XP == nil {
 			sv.XP = old.XP
 		}
@@ -159,7 +163,13 @@ func (s *Saver) Flush(ctx context.Context) error {
 				if newer.Lease == sv.Lease {
 					newer.Release = newer.Release || sv.Release
 					if newer.LeaseOnly && !sv.LeaseOnly {
-						newer.Region, newer.Pos, newer.HP, newer.LeaseOnly = sv.Region, sv.Pos, sv.HP, false
+						newer.Region, newer.Pos, newer.HP, newer.XP, newer.Items, newer.LeaseOnly = sv.Region, sv.Pos, sv.HP, sv.XP, sv.Items, false
+					}
+					if newer.Items == nil {
+						newer.Items = sv.Items
+					}
+					if newer.XP == nil {
+						newer.XP = sv.XP
 					}
 					s.pending[sv.CharacterID] = newer
 				}
