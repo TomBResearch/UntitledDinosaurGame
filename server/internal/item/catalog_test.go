@@ -56,6 +56,21 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 		"start: unknown in pack": func(f *File) { f.Start.Inventory = []StackFile{{Item: "nothing", Qty: 1}} },
 		"start: none of an item": func(f *File) { f.Start.Inventory = []StackFile{{Item: "shells", Qty: 0}} },
 		"start: 2h and a shield": func(f *File) { f.Start.Equipment["main_hand"], f.Start.Equipment["off_hand"] = "big_club", "shield" },
+		"weapon: off hand":       func(f *File) { f.Items[5].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 2400} },
+		"weapon: unknown style":  func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "tickle", AttackSpeedMs: 2400} },
+		"weapon: too fast":       func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 50} },
+		"bonus: too big":         func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Strength: ClassBonusFile{Melee: MaxBonus + 1}} },
+		"bonus: too small":       func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Defence: ClassBonusFile{Voodoo: MinBonus - 1}} },
+		"top-up: from 2": func(f *File) {
+			f.Start.TopUps = []TopUpFile{{Version: 2, Inventory: []StackFile{{Item: "club", Qty: 1}}}}
+		},
+		"top-up: empty": func(f *File) { f.Start.TopUps = []TopUpFile{{Version: 1}} },
+		"top-up: unknown item": func(f *File) {
+			f.Start.TopUps = []TopUpFile{{Version: 1, Inventory: []StackFile{{Item: "nope", Qty: 1}}}}
+		},
+		"top-up: doesn't fit": func(f *File) {
+			f.Start.TopUps = []TopUpFile{{Version: 1, Inventory: []StackFile{{Item: "pebble", Qty: InventorySize + 1}}}}
+		},
 	}
 	for name, change := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -97,5 +112,115 @@ func TestCatalog(t *testing.T) {
 	start.Unequip(Legs)
 	if again := c.Start(); again.Equipped(Legs).Empty() {
 		t.Fatal("changing a start kit changed the catalog's")
+	}
+}
+
+func TestStartingKitTopUps(t *testing.T) {
+	f := testFile()
+	f.Start.Inventory = []StackFile{{Item: "pebble", Qty: 1}}
+	f.Start.TopUps = []TopUpFile{
+		{Version: 1, Inventory: []StackFile{{Item: "club", Qty: 1}}},
+		{Version: 2, Inventory: []StackFile{{Item: "shells", Qty: 5}, {Item: "twig_axe", Qty: 1}}},
+	}
+	c, problems := NewCatalog(f, testSkills, 100)
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	// A new character has everything, and the latest kit version.
+	start := c.Start()
+	if c.KitVersion() != 2 || start.Kit() != 2 || start.Count(c.Get("club")) != 1 || start.Count(c.Get("shells")) != 5 {
+		t.Fatalf("start kit %+v", start)
+	}
+	if added := c.TopUp(&start, nil); len(added) != 0 {
+		t.Fatalf("a new character was topped up with %v", added)
+	}
+
+	// A character from before the top-ups gets each one once, in order.
+	var old Holder
+	mustAdd(t, &old, c.Get("pebble"), 1)
+	l := &countLedger{}
+	added := c.TopUp(&old, l)
+	if len(added) != 3 || added[0].Def.ID != "club" || old.Kit() != 2 || old.Count(c.Get("club")) != 1 || old.Count(c.Get("twig_axe")) != 1 {
+		t.Fatalf("topped up with %v, kit %d", added, old.Kit())
+	}
+	if l.created["club"] != 1 || l.created["shells"] != 5 {
+		t.Fatalf("the ledger saw %v", l.created)
+	}
+	if added := c.TopUp(&old, nil); len(added) != 0 {
+		t.Fatalf("topped up twice: %v", added)
+	}
+	// The kit version is saved with the items.
+	back, err := c.Load(old.Marshal())
+	if err != nil || back.Kit() != 2 {
+		t.Fatalf("loaded kit %d, %v", back.Kit(), err)
+	}
+
+	// Without room for a top-up, nothing is added and it waits for next time; one that fits before
+	// it is still given.
+	var full Holder
+	for range InventorySize - 1 {
+		mustAdd(t, &full, c.Get("pebble"), 1)
+	}
+	if added := c.TopUp(&full, nil); len(added) != 1 || full.Kit() != 1 {
+		t.Fatalf("with one slot: added %v, kit %d", added, full.Kit())
+	}
+	if added := c.TopUp(&full, nil); len(added) != 0 || full.Kit() != 1 {
+		t.Fatal("a top-up without room was given")
+	}
+	if err := full.Remove(0, 1, ReasonTest, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := full.Remove(1, 1, ReasonTest, nil); err != nil {
+		t.Fatal(err)
+	}
+	if added := c.TopUp(&full, nil); len(added) != 2 || full.Kit() != 2 {
+		t.Fatalf("with room again: added %v, kit %d", added, full.Kit())
+	}
+
+	// A save from the future can't be loaded.
+	if _, err := c.Load([]byte(`{"inventory":[],"equipment":[],"kit":3}`)); err == nil {
+		t.Fatal("loaded kit version 3")
+	}
+}
+
+type countLedger struct{ created map[string]int64 }
+
+func (l *countLedger) Record(_ Reason, d *Def, delta int64) {
+	if l.created == nil {
+		l.created = map[string]int64{}
+	}
+	l.created[d.ID] += delta
+}
+
+func TestWeaponsAndBonuses(t *testing.T) {
+	f := testFile()
+	f.Items[3].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 2400}
+	f.Items[3].Equip.Bonuses = &BonusesFile{Accuracy: ClassBonusFile{Melee: 8}, Strength: ClassBonusFile{Melee: 6}}
+	f.Items[6].Equip.Bonuses = &BonusesFile{Defence: ClassBonusFile{Melee: 4, Ranged: 2}}
+	c, problems := NewCatalog(f, testSkills, 100)
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	var h Holder
+	if h.Weapon() != nil {
+		t.Fatal("bare hands are a weapon")
+	}
+	mustAdd(t, &h, c.Get("club"), 1)
+	mustAdd(t, &h, c.Get("skull_helm"), 1)
+	if err := h.Equip(0, FixedLevels(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Equip(1, FixedLevels(10)); err != nil {
+		t.Fatal(err)
+	}
+	if w := h.Weapon(); w == nil || w.Style != Crush || w.AttackSpeedMs != 2400 {
+		t.Fatalf("weapon %+v", w)
+	}
+	b := h.Bonuses()
+	if b.Accuracy[Melee] != 8 || b.Strength[Melee] != 6 || b.Defence[Melee] != 4 || b.Defence[Ranged] != 2 {
+		t.Fatalf("bonuses %+v", b)
+	}
+	if s, ok := ParseStyle("slash"); !ok || s != Slash || s.String() != "slash" || s.Class() != Melee {
+		t.Fatal("styles")
 	}
 }

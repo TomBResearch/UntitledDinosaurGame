@@ -45,6 +45,8 @@ type Character struct {
 	// Bank is the bank as the item module saves it (item.Bank.Marshal), or nil if it never has been
 	// (an empty bank).
 	Bank []byte
+	// Stance is the combat stance ("attack" or "defend"), or "" if it was never saved (attack).
+	Stance string
 }
 
 // Claim asks for a character's online lease.
@@ -68,6 +70,8 @@ type Save struct {
 	Region string
 	Pos    proto.Pos
 	HP     int32
+	// Stance is the combat stance: "attack" or "defend".
+	Stance string
 	// XP is every skill's XP by id, or nil if no XP changed since the last save (it's left as it is).
 	// The region hands over a fresh map that nothing else touches.
 	XP map[string]int64
@@ -79,7 +83,7 @@ type Save struct {
 	Bank []byte
 	// Release ends the lease after saving: the character is offline.
 	Release bool
-	// LeaseOnly releases the lease without writing Region, Pos, HP, XP, Items or Bank: a lease taken for a
+	// LeaseOnly releases the lease without writing Region, Pos, HP, Stance, XP, Items or Bank: a lease taken for a
 	// player who then never joined a region (the world was stopping).
 	LeaseOnly bool
 }

@@ -35,8 +35,9 @@ func (h *harness) joinSaved(s SessionID, character string, start *proto.Pos, hp 
 	h.t.Helper()
 	c := &fakeClient{t: h.t, r: h.r}
 	h.clients[s] = c
+	// A character from after the Hitpoints raise, so joining changes nothing.
 	h.send(Input{Kind: InputJoin, Session: s, Client: c, Name: "Grug", Character: character,
-		Lease: "lease-" + character, Start: start, HP: hp})
+		Lease: "lease-" + character, Start: start, HP: hp, XP: map[string]int64{"hitpoints": 1805}})
 	h.r.Step()
 	w, ok := first[*proto.Welcome](c.take())
 	if !ok {

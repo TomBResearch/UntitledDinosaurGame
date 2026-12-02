@@ -130,6 +130,20 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		}
 	})
 
+	t.Run("the stance is saved, kept by saves without it, and loaded next time", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		c, lease := mustClaim(t, acc, id, world1, T0)
+		if c.Stance != "" {
+			t.Fatalf("a new character has stance %q", c.Stance)
+		}
+		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Stance: "defend"})
+		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Release: true})
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(2*time.Second)); c.Stance != "defend" {
+			t.Fatalf("loaded stance %q, want defend", c.Stance)
+		}
+	})
+
 	t.Run("items are saved, kept by saves without them, and loaded next time", func(t *testing.T) {
 		acc := h.NewAccount(t)
 		id := h.AddCharacter(t, acc)

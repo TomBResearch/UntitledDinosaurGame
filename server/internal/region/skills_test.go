@@ -39,6 +39,8 @@ func TestASavedCharacterJoinsWithItsXP(t *testing.T) {
 			want = 1805
 		case "cooking":
 			want = uint32(tab.MaxXP) // clamped
+		case "hitpoints":
+			want = 1805 // raised to level 10
 		}
 		if xp != want {
 			t.Errorf("%s: %d XP, want %d", h.r.cfg.Skills.ID(i), xp, want)
@@ -54,7 +56,7 @@ func TestASavedCharacterJoinsWithItsXP(t *testing.T) {
 	if _, ok := h.r.levelOf(e, "retired_skill"); ok {
 		t.Error("a skill that isn't in data/skills.json has a level")
 	}
-	if got, want := h.r.totalLevel(e), 10+100+12; got != want {
+	if got, want := h.r.totalLevel(e), 10+100+10+11; got != want {
 		t.Errorf("total level %d, want %d", got, want)
 	}
 }
@@ -205,8 +207,8 @@ func TestDevCommandsGrantXPOnlyToDevPlayersWhenOn(t *testing.T) {
 		t.Fatal("a dev command was sent as chat")
 	}
 	say(1, "::xp all 75")
-	if n := len(all[*proto.LevelUp](dev.take())); n != h.r.cfg.Skills.Len()-1 {
-		t.Fatalf("::xp all gave %d level-ups, want %d (every skill but lumberjacking)", n, h.r.cfg.Skills.Len()-1)
+	if n := len(all[*proto.LevelUp](dev.take())); n != h.r.cfg.Skills.Len()-2 {
+		t.Fatalf("::xp all gave %d level-ups, want %d (every skill but lumberjacking and hitpoints)", n, h.r.cfg.Skills.Len()-2)
 	}
 	h.steps(int(h.r.cfg.ChatLimit.Burst) * h.hz) // let the chat rate limit refill
 	dev.take()

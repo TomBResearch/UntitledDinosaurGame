@@ -151,7 +151,7 @@ func TestAnItemYouCantReachIsRefused(t *testing.T) {
 	me, _ := h.joinWithItems(1, "Grug", groundKit(t, c))
 	// Loot stuck 8 m up a tree (off the navmesh): there's no walk there, so it's out of reach.
 	up := h.entity(1).pos.Add(navmesh.Vec3{X: 3, Y: 8})
-	if err := h.r.loot(h.entity(1), up, c.Get("shells"), 7); err != nil {
+	if err := h.r.loot(h.entity(1).key, up, c.Get("shells"), 7); err != nil {
 		t.Fatal(err)
 	}
 	h.r.Step()
@@ -175,10 +175,10 @@ func TestLootGoesToItsOwner(t *testing.T) {
 	other, _ := h.joinWithItems(2, "Ugg", item.Holder{})
 	me.take()
 	at := h.ground(-4, 16)
-	if err := h.r.loot(h.entity(1), at, c.Get("pebble"), 3); err != nil {
+	if err := h.r.loot(h.entity(1).key, at, c.Get("pebble"), 3); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.loot(h.entity(1), at, c.Get("shells"), 25); err != nil {
+	if err := h.r.loot(h.entity(1).key, at, c.Get("shells"), 25); err != nil {
 		t.Fatal(err)
 	}
 	h.r.Step()
@@ -189,7 +189,7 @@ func TestLootGoesToItsOwner(t *testing.T) {
 	if len(all[*proto.GroundItem](other.take())) != 0 || h.r.Stats.ItemsLooted != 4 {
 		t.Fatal("another player saw your loot")
 	}
-	if err := h.r.loot(h.entity(1), at, c.Get("pebble"), 0); err == nil {
+	if err := h.r.loot(h.entity(1).key, at, c.Get("pebble"), 0); err == nil {
 		t.Fatal("looted nothing")
 	}
 }

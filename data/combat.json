@@ -1,0 +1,29 @@
+{
+  "about": "Combat rules (docs/design/combat.md). Server only and private (ADR 0008): the client never gets this file, and the wiki explains combat without the formulas. An attack roll is (level + accuracy.level_offset) x (accuracy bonus + accuracy.bonus_offset), a defence roll the same with Defence and the defence bonus for the attack's class, and the hit chance compares them. A hit does 0 to max hit: (level + max_hit.level_offset) x (strength bonus + max_hit.bonus_offset) / max_hit.divisor, rounded. Each point of damage a player deals gives xp.per_damage XP to Strength (Attack stance) or Defence (Defend stance), and xp.hitpoints_share of that on top to Hitpoints. Max HP is Hitpoints level x hitpoints.hp_per_level.",
+  "hitpoints": {
+    "start_level": 10,
+    "hp_per_level": 10
+  },
+  "melee_range_m": 1.5,
+  "unarmed": {
+    "style": "crush",
+    "attack_speed_ms": 2400
+  },
+  "accuracy": {
+    "level_offset": 8,
+    "bonus_offset": 64
+  },
+  "max_hit": {
+    "level_offset": 8,
+    "bonus_offset": 64,
+    "divisor": 64
+  },
+  "xp": {
+    "per_damage": 4,
+    "hitpoints_share": [1, 3]
+  },
+  "death": {
+    "respawn_ms": 3000,
+    "corpse_ms": 2500
+  }
+}

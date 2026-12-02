@@ -1950,6 +1950,13 @@ script = ExtResource("2_bpcpa")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.1875, 24)
 script = ExtResource("3_kel8p")
 
+[node name="Raptors" type="Marker3D" parent="Markers" unique_id=1310529847]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 2.3, 40)
+script = ExtResource("2_bpcpa")
+kind = 1
+creature_id = "small_raptor"
+count = 3
+
 [node name="ResourceNodes" type="Node3D" parent="Markers" unique_id=1138582292]
 
 [node name="FernTree1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=244071427]

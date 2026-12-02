@@ -63,8 +63,9 @@ func TestTicketPlayerStartsWhereSavedAndIsSavedOnLeave(t *testing.T) {
 	for _, xp := range skills.XP {
 		total += xp
 	}
-	if len(skills.XP) != 14 || total != 1805 || !slices.Contains(skills.XP, 1805) {
-		t.Fatalf("joined with XP %v, want the saved 1,805 in one skill", skills.XP)
+	// Hitpoints is raised to level 10 (1,805 XP) for a character saved with less.
+	if len(skills.XP) != 14 || total != 2*1805 || !slices.Contains(skills.XP, 1805) {
+		t.Fatalf("joined with XP %v, want the saved 1,805 in one skill and 1,805 in Hitpoints", skills.XP)
 	}
 	self := readUntil[*proto.EntityEnter](t, ctx, c)
 	if self.Position.X != saved.X || self.Position.Z != saved.Z {
