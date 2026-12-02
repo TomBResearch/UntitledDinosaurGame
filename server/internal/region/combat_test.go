@@ -28,7 +28,7 @@ func (h *harness) joinFighter(s SessionID, c *content.Content, xp map[string]int
 	cl := &fakeClient{t: h.t, r: h.r}
 	h.clients[s] = cl
 	h.send(Input{Kind: InputJoin, Session: s, Client: cl, Name: "Grug", Character: "char-1", Lease: "lease-1",
-		HP: persist.HPFull, Items: &items, XP: xp})
+		HP: persist.HPFull, Items: &items, XP: xp, AutoRetaliate: true}) // the default, as the world loads it
 	h.r.Step()
 	w, ok := first[*proto.Welcome](cl.take())
 	if !ok {

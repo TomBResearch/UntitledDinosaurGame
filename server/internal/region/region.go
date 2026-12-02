@@ -107,6 +107,8 @@ type Input struct {
 	Bank *item.Bank
 	// InputJoin: the saved combat stance (attack for a new character or a dev player).
 	Stance proto.Stance
+	// InputJoin: whether auto-retaliate is on (true for a new character or a dev player).
+	AutoRetaliate bool
 	// InputJoin: the item ids a starting-kit top-up just added to Items (item.Catalog.TopUp), which
 	// the player is told about.
 	KitAdded []string
@@ -266,6 +268,8 @@ type Stats struct {
 	// started, swings made, creatures that gave up a chase at their leash, deaths, and creatures
 	// (re)spawned.
 	AttackInvalid, Attacks, Swings, Leashed, CreaturesKilled, PlayerDeaths, CreaturesSpawned uint64
+	// Auto-retaliations started, and HP regenerations given.
+	Retaliations, Regens uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -342,6 +346,7 @@ type Region struct {
 	mLevelChanged proto.CombatLevel
 	mCombatMsg    proto.CombatMessage
 	mKit          proto.KitAdded
+	mRetaliate    proto.AutoRetaliateChanged
 
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer
@@ -550,6 +555,8 @@ func (r *Region) join(in Input) {
 	r.sendOwnHP(e)
 	r.mStance = proto.StanceChanged{Stance: e.stance}
 	e.out = mustAppend(e.out, &r.mStance)
+	r.mRetaliate = proto.AutoRetaliateChanged{On: e.retaliate}
+	e.out = mustAppend(e.out, &r.mRetaliate)
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -599,10 +606,11 @@ func (r *Region) save(e *entity, release bool) {
 	}
 	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
 	if !release && pos == e.savedPos && hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged &&
-		e.stance == e.savedStance {
+		e.stance == e.savedStance && e.retaliate == e.savedRetaliate {
 		return
 	}
-	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance), Release: release}
+	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance),
+		AutoRetaliate: e.retaliate, Release: release}
 	if e.xpChanged {
 		sv.XP = e.skills.Saved()
 	}
@@ -613,12 +621,13 @@ func (r *Region) save(e *entity, release bool) {
 		sv.Bank = e.bank.Marshal()
 	}
 	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, hp, false, e.items.Version(), e.bank.Version()
-	e.savedStance = e.stance
+	e.savedStance, e.savedRetaliate = e.stance, e.retaliate
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }
 
-// timers runs the per-player timers: the idle warning and logout, and periodic saves.
+// timers runs the per-player timers: HP regeneration, the idle warning and logout, and periodic
+// saves.
 func (r *Region) timers() {
 	for i := range r.ents {
 		e := &r.ents[i]
@@ -631,6 +640,7 @@ func (r *Region) timers() {
 		if e.id == 0 || e.kind != proto.EntityKindPlayer {
 			continue
 		}
+		r.regen(e)
 		if r.cfg.IdleTicks > 0 {
 			idle := r.tick - e.lastInput
 			if idle >= r.cfg.IdleTicks {
@@ -707,7 +717,7 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 	if e.dead {
 		// The dead can talk and change stance, and nothing else until they respawn.
 		switch msg.(type) {
-		case *proto.ChatSay, *proto.SetStance:
+		case *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate:
 		default:
 			return
 		}
@@ -756,6 +766,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.attackIntent(e, m)
 	case *proto.SetStance:
 		r.stanceIntent(e, m)
+	case *proto.SetAutoRetaliate:
+		r.retaliateIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)

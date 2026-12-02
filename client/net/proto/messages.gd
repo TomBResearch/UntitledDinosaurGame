@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x8780fc11
+const PROTOCOL_HASH: int = 0x447bc7cc
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -157,6 +157,7 @@ const MSG_GROUND_TAKE: int = 14
 const MSG_GATHER: int = 15
 const MSG_ATTACK: int = 20
 const MSG_SET_STANCE: int = 21
+const MSG_SET_AUTO_RETALIATE: int = 22
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -191,6 +192,7 @@ const MSG_STANCE_CHANGED: int = 102
 const MSG_COMBAT_LEVEL: int = 103
 const MSG_COMBAT_MESSAGE: int = 104
 const MSG_KIT_ADDED: int = 105
+const MSG_AUTO_RETALIATE_CHANGED: int = 106
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -500,6 +502,8 @@ static func new_message(id: int) -> Message:
 			return Attack.new()
 		MSG_SET_STANCE:
 			return SetStance.new()
+		MSG_SET_AUTO_RETALIATE:
+			return SetAutoRetaliate.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -568,6 +572,8 @@ static func new_message(id: int) -> Message:
 			return CombatMessage.new()
 		MSG_KIT_ADDED:
 			return KitAdded.new()
+		MSG_AUTO_RETALIATE_CHANGED:
+			return AutoRetaliateChanged.new()
 	return null
 
 
@@ -1045,6 +1051,34 @@ class SetStance extends Message:
 
 	func decode_body(r: Reader) -> void:
 		stance = r.enum8(2) as Stance
+
+
+## Turn auto-retaliate on or off: when it's on and you're doing nothing, whatever attacks you, you
+## attack back. Kept with your character.
+class SetAutoRetaliate extends Message:
+	var on: bool = false
+
+	func message_id() -> int:
+		return MSG_SET_AUTO_RETALIATE
+
+	func message_name() -> String:
+		return "set_auto_retaliate"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if on:
+			f |= 1 << 0
+		w.flags(f, 1)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		on = (f & (1 << 0)) != 0
 
 
 ## Reply to hello once the ticket is accepted.
@@ -2075,3 +2109,30 @@ class KitAdded extends Message:
 	func decode_body(r: Reader) -> void:
 		for _i in range(r.list_len(30)):
 			items.append(r.utf8(48))
+
+
+## Whether your auto-retaliate is on: straight after welcome, and when it changes.
+class AutoRetaliateChanged extends Message:
+	var on: bool = false
+
+	func message_id() -> int:
+		return MSG_AUTO_RETALIATE_CHANGED
+
+	func message_name() -> String:
+		return "auto_retaliate_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if on:
+			f |= 1 << 0
+		w.flags(f, 1)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		on = (f & (1 << 0)) != 0

@@ -54,6 +54,8 @@ signal combat_target(msg: Proto.CombatTarget)
 signal died(msg: Proto.Died)
 ## A player who died is back, at a respawn point.
 signal respawned(msg: Proto.Respawned)
+## Whether your auto-retaliate is on (after welcome, and when it changes).
+signal auto_retaliate_changed(msg: Proto.AutoRetaliateChanged)
 ## Your combat stance (after welcome, and when it changes).
 signal stance_changed(msg: Proto.StanceChanged)
 ## A player in view's combat level changed.
@@ -223,6 +225,13 @@ func send_attack(entity: int) -> void:
 	_send(m)
 
 
+## Asks to turn auto-retaliate on or off.
+func send_set_auto_retaliate(on: bool) -> void:
+	var m := Proto.SetAutoRetaliate.new()
+	m.on = on
+	_send(m)
+
+
 ## Asks for a combat stance.
 func send_set_stance(stance: Proto.Stance) -> void:
 	var m := Proto.SetStance.new()
@@ -367,6 +376,8 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			died.emit(m as Proto.Died)
 		Proto.MSG_RESPAWNED:
 			respawned.emit(m as Proto.Respawned)
+		Proto.MSG_AUTO_RETALIATE_CHANGED:
+			auto_retaliate_changed.emit(m as Proto.AutoRetaliateChanged)
 		Proto.MSG_STANCE_CHANGED:
 			stance_changed.emit(m as Proto.StanceChanged)
 		Proto.MSG_COMBAT_LEVEL:

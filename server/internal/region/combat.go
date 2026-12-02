@@ -176,7 +176,47 @@ func (r *Region) swing(a, t *entity) {
 		dmg = r.rng.IntN(st.maxHit + 1)
 	}
 	r.Stats.Swings++
+	r.inCombat(a)
+	r.inCombat(t)
 	r.damage(t, a, dmg)
+}
+
+// inCombat notes that e just attacked or was attacked: a player's HP regeneration waits until
+// they've been out of combat for Rules.RegenAfterTicks.
+func (r *Region) inCombat(e *entity) {
+	if e.kind == proto.EntityKindPlayer {
+		e.regenAt = r.tick + max(r.cfg.Combat.RegenAfterTicks, 1)
+	}
+}
+
+// regen gives a hurt, living player Rules.RegenHP every Rules.RegenTicks once they're out of combat
+// (open question C5, answered 2026-12-02). It runs in the timers step.
+func (r *Region) regen(e *entity) {
+	rules := r.cfg.Combat
+	if e.dead || e.hp >= e.maxHP || rules.RegenHP <= 0 || r.tick < e.regenAt {
+		return
+	}
+	e.regenAt = r.tick + rules.RegenTicks
+	r.heal(e, rules.RegenHP)
+	r.Stats.Regens++
+}
+
+// retaliateIntent handles set_auto_retaliate.
+func (r *Region) retaliateIntent(e *entity, m *proto.SetAutoRetaliate) {
+	if !e.itemTokens.take(r.cfg.ItemLimit, r.tick, r.ticksPerMinute) {
+		r.Stats.ItemRateLimited++
+		r.invalid(e)
+		return
+	}
+	e.retaliate = m.On
+	r.mRetaliate = proto.AutoRetaliateChanged{On: e.retaliate}
+	e.out = mustAppend(e.out, &r.mRetaliate)
+}
+
+// idle reports whether a player is doing nothing: not walking or about to, not fighting, gathering,
+// walking up to something or banking. Auto-retaliate only takes over an idle player.
+func (e *entity) idle() bool {
+	return !e.moving && !e.pendingMove && e.target == 0 && !e.gathering && e.goal.kind == goalNone && !e.bankOpen
 }
 
 // damage takes up to amount HP from t, hit by src (which may be nil), and tells everyone who can see
@@ -204,6 +244,12 @@ func (r *Region) damage(t, src *entity, amount int) {
 			t.speed = c.def.RunSpeed
 			t.repathAt = navmesh.Vec3{X: math.Inf(1)}
 		}
+	}
+	if t.kind == proto.EntityKindPlayer && src != nil && t.hp > 0 && t.retaliate && t.idle() {
+		// Auto-retaliate (open question C6): an idle player fights back.
+		r.Stats.Retaliations++
+		r.setTarget(t, src.id)
+		t.repathAt = navmesh.Vec3{X: math.Inf(1)}
 	}
 	if t.hp == 0 {
 		r.die(t)
@@ -290,6 +336,7 @@ func (r *Region) respawn(e *entity) {
 	e.pos = r.nearestRespawn(e.pos)
 	e.hp = e.maxHP
 	e.nextSwing = r.tick
+	e.regenAt = r.tick + r.cfg.Combat.RegenTicks
 	r.mRespawned = proto.Respawned{Entity: uint32(e.id), Tick: r.tick, Position: quantise(e.pos)}
 	r.broadcast(e, &r.mRespawned)
 	r.sendOwnHP(e)
@@ -364,6 +411,11 @@ func (r *Region) joinCombat(e *entity, in Input) {
 	e.savedHP = e.savedHPValue()
 	e.combatLevel = rules.PlayerLevel(&e.skills)
 	e.stance, e.savedStance = in.Stance, in.Stance
+	e.retaliate, e.savedRetaliate = in.AutoRetaliate, in.AutoRetaliate
+	if in.Character == "" {
+		e.retaliate = true // dev players: the default
+	}
+	e.regenAt = r.tick + rules.RegenTicks
 	e.speed = r.speed
 }
 

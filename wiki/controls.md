@@ -17,6 +17,7 @@ You play with the mouse, and the keyboard for chat.
 | Chop, mine or dig | Left-click a tree, rock or dig site. Right-click it to choose **Chop**, **Mine** or **Dig**, or **Examine** ([Lumberjacking](lumberjacking.md), [Excavating](excavating.md), [Digging](digging.md)). |
 | Attack a creature | Left-click it. Right-click it for **Attack** or **Examine** ([Combat](combat.md)). |
 | Change stance | Open the **Combat** tab and pick **Attack** or **Defend** ([Combat](combat.md#stances)) |
+| Fight back on your own | Turn **Auto retaliate** on or off in the **Combat** tab ([Combat](combat.md#auto-retaliate)) |
 | Use an item | Left-click it in your inventory or equipment, or right-click it for every option ([Inventory and equipment](inventory-and-equipment.md)) |
 | Move an item | Drag it to another space in your inventory |
 

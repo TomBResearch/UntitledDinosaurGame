@@ -42,14 +42,15 @@ The formulas and numbers are in `data/combat.json`, which is server-only ([ADR 0
 | Max hit | round((Strength + 8) × (strength bonus + 64) / 64): 10 at level 1 with the club, 122 at 100 |
 | Damage | evenly from 0 to the max hit, on a hit |
 | Respawn | 3 s after death; a creature's body stays 2.5 s |
+| Regeneration | 1 HP every 6 s, from 10 s after your last attack or the last attack on you |
 | Small raptor | 30 HP, attack level 2 (max hit 6, slash, every 2.4 s), Defence 1, walks 2 m/s, runs 4 m/s, wanders 6 m every 4–12 s, leash 14 m, respawns after 30 s, drops bones (until drop tables) |
 
 With these, a new character with the club kills a raptor in about 20–30 s and loses about 15–20 HP doing it, so a few fights in a row need food (Cooking, M3) or a death. The first kill takes Strength to level 2.
 
-## Not decided yet
+## Regeneration and auto-retaliate (owner, 2026-12-02)
 
-- **Regeneration:** HP doesn't come back on its own; only food, a creature going home, and respawning heal. Open question C5 ([open-questions.md](../open-questions.md#combat)).
-- **Auto-retaliate:** a player who's attacked doesn't fight back on their own; you click to attack. Open question C6.
+- **HP regenerates slowly out of combat** (C5): once 10 s have passed since you last attacked or were attacked (a miss counts), a hurt player gets 1 HP back every 6 s (`data/combat.json` `regen`: `hp`, `every_ms`, `after_combat_ms`). That's about 10 HP a minute, so food still matters in a fight but walking around heals you slowly. The dead don't regenerate. Creatures don't either: they heal fully when they go home.
+- **Auto-retaliate is on by default** (C6), with a toggle in the combat panel. If you're idle (standing still, not fighting, gathering, walking up to something or banking) and something attacks you, you attack it back. If you're busy, nothing changes. The setting is saved with the character.
 - **Healing** comes from eating cooked food. Eating has a short delay, which also delays your next attack.
 
 ## Abilities (keys 1–4)

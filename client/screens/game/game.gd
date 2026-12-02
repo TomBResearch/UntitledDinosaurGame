@@ -108,6 +108,9 @@ func _ready() -> void:
 	_combat_tab.toggled.connect(_on_tab_toggled.bind(_combat_tab))
 	_combat_panel.bind(catalog)
 	_combat_panel.stance_requested.connect(_on_stance_requested)
+	_combat_panel.retaliate_requested.connect(func(on: bool) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_set_auto_retaliate(on))
 	items.changed.connect(func() -> void: _combat_panel.set_weapon(items.equipment_ids[Proto.EquipSlot.MAIN_HAND]))
 	_draw_hp()
 	skills = PlayerSkills.load_default()
@@ -158,6 +161,7 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.gather_message.connect(_on_gather_message)
 	net.own_hp.connect(_on_own_hp)
 	net.stance_changed.connect(func(m: Proto.StanceChanged) -> void: _combat_panel.set_stance(m.stance))
+	net.auto_retaliate_changed.connect(func(m: Proto.AutoRetaliateChanged) -> void: _combat_panel.set_retaliate(m.on))
 	net.combat_level_changed.connect(_on_combat_level)
 	net.entity_entered.connect(_on_entity_entered)
 	net.died.connect(_on_died)

@@ -1,5 +1,5 @@
 {
-  "about": "Combat rules (docs/design/combat.md). Server only and private (ADR 0008): the client never gets this file, and the wiki explains combat without the formulas. An attack roll is (level + accuracy.level_offset) x (accuracy bonus + accuracy.bonus_offset), a defence roll the same with Defence and the defence bonus for the attack's class, and the hit chance compares them. A hit does 0 to max hit: (level + max_hit.level_offset) x (strength bonus + max_hit.bonus_offset) / max_hit.divisor, rounded. Each point of damage a player deals gives xp.per_damage XP to Strength (Attack stance) or Defence (Defend stance), and xp.hitpoints_share of that on top to Hitpoints. Max HP is Hitpoints level x hitpoints.hp_per_level.",
+  "about": "Combat rules (docs/design/combat.md). Server only and private (ADR 0008): the client never gets this file, and the wiki explains combat without the formulas. An attack roll is (level + accuracy.level_offset) x (accuracy bonus + accuracy.bonus_offset), a defence roll the same with Defence and the defence bonus for the attack's class, and the hit chance compares them. A hit does 0 to max hit: (level + max_hit.level_offset) x (strength bonus + max_hit.bonus_offset) / max_hit.divisor, rounded. Each point of damage a player deals gives xp.per_damage XP to Strength (Attack stance) or Defence (Defend stance), and xp.hitpoints_share of that on top to Hitpoints. Max HP is Hitpoints level x hitpoints.hp_per_level. Out of combat (regen.after_combat_ms since a player last attacked or was attacked), a hurt player gets regen.hp back every regen.every_ms.",
   "hitpoints": {
     "start_level": 10,
     "hp_per_level": 10
@@ -21,6 +21,11 @@
   "xp": {
     "per_damage": 4,
     "hitpoints_share": [1, 3]
+  },
+  "regen": {
+    "hp": 1,
+    "every_ms": 6000,
+    "after_combat_ms": 10000
   },
   "death": {
     "respawn_ms": 3000,

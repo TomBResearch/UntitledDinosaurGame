@@ -47,6 +47,8 @@ type Character struct {
 	Bank []byte
 	// Stance is the combat stance ("attack" or "defend"), or "" if it was never saved (attack).
 	Stance string
+	// AutoRetaliate is whether auto-retaliate is on, or nil if it was never saved (on).
+	AutoRetaliate *bool
 }
 
 // Claim asks for a character's online lease.
@@ -72,6 +74,8 @@ type Save struct {
 	HP     int32
 	// Stance is the combat stance: "attack" or "defend".
 	Stance string
+	// AutoRetaliate is whether auto-retaliate is on.
+	AutoRetaliate bool
 	// XP is every skill's XP by id, or nil if no XP changed since the last save (it's left as it is).
 	// The region hands over a fresh map that nothing else touches.
 	XP map[string]int64

@@ -17,6 +17,7 @@ class FakeNet:
 	extends NetClient
 	var attacks: Array[int] = []
 	var stances: Array[int] = []
+	var retaliates: Array[bool] = []
 
 	func connect_to_world(_url: String, _ticket: String) -> Error:
 		return OK
@@ -26,6 +27,9 @@ class FakeNet:
 
 	func send_set_stance(stance: Proto.Stance) -> void:
 		stances.append(stance)
+
+	func send_set_auto_retaliate(on: bool) -> void:
+		retaliates.append(on)
 
 
 func _raptor_enter(entity: int, at: Vector3i, dead: bool = false) -> Proto.EntityEnter:
@@ -126,11 +130,11 @@ func test_hp_bars_and_hit_splats() -> void:
 	assert_false(bar.visible, "never while dead")
 
 	var hit := HitSplat.make(7, 1.0)
-	add_child(hit)
+	add_child_autofree(hit)
 	assert_eq(hit.text, "7")
 	assert_eq(hit.modulate, HitSplat.DAMAGE_COLOR)
 	var miss := HitSplat.make(0, 1.0)
-	add_child(miss)
+	add_child_autofree(miss)
 	assert_eq(miss.modulate, HitSplat.MISS_COLOR, "a miss is blue")
 	hit.advance(HitSplat.LIFE_S / 2.0)
 	assert_gt(hit.position.y, 1.0, "it rises")
@@ -274,6 +278,16 @@ func test_the_game_screen_attacks_and_shows_combat() -> void:
 	net.handle_frame(_frame([stance]), NetClient.now_ms())
 	assert_true(panel.defend_button().button_pressed)
 	assert_false(panel.attack_button().button_pressed)
+
+	# Auto-retaliate: on by default; the toggle only asks, and shows what the server says.
+	assert_true(panel.retaliate_button().button_pressed)
+	panel.retaliate_button().toggled.emit(false)
+	assert_eq(net.retaliates, [false] as Array[bool], "the toggle only asks")
+	assert_true(panel.retaliate_button().button_pressed, "until the server says so")
+	var ar := Proto.AutoRetaliateChanged.new()
+	ar.on = false
+	net.handle_frame(_frame([ar]), NetClient.now_ms())
+	assert_false(panel.retaliate_button().button_pressed)
 
 	# The weapon line follows your main hand.
 	assert_eq(panel.weapon_label(), "Weapon: none (unarmed)")
