@@ -20,6 +20,9 @@ var _views: Dictionary[int, PlayerView] = {}
 ## Resource nodes in view, by entity id. They never move.
 var _nodes: Dictionary[int, ResourceNodeView] = {}
 var nodes_catalog: NodeCatalog = null
+## Creatures in view, by entity id.
+var _creatures: Dictionary[int, CreatureView] = {}
+var creatures_catalog: CreatureCatalog = null
 var _last_frame_ms: float = 0.0
 
 
@@ -35,6 +38,12 @@ func attach(client: NetClient) -> void:
 	net.gather_started.connect(_on_gather_started)
 	net.gather_stopped.connect(_on_gather_stopped)
 	net.welcomed.connect(_on_welcomed)
+	net.hit.connect(_on_hit)
+	net.hp_changed.connect(_on_hp_changed)
+	net.combat_target.connect(_on_combat_target)
+	net.died.connect(_on_died)
+	net.respawned.connect(_on_respawned)
+	net.combat_level_changed.connect(_on_combat_level)
 
 
 ## Removes every view (on welcome and on disconnect).
@@ -45,6 +54,9 @@ func clear() -> void:
 	for n: ResourceNodeView in _nodes.values():
 		n.queue_free()
 	_nodes.clear()
+	for c: CreatureView in _creatures.values():
+		c.queue_free()
+	_creatures.clear()
 	self_view = null
 
 
@@ -66,6 +78,26 @@ func node_count() -> int:
 	return _nodes.size()
 
 
+## A creature in view, or null.
+func creature_view(entity: int) -> CreatureView:
+	return _creatures.get(entity, null)
+
+
+func creature_count() -> int:
+	return _creatures.size()
+
+
+## Where an entity in view (player or creature) is drawn, or null.
+func position_of(entity: int) -> Variant:
+	var v := view(entity)
+	if v != null:
+		return v.position
+	var c := creature_view(entity)
+	if c != null:
+		return c.position
+	return null
+
+
 ## The tick an entity is drawn at, given the current estimated tick.
 func draw_tick(entity: int, now_tick: float) -> float:
 	if net != null and entity == net.entity_id:
@@ -85,7 +117,12 @@ func _process(_delta: float) -> void:
 		var t := draw_tick(v.entity_id, now_tick)
 		if jumped:
 			v.absorb_time_jump(t)
-		v.update_view(t, dt)
+		v.update_view(t, dt, position_of(v.target) if v.target != 0 else null)
+	for c: CreatureView in _creatures.values():
+		var t := draw_tick(c.entity_id, now_tick)
+		if jumped:
+			c.absorb_time_jump(t)
+		c.update_view(t, dt, position_of(c.target) if c.target != 0 else null)
 
 
 func _on_welcomed(_w: Proto.Welcome) -> void:
@@ -96,8 +133,11 @@ func _on_entity_entered(m: Proto.EntityEnter) -> void:
 	if m.kind == Proto.EntityKind.RESOURCE_NODE:
 		_add_node(m)
 		return
+	if m.kind == Proto.EntityKind.CREATURE:
+		_add_creature(m)
+		return
 	if m.kind != Proto.EntityKind.PLAYER:
-		return  # Creatures and NPCs arrive in later milestones.
+		return  # NPCs arrive in a later milestone.
 	_remove(m.entity)
 	var v: PlayerView = PLAYER_SCENE.instantiate()
 	v.setup(m, _tick_hz(), net != null and m.entity == net.entity_id)
@@ -114,18 +154,25 @@ func _on_entity_left(m: Proto.EntityLeave) -> void:
 
 
 func _on_path_started(m: Proto.PathStarted) -> void:
+	var path := PathPlayback.from_proto(m.path, _tick_hz())
+	var t := draw_tick(m.entity, net.server_tick_now())
 	var v := view(m.entity)
-	if v == null:
-		return
-	v.apply_path(PathPlayback.from_proto(m.path, _tick_hz()), draw_tick(m.entity, net.server_tick_now()))
+	if v != null:
+		v.apply_path(path, t)
+	var c := creature_view(m.entity)
+	if c != null:
+		c.apply_path(path, t)
 
 
 func _on_path_stopped(m: Proto.PathStopped) -> void:
-	var v := view(m.entity)
-	if v == null:
-		return
 	var still := PathPlayback.stationary(m.position, m.tick, _tick_hz())
-	v.apply_path(still, draw_tick(m.entity, net.server_tick_now()))
+	var t := draw_tick(m.entity, net.server_tick_now())
+	var v := view(m.entity)
+	if v != null:
+		v.apply_path(still, t)
+	var c := creature_view(m.entity)
+	if c != null:
+		c.apply_path(still, t)
 
 
 func _on_worn_changed(m: Proto.WornChanged) -> void:
@@ -142,6 +189,81 @@ func _add_node(m: Proto.EntityEnter) -> void:
 	n.setup(m, nodes_catalog)
 	add_child(n)
 	_nodes[m.entity] = n
+
+
+func _add_creature(m: Proto.EntityEnter) -> void:
+	_remove(m.entity)
+	if creatures_catalog == null:
+		creatures_catalog = CreatureCatalog.shared()
+	var c := CreatureView.new()
+	c.setup(m, _tick_hz(), creatures_catalog)
+	add_child(c)
+	_creatures[m.entity] = c
+	c.update_view(draw_tick(m.entity, net.server_tick_now()), 0.0)
+
+
+## A hit: a splat and the HP bar over the target, and the attacker's swing.
+func _on_hit(m: Proto.Hit) -> void:
+	var v := view(m.target)
+	var c := creature_view(m.target)
+	if v != null:
+		v.bar.set_hp(m.hp)
+		v.add_child(HitSplat.make(m.amount, PlayerView.SPLAT_HEIGHT_M))
+	elif c != null:
+		c.bar.set_hp(m.hp)
+		c.add_child(HitSplat.make(m.amount, CreatureView.SPLAT_HEIGHT_M))
+	var attacker := view(m.source)
+	if attacker != null:
+		attacker.swing()
+	var beast := creature_view(m.source)
+	if beast != null:
+		beast.lunge()
+
+
+func _on_hp_changed(m: Proto.HPChanged) -> void:
+	var v := view(m.entity)
+	if v != null:
+		v.bar.set_hp(m.hp)
+	var c := creature_view(m.entity)
+	if c != null:
+		c.bar.set_hp(m.hp)
+
+
+func _on_combat_target(m: Proto.CombatTarget) -> void:
+	var v := view(m.entity)
+	if v != null:
+		v.target = m.target
+	var c := creature_view(m.entity)
+	if c != null:
+		c.target = m.target
+
+
+func _on_died(m: Proto.Died) -> void:
+	var v := view(m.entity)
+	if v != null:
+		v.set_dead(true)
+		v.target = 0
+		v.set_gathering(false, Vector3.ZERO)
+	var c := creature_view(m.entity)
+	if c != null:
+		c.set_dead(true)
+		c.target = 0
+
+
+## A player is back: they appear at the respawn point at the tick, standing, with full HP.
+func _on_respawned(m: Proto.Respawned) -> void:
+	var v := view(m.entity)
+	if v == null:
+		return
+	v.set_dead(false)
+	v.bar.set_hp(255, false)
+	v.teleport(PathPlayback.stationary(m.position, m.tick, _tick_hz()))
+
+
+func _on_combat_level(m: Proto.CombatLevel) -> void:
+	var v := view(m.entity)
+	if v != null:
+		v.set_combat_level(m.level)
 
 
 func _on_node_state(m: Proto.NodeState) -> void:
@@ -165,6 +287,10 @@ func _on_gather_stopped(m: Proto.GatherStopped) -> void:
 
 
 func _remove(entity: int) -> void:
+	var creature := creature_view(entity)
+	if creature != null:
+		_creatures.erase(entity)
+		creature.queue_free()
 	var node := node_view(entity)
 	if node != null:
 		_nodes.erase(entity)

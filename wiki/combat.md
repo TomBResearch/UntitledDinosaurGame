@@ -1,0 +1,44 @@
+---
+title: Combat
+status: draft
+updated: 2026-12-02
+---
+
+# Combat
+
+Not every dinosaur is friendly, and some of them are dinner. Fighting trains your combat skills: **Strength**, **Defence** and **Hitpoints** so far ([Skills](skills.md#combat)).
+
+## Fighting
+
+- **Left-click a creature to attack it**, or right-click it and pick **Attack**. You walk up to it and keep swinging until it dies, you click somewhere else, or you do something else (chop a tree, open the bank, pick something up).
+- **Your weapon sets how often you swing.** The Bone club swings every 2.4 seconds. You can fight with bare hands too, but a weapon helps.
+- **Every swing can miss.** Your Strength level and your gear's accuracy decide how often you land a hit; the creature's Defence decides how often it dodges. Each hit does anything from nothing up to your best hit, which rises with Strength and your gear's strength bonus.
+- **Numbers over heads** show each hit: red for damage, blue for a miss (or a hit that did nothing). A health bar appears over anyone who's hurt.
+- **Creatures fight back.** Some creatures leave you alone until you attack them, like the [small raptor](small-raptor.md). Run far enough and they give up, go home and heal.
+
+## Stances
+
+Open the **Combat** tab (bottom right) to pick how you fight:
+
+| Stance | Your combat XP goes to |
+|---|---|
+| **Attack** | Strength |
+| **Defend** | Defence |
+
+Whichever you pick, **Hitpoints** always gets a share on top. The more damage you do, the more XP you earn. Your stance is saved with your character.
+
+## Hitpoints
+
+- Your **Hitpoints** level sets your health: **10 health for every level**. Everyone starts at Hitpoints level 10, with 100 health. (Characters made before combat arrived were raised to level 10.)
+- Your health shows at the bottom right, and in the Combat tab.
+- **Eat cooked food to heal:** left-click a cooked fish in your inventory (a lungfish heals 30). You can eat mid-fight; your next swing waits a moment. See [Cooking](cooking.md#eating). Dying also puts you back to full health; see [Dying](dying.md).
+
+## Combat level
+
+Your **combat level** shows next to your name, in the Skills tab and in the Combat tab. It's your best attack skill (Strength, Ranged or Voodoo), **plus** your Defence level, **plus** your Hitpoints level. A new character is level 12 (1 + 1 + 10), and the highest possible is 300.
+
+Creatures have a combat level too, shown next to their name, so you can tell what you're taking on.
+
+## Your first weapon
+
+Every character has a **Bone club** in their inventory. Click it to wield it. Characters made before it existed were given one the next time they logged in with a free inventory space.

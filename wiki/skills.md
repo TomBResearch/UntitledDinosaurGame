@@ -12,11 +12,13 @@ You can train any skill you like, in any order. Every skill goes from level 1 to
 
 | Skill | What it does |
 |---|---|
-| **Strength** | Fight up close with clubs, spears and blades. Higher Strength means you hit more often and harder. |
+| **Strength** | Fight up close with clubs, spears and blades. Higher Strength means you hit more often and harder. Trained in the Attack stance. |
 | **Ranged** | Fight from a distance with slingshots and throwing weapons. |
 | **Voodoo** | Cast spells with staffs and totems. |
-| **Defence** | Avoid getting hit, and wear tougher armour. |
-| **Hitpoints** | How much damage you can take. It goes up as you fight. |
+| **Defence** | Avoid getting hit, and wear tougher armour. Trained in the Defend stance. |
+| **Hitpoints** | How much damage you can take: 10 health a level, starting at level 10. It goes up whenever you deal damage. |
+
+Your best attack skill, your Defence and your Hitpoints add up to your **combat level**. See [Combat](combat.md).
 
 ## Gathering
 

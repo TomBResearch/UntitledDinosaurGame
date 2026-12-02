@@ -48,4 +48,4 @@ To hit these targets, XP rates per action rise with level, through better nodes 
 ## Other derived numbers
 
 - **Total level:** the sum of all skill levels (14 to 1,400 with the current 14 skills).
-- **Combat level:** to be decided ([open question](../open-questions.md#combat)).
+- **Combat level:** the best of Strength, Ranged and Voodoo, plus Defence, plus Hitpoints, unscaled: 12 for a new character (Hitpoints starts at 10), 300 at most. Decided by the owner on 2026-12-02 ([combat.md](combat.md#decided-by-the-owner-2026-12-02)).

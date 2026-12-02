@@ -27,7 +27,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `chunks/chunk_<x>_<z>.tscn` | 64 m terrain and props. The client streams these. *(Comes with the real chunk streaming, after the M0 spike ([ADR 0013](../decisions/0013-region-streaming-web-threads.md)); `test_greybox` is a single scene for now. Keep chunks light: one `MultiMeshInstance3D` per repeated prop mesh, shared meshes and materials in their own files.)* |
 | `region.tscn` | Authoring root: instances every chunk, plus the nodes below |
 | `NavigationRegion3D` (exactly one) | Baked navmesh. Agent radius 0.4 m, height 1.8 m, max climb 0.4 m, max slope 40°; cell size and height 0.2 m (the project's navigation map uses the same). Parse **static colliders** only. |
-| `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id`, count, wander radius and respawn time |
+| `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40). |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
 | `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. A fishing spot goes on the water just off the bank (about 0.8 m from the water's edge, at the water's height): players walk to the nearest bank and fish from within 2 m. |
 | `CampFire` markers | A cooking station. Instance `client/regions/markers/camp_fire.tscn` (the greybox fire, a light and a click shape on the node click layer) on the ground, under `Markers`, not under `NavigationRegion3D`: it doesn't block walking. Players walk to 1.2 m from it to cook. Exported as `camp_fires`, numbered in scene-tree order; `station_use` names one by that number. Put them where players rest: the combat task puts respawn points near them. |
@@ -86,7 +86,19 @@ Flat colours, no textures. The navmesh is one connected piece. `client/regions/t
 }
 ```
 
-`options` is the right-click menu in order; the first is what a left click does (never a drop: that examines instead). Later milestones add more fields as they need them, for example `icon`, `model` and `premium`, and in the `equip` block `attack_speed_ms`, `style` and `bonuses` (combat, M3). Until then the loader refuses them, like any unknown field.
+A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash; `attack_speed_ms`), and anything worn can have `bonuses` (`accuracy`, `strength` and `defence`, each by class: `melee`, `ranged`, `voodoo`; zeros left out):
+
+```json
+"equip": {
+  "slot": "main_hand",
+  "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+  "bonuses": { "accuracy": { "melee": 8 }, "strength": { "melee": 8 } }
+}
+```
+
+`start.top_ups` lists later additions to the starting kit by version ([world-server.md](world-server.md#starting-kit-top-ups)).
+
+`options` is the right-click menu in order; the first is what a left click does (never a drop: that examines instead). Later milestones add more fields as they need them, for example `icon`, `model` and `premium`. Until then the loader refuses them, like any unknown field.
 
 **Drawing worn items:** the caveman (`client/entities/player/caveman.tscn`) has a node under `Gear` named after each item id that it can draw (only `pelt_loincloth` so far). An item with no node there is worn but not drawn.
 
@@ -147,6 +159,31 @@ The format is meant for M4's Crafting and Weapon-Crafting too: several inputs an
 
 A drop table:
 
+A creature, `data/creatures/<id>.json` (one per file, named after its id; the fields and checks are in `server/internal/combat/creature.go`, the behaviour in [world-server.md](world-server.md#combat)). Only its id, name, examine text, combat level and `model` reach the client, through the generated `creatures.json`; its stats stay on the server:
+
+```json
+{
+  "id": "small_raptor",
+  "name": "Small raptor",
+  "examine": "Knee-high and all teeth. It minds its own business, unless you don't.",
+  "hitpoints": 30,
+  "attack": { "level": 2, "accuracy": 0, "max_hit": 6, "style": "slash", "speed_ms": 2400 },
+  "defence": { "level": 1, "melee": 0, "ranged": 0, "voodoo": 0 },
+  "walk_speed_m_s": 2.0,
+  "run_speed_m_s": 4.0,
+  "wander": { "radius_m": 6, "min_ms": 4000, "max_ms": 12000 },
+  "leash_m": 14,
+  "respawn_ms": 30000,
+  "xp_pct": 100,
+  "drops": { "always": [{ "item": "bones", "qty": 1 }] },
+  "model": { "shape": "raptor", "colour": "#8a7a3f", "scale": 1.0 }
+}
+```
+
+`drops.always` is a stub until drop tables (below) arrive. The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
+
+A drop table (planned):
+
 ```json
 {
   "id": "small_raptor",
@@ -167,7 +204,7 @@ The razor-sharp tooth above has a 1/100 chance, because the weights add up to 10
 
 | Output | Made by | Committed? |
 |---|---|---|
-| `client/data/*.json`, `client/data/nodes/*.json` and `client/data/recipes/*.json` (client-safe subset) | `dataval --emit-client` | No, built in check and export |
+| `client/data/*.json`, `client/data/nodes/*.json` and `client/data/recipes/*.json` (client-safe subset), and `client/data/creatures.json` (each creature's id, name, examine text, combat level and look) | `dataval --emit-client` | No, built in check and export |
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
 | The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), the recipe table on each processing skill's page (`recipe-table`), and the food table in `wiki/cooking.md` (`food-table`) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

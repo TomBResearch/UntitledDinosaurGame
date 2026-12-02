@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xf7363406
+const ProtocolHash uint32 = 0x1626dcb8
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -38,6 +38,8 @@ const (
 	MsgGather           MsgID = 15
 	MsgStationUse       MsgID = 30
 	MsgMake             MsgID = 31
+	MsgAttack           MsgID = 20
+	MsgSetStance        MsgID = 21
 	MsgWelcome          MsgID = 64
 	MsgPong             MsgID = 65
 	MsgPathStarted      MsgID = 66
@@ -67,6 +69,16 @@ const (
 	MsgMakeStopped      MsgID = 114
 	MsgMakeMessage      MsgID = 115
 	MsgAte              MsgID = 116
+	MsgHit              MsgID = 96
+	MsgHPChanged        MsgID = 97
+	MsgOwnHP            MsgID = 98
+	MsgCombatTarget     MsgID = 99
+	MsgDied             MsgID = 100
+	MsgRespawned        MsgID = 101
+	MsgStanceChanged    MsgID = 102
+	MsgCombatLevel      MsgID = 103
+	MsgCombatMessage    MsgID = 104
+	MsgKitAdded         MsgID = 105
 )
 
 // String returns the message's schema name.
@@ -100,6 +112,10 @@ func (id MsgID) String() string {
 		return "station_use"
 	case MsgMake:
 		return "make"
+	case MsgAttack:
+		return "attack"
+	case MsgSetStance:
+		return "set_stance"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -158,6 +174,26 @@ func (id MsgID) String() string {
 		return "make_message"
 	case MsgAte:
 		return "ate"
+	case MsgHit:
+		return "hit"
+	case MsgHPChanged:
+		return "hp_changed"
+	case MsgOwnHP:
+		return "own_hp"
+	case MsgCombatTarget:
+		return "combat_target"
+	case MsgDied:
+		return "died"
+	case MsgRespawned:
+		return "respawned"
+	case MsgStanceChanged:
+		return "stance_changed"
+	case MsgCombatLevel:
+		return "combat_level"
+	case MsgCombatMessage:
+		return "combat_message"
+	case MsgKitAdded:
+		return "kit_added"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -193,6 +229,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 52, true
 	case MsgMake:
 		return FromClient, 54, true
+	case MsgAttack:
+		return FromClient, 5, true
+	case MsgSetStance:
+		return FromClient, 1, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -202,7 +242,7 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgPathStopped:
 		return FromServer, 25, true
 	case MsgEntityEnter:
-		return FromServer, 1797, true
+		return FromServer, 1799, true
 	case MsgEntityLeave:
 		return FromServer, 5, true
 	case MsgChat:
@@ -251,6 +291,26 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 84, true
 	case MsgAte:
 		return FromServer, 54, true
+	case MsgHit:
+		return FromServer, 13, true
+	case MsgHPChanged:
+		return FromServer, 6, true
+	case MsgOwnHP:
+		return FromServer, 4, true
+	case MsgCombatTarget:
+		return FromServer, 10, true
+	case MsgDied:
+		return FromServer, 5, true
+	case MsgRespawned:
+		return FromServer, 25, true
+	case MsgStanceChanged:
+		return FromServer, 1, true
+	case MsgCombatLevel:
+		return FromServer, 7, true
+	case MsgCombatMessage:
+		return FromServer, 1, true
+	case MsgKitAdded:
+		return FromServer, 1471, true
 	}
 	return 0, 0, false
 }
@@ -285,6 +345,10 @@ func newMessage(id MsgID) Message {
 		return &StationUse{}
 	case MsgMake:
 		return &Make{}
+	case MsgAttack:
+		return &Attack{}
+	case MsgSetStance:
+		return &SetStance{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -343,6 +407,26 @@ func newMessage(id MsgID) Message {
 		return &MakeMessage{}
 	case MsgAte:
 		return &Ate{}
+	case MsgHit:
+		return &Hit{}
+	case MsgHPChanged:
+		return &HPChanged{}
+	case MsgOwnHP:
+		return &OwnHP{}
+	case MsgCombatTarget:
+		return &CombatTarget{}
+	case MsgDied:
+		return &Died{}
+	case MsgRespawned:
+		return &Respawned{}
+	case MsgStanceChanged:
+		return &StanceChanged{}
+	case MsgCombatLevel:
+		return &CombatLevel{}
+	case MsgCombatMessage:
+		return &CombatMessage{}
+	case MsgKitAdded:
+		return &KitAdded{}
 	}
 	return nil
 }
@@ -543,6 +627,32 @@ const (
 )
 
 const makeNoteCount = 6
+
+// A combat stance (docs/design/combat.md). Hitpoints always gets a share of combat XP on top.
+type Stance uint8
+
+// Stance values.
+const (
+	// Combat XP goes to your weapon's skill (Strength for melee).
+	StanceAttack Stance = 0
+	// Combat XP goes to Defence instead.
+	StanceDefend Stance = 1
+)
+
+const stanceCount = 2
+
+// Why your attack didn't start or stopped, sent only to you (combat_message).
+type CombatNote uint8
+
+// CombatNote values.
+const (
+	// You couldn't get close enough to it.
+	CombatNoteCantReach CombatNote = 0
+	// It's already dead.
+	CombatNoteAlreadyDead CombatNote = 1
+)
+
+const combatNoteCount = 2
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -955,6 +1065,41 @@ func (m *Make) decode(d *decoder) {
 // MessageID returns MsgMake.
 func (*Make) MessageID() MsgID { return MsgMake }
 
+// Attack a creature in view: walk into range, then keep attacking until it dies, you click
+// elsewhere, or you do something else (gathering, a bank, picking up an item). Rate limited with
+// move_to.
+type Attack struct {
+	// The creature's entity id.
+	Entity uint32
+}
+
+func (m *Attack) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *Attack) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgAttack.
+func (*Attack) MessageID() MsgID { return MsgAttack }
+
+// Choose your combat stance. Kept with your character.
+type SetStance struct {
+	Stance Stance
+}
+
+func (m *SetStance) encode(e *encoder) {
+	e.enum(uint8(m.Stance), stanceCount)
+}
+
+func (m *SetStance) decode(d *decoder) {
+	m.Stance = Stance(d.enum(stanceCount))
+}
+
+// MessageID returns MsgSetStance.
+func (*SetStance) MessageID() MsgID { return MsgSetStance }
+
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
 	// Your entity id in this region.
@@ -1066,6 +1211,10 @@ type EntityEnter struct {
 	Look *Look
 	// The item ids a player is wearing, so the client can draw them. Empty for other kinds.
 	Worn []string
+	// A player's or creature's combat level (0 for other kinds), shown next to its name.
+	CombatLevel uint16
+	// A player or creature that has died and not yet respawned (or a creature's body, still there).
+	Dead bool
 }
 
 func (m *EntityEnter) encode(e *encoder) {
@@ -1078,6 +1227,9 @@ func (m *EntityEnter) encode(e *encoder) {
 	}
 	if m.Look != nil {
 		f |= 1 << 2
+	}
+	if m.Dead {
+		f |= 1 << 3
 	}
 	e.flags(f, 1)
 	e.u32(m.Entity)
@@ -1097,10 +1249,11 @@ func (m *EntityEnter) encode(e *encoder) {
 			e.str(m.Worn[i], 48)
 		}
 	}
+	e.u16(m.CombatLevel)
 }
 
 func (m *EntityEnter) decode(d *decoder) {
-	f := d.flags(1, 3)
+	f := d.flags(1, 4)
 	m.Entity = d.u32()
 	m.Kind = EntityKind(d.enum(entityKindCount))
 	m.TypeID = d.str(32)
@@ -1122,6 +1275,8 @@ func (m *EntityEnter) decode(d *decoder) {
 			m.Worn[i] = d.str(48)
 		}
 	}
+	m.CombatLevel = d.u16()
+	m.Dead = f&(1<<3) != 0
 }
 
 // MessageID returns MsgEntityEnter.
@@ -1686,6 +1841,211 @@ func (m *Ate) decode(d *decoder) {
 
 // MessageID returns MsgAte.
 func (*Ate) MessageID() MsgID { return MsgAte }
+
+// Someone in view was hit (or missed: amount 0). Sent to everyone who can see the target.
+type Hit struct {
+	Target uint32
+	// Who hit them.
+	Source uint32
+	// The damage done; 0 for a miss or a hit that did nothing.
+	Amount uint16
+	// The target's HP afterwards, as a fraction of maximum (0-255).
+	HP uint8
+}
+
+func (m *Hit) encode(e *encoder) {
+	e.u32(m.Target)
+	e.u32(m.Source)
+	e.u16(m.Amount)
+	e.u8(m.HP)
+}
+
+func (m *Hit) decode(d *decoder) {
+	m.Target = d.u32()
+	m.Source = d.u32()
+	m.Amount = d.u16()
+	m.HP = d.u8()
+}
+
+// MessageID returns MsgHit.
+func (*Hit) MessageID() MsgID { return MsgHit }
+
+// Someone in view's HP changed other than by a hit (healed, or back to full). Sent to everyone who
+// can see them.
+type HPChanged struct {
+	Entity uint32
+	// As a fraction of maximum (0-255).
+	HP uint8
+}
+
+func (m *HPChanged) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u8(m.HP)
+}
+
+func (m *HPChanged) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.HP = d.u8()
+}
+
+// MessageID returns MsgHPChanged.
+func (*HPChanged) MessageID() MsgID { return MsgHPChanged }
+
+// Your exact HP and maximum HP. Sent only to you: straight after welcome, and whenever either changes.
+type OwnHP struct {
+	HP    uint16
+	MaxHP uint16
+}
+
+func (m *OwnHP) encode(e *encoder) {
+	e.u16(m.HP)
+	e.u16(m.MaxHP)
+}
+
+func (m *OwnHP) decode(d *decoder) {
+	m.HP = d.u16()
+	m.MaxHP = d.u16()
+}
+
+// MessageID returns MsgOwnHP.
+func (*OwnHP) MessageID() MsgID { return MsgOwnHP }
+
+// Someone in view started attacking someone (target 0: stopped). Sent to everyone who can see the
+// attacker, and after its entity_enter if it's fighting.
+type CombatTarget struct {
+	Entity uint32
+	Target uint32
+}
+
+func (m *CombatTarget) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u32(m.Target)
+}
+
+func (m *CombatTarget) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Target = d.u32()
+}
+
+// MessageID returns MsgCombatTarget.
+func (*CombatTarget) MessageID() MsgID { return MsgCombatTarget }
+
+// Someone in view died (HP 0): the client plays the death animation. Sent to everyone who can see
+// them. A creature's body goes with entity_leave; a player comes back with respawned.
+type Died struct {
+	Entity uint32
+}
+
+func (m *Died) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *Died) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgDied.
+func (*Died) MessageID() MsgID { return MsgDied }
+
+// A player who died is back at a respawn point with full HP, at tick. Sent to everyone who could see
+// them, and to them. Players who can see the new place but not the old get entity_enter instead.
+type Respawned struct {
+	Entity   uint32
+	Tick     uint32
+	Position Pos
+}
+
+func (m *Respawned) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u32(m.Tick)
+	e.pos(m.Position)
+}
+
+func (m *Respawned) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Tick = d.u32()
+	m.Position = d.pos()
+}
+
+// MessageID returns MsgRespawned.
+func (*Respawned) MessageID() MsgID { return MsgRespawned }
+
+// Your combat stance: straight after welcome, and when it changes.
+type StanceChanged struct {
+	Stance Stance
+}
+
+func (m *StanceChanged) encode(e *encoder) {
+	e.enum(uint8(m.Stance), stanceCount)
+}
+
+func (m *StanceChanged) decode(d *decoder) {
+	m.Stance = Stance(d.enum(stanceCount))
+}
+
+// MessageID returns MsgStanceChanged.
+func (*StanceChanged) MessageID() MsgID { return MsgStanceChanged }
+
+// A player in view's combat level changed. Sent to everyone who can see them, them included.
+type CombatLevel struct {
+	Entity uint32
+	Level  uint16
+}
+
+func (m *CombatLevel) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u16(m.Level)
+}
+
+func (m *CombatLevel) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Level = d.u16()
+}
+
+// MessageID returns MsgCombatLevel.
+func (*CombatLevel) MessageID() MsgID { return MsgCombatLevel }
+
+// Why your attack didn't start or stopped. Sent only to you.
+type CombatMessage struct {
+	Note CombatNote
+}
+
+func (m *CombatMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), combatNoteCount)
+}
+
+func (m *CombatMessage) decode(d *decoder) {
+	m.Note = CombatNote(d.enum(combatNoteCount))
+}
+
+// MessageID returns MsgCombatMessage.
+func (*CombatMessage) MessageID() MsgID { return MsgCombatMessage }
+
+// New starting gear was added to your inventory (a starting-kit top-up). Sent only to you, after
+// your items when you join.
+type KitAdded struct {
+	Items []string
+}
+
+func (m *KitAdded) encode(e *encoder) {
+	if e.listLen(len(m.Items), 30) {
+		for i := range m.Items {
+			e.str(m.Items[i], 48)
+		}
+	}
+}
+
+func (m *KitAdded) decode(d *decoder) {
+	if n := d.listLen(30); n > 0 {
+		m.Items = make([]string, n)
+		for i := range m.Items {
+			m.Items[i] = d.str(48)
+		}
+	}
+}
+
+// MessageID returns MsgKitAdded.
+func (*KitAdded) MessageID() MsgID { return MsgKitAdded }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

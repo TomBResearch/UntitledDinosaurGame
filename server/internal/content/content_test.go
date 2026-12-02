@@ -110,8 +110,20 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "appearance.json,content_hash.txt,items.json,nodes,progression.json,recipes,skills.json,stations.json" {
+	if strings.Join(names, ",") != "appearance.json,content_hash.txt,creatures.json,items.json,nodes,progression.json,recipes,skills.json,stations.json" {
 		t.Errorf("unexpected client files: %v", names)
+	}
+	// The client knows a creature's name, look and level, never its stats (ADR 0008).
+	creatures := read(t, out, "creatures.json")
+	for _, want := range []string{`"small_raptor"`, `"Small raptor"`, `"level": 6`, `"shape": "raptor"`} {
+		if !strings.Contains(creatures, want) {
+			t.Errorf("creatures.json should have %s:\n%s", want, creatures)
+		}
+	}
+	for _, secret := range []string{"max_hit", "hitpoints", "accuracy", "leash", "drops"} {
+		if strings.Contains(creatures, secret) {
+			t.Errorf("creatures.json gives away %s", secret)
+		}
 	}
 	nodes, _ := filepath.Glob(filepath.Join(out, "nodes", "*.json"))
 	if len(nodes) != 4 {
@@ -136,14 +148,14 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 func copyData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, sub := range []string{"nodes", "recipes"} {
+	for _, sub := range []string{"nodes", "recipes", "creatures"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
 		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json",
-		"recipes/cooking.json"} {
+		"recipes/cooking.json", "combat.json", "creatures/small_raptor.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
 	return dir
@@ -407,5 +419,58 @@ func TestRegionNodesMustExist(t *testing.T) {
 	write(t, dir, "regions/corridor.region.json", strings.Replace(withNode, "%s", "money_tree", 1))
 	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `unknown node "money_tree"`) {
 		t.Fatalf("expected an unknown node error, got %v", err)
+	}
+}
+
+func TestRejectsBadCombatData(t *testing.T) {
+	cases := map[string]struct{ file, from, to, want string }{
+		"start level":     {"combat.json", `"start_level": 10`, `"start_level": 0`, "hitpoints.start_level"},
+		"hp per level":    {"combat.json", `"hp_per_level": 10`, `"hp_per_level": 1000`, "hitpoints.hp_per_level"},
+		"melee range":     {"combat.json", `"melee_range_m": 1.5`, `"melee_range_m": 50`, "melee_range_m"},
+		"unarmed style":   {"combat.json", `"style": "crush"`, `"style": "kick"`, "unarmed.style"},
+		"hitpoints share": {"combat.json", `"hitpoints_share": [1, 3]`, `"hitpoints_share": [4, 3]`, "hitpoints_share"},
+		"unknown field":   {"combat.json", `"melee_range_m"`, `"melee_reach_m"`, "unknown field"},
+		"creature id":     {"creatures/small_raptor.json", `"id": "small_raptor"`, `"id": "big_raptor"`, "doesn't match the file name"},
+		"creature hp":     {"creatures/small_raptor.json", `"hitpoints": 30`, `"hitpoints": 0`, "hitpoints must be"},
+		"creature style":  {"creatures/small_raptor.json", `"style": "slash"`, `"style": "bite"`, "unknown attack.style"},
+		"creature leash":  {"creatures/small_raptor.json", `"leash_m": 14`, `"leash_m": 3`, "leash_m"},
+		"creature drop":   {"creatures/small_raptor.json", `"item": "bones"`, `"item": "dino_egg"`, "unknown item"},
+		"creature shape":  {"creatures/small_raptor.json", `"shape": "raptor"`, `"shape": "blob"`, "model.shape"},
+		"weapon off hand": {"items.json", `"slot": "main_hand",
+        "weapon"`, `"slot": "off_hand",
+        "weapon"`, "only a main_hand item can be a weapon"},
+		"weapon speed":   {"items.json", `"attack_speed_ms": 2400`, `"attack_speed_ms": 10`, "attack_speed_ms"},
+		"bonus too big":  {"items.json", `"accuracy": { "melee": 8 }`, `"accuracy": { "melee": 9999 }`, "a bonus must be"},
+		"top-up version": {"items.json", `{ "version": 1,`, `{ "version": 2,`, "versions count up from 1"},
+		"top-up unknown": {"items.json", `[{ "item": "bone_club", "qty": 1 }]`, `[{ "item": "nothing", "qty": 1 }]`, "unknown item"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := copyData(t)
+			text := read(t, dir, tc.file)
+			if !strings.Contains(text, tc.from) {
+				t.Fatalf("%s has no %q", tc.file, tc.from)
+			}
+			write(t, dir, tc.file, strings.Replace(text, tc.from, tc.to, 1))
+			_, err := Load(dir)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error should mention %q, got: %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestRegionCreaturesMustExist(t *testing.T) {
+	dir := copyData(t)
+	if err := os.Mkdir(filepath.Join(dir, "regions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	region := read(t, repoData, "regions/test_greybox.region.json")
+	if !strings.Contains(region, `"creature_id":"small_raptor"`) {
+		t.Fatal("the greybox has no raptors")
+	}
+	write(t, dir, "regions/test_greybox.region.json", strings.ReplaceAll(region, `"creature_id":"small_raptor"`, `"creature_id":"t_rex"`))
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `unknown creature "t_rex"`) {
+		t.Errorf("expected an unknown creature error, got %v", err)
 	}
 }

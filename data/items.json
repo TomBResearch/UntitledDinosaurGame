@@ -1,12 +1,15 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). food makes an item edible: heal is the HP eating it gives back. The use option lets a player use the item on something, such as a camp fire (data/stations.json). start is what a new character has.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash; attack_speed_ms between attacks) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. The use option lets a player use the item on something, such as a camp fire (data/stations.json). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
   "start": {
     "equipment": { "legs": "pelt_loincloth" },
     "inventory": [
       { "item": "flint_axe", "qty": 1 },
       { "item": "antler_pick", "qty": 1 },
-      { "item": "bone_shovel", "qty": 1 },
-      { "item": "bone_fishing_spear", "qty": 1 }
+      { "item": "bone_shovel", "qty": 1 }
+    ],
+    "top_ups": [
+      { "version": 1, "inventory": [{ "item": "bone_club", "qty": 1 }] },
+      { "version": 2, "inventory": [{ "item": "bone_fishing_spear", "qty": 1 }] }
     ]
   },
   "items": [
@@ -98,6 +101,19 @@
       "stackable": false,
       "tradeable": true,
       "options": ["drop", "examine"]
+    },
+    {
+      "id": "bone_club",
+      "name": "Bone club",
+      "examine": "A heavy femur. Still smells of raptor.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand",
+        "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 8 }, "strength": { "melee": 8 } }
+      }
     },
     {
       "id": "flint_axe",

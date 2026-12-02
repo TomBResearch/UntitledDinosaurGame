@@ -443,9 +443,7 @@ func TestBadMakeIntentsAreInvalid(t *testing.T) {
 	}
 }
 
-// Until the combat task's HP lands, everyone is at full HP, so food heals 0 here. Whichever PR
-// merges second extends this: damage Grug first, then check ate.healed is the food's heal (clamped to
-// max HP), and that the next swing waits for eatUntil.
+// Eating uses the food up through the ledger, and a second eat inside the delay is ignored.
 func TestEatingUsesTheFoodAndDelays(t *testing.T) {
 	c, _ := testData(t)
 	h := newHarness(t)
@@ -494,7 +492,7 @@ func TestEatingUsesTheFoodAndDelays(t *testing.T) {
 
 func TestEatingAtFullHPIsAllowedAndHealsNothing(t *testing.T) {
 	c, _ := testData(t)
-	h := newHarness(t) // no HP yet (hp_stub.go), so everyone is at full HP
+	h := newHarness(t) // a new player is at full HP
 	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "lungfish"))
 	h.itemAction(1, proto.ItemContainerInventory, 0, "lungfish", proto.ItemOptionEat)
 	h.r.Step()
@@ -542,5 +540,70 @@ func TestCatchCookAndEat(t *testing.T) {
 	}
 	if h.r.Stats.Eaten != uint64(n) || e.items.Count(cooked) != 0 {
 		t.Fatalf("ate %d of %d cooked fish", h.r.Stats.Eaten, n)
+	}
+}
+
+// With combat's HP: food heals up to its heal (never past the maximum), everyone sees the new HP,
+// eating keeps the player's target, and their next swing waits for the eat delay.
+func TestEatingHealsAndDelaysTheNextSwing(t *testing.T) {
+	c, _ := testData(t)
+	h := newCreaturesHarness(t)
+	grug := h.joinFighter(1, c, nil)
+	e := h.entity(1)
+	lung := c.Items.Get("lungfish")
+	for range 3 {
+		if err := e.items.Add(lung, 1, item.ReasonTest, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	slot := func() uint8 {
+		for i := range item.InventorySize {
+			if e.items.Inventory(i).Def == lung {
+				return uint8(i)
+			}
+		}
+		t.Fatal("no lungfish left")
+		return 0
+	}
+	if e.maxHP != 100 || e.hp != 100 {
+		t.Fatalf("HP %d/%d, want a new character's 100/100", e.hp, e.maxHP)
+	}
+	raptor := h.raptors()[0]
+	h.attack(1, raptor.id)
+	h.r.Step()
+	h.r.damage(e, nil, 50)
+	grug.take()
+	h.itemAction(1, proto.ItemContainerInventory, slot(), "lungfish", proto.ItemOptionEat)
+	h.r.Step()
+	ate := h.r.Tick()
+	msgs := grug.take()
+	if m, ok := first[*proto.Ate](msgs); !ok || int(m.Healed) != lung.Food.Heal || e.hp != int32(50+lung.Food.Heal) {
+		t.Fatalf("ate %+v, HP %d: want %d healed", m, e.hp, lung.Food.Heal)
+	}
+	if hps := all[*proto.OwnHP](msgs); len(hps) == 0 || int32(hps[len(hps)-1].HP) != e.hp {
+		t.Fatalf("own_hp %+v, HP %d", hps, e.hp)
+	}
+	if _, ok := first[*proto.HPChanged](msgs); !ok {
+		t.Fatal("no hp_changed for those in view")
+	}
+	if e.target != raptor.id {
+		t.Fatal("eating dropped the target")
+	}
+	if e.nextSwing < ate+h.r.cfg.EatTicks {
+		t.Fatalf("next swing at %d, before the eat delay ends at %d", e.nextSwing, ate+h.r.cfg.EatTicks)
+	}
+	// Nearly full: it heals only what's missing. Then full: allowed, heals nothing.
+	h.steps(int(h.r.cfg.EatTicks))
+	missing := e.maxHP - e.hp
+	h.itemAction(1, proto.ItemContainerInventory, slot(), "lungfish", proto.ItemOptionEat)
+	h.r.Step()
+	if m, ok := first[*proto.Ate](grug.take()); !ok || int32(m.Healed) != missing || e.hp != e.maxHP {
+		t.Fatalf("nearly full: %+v, HP %d/%d", m, e.hp, e.maxHP)
+	}
+	h.steps(int(h.r.cfg.EatTicks))
+	h.itemAction(1, proto.ItemContainerInventory, slot(), "lungfish", proto.ItemOptionEat)
+	h.r.Step()
+	if m, ok := first[*proto.Ate](grug.take()); !ok || m.Healed != 0 || e.items.Count(lung) != 0 {
+		t.Fatalf("at full HP: %+v, %d lungfish left", m, e.items.Count(lung))
 	}
 }

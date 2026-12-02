@@ -46,7 +46,7 @@ Your equipment has a space for each part of you:
 - To take something off, left-click it in your equipment, or right-click it and pick **Remove**. It goes into your inventory, so you need a free space.
 - Other players see what you're wearing.
 
-You start out in a **pelt loincloth**, with a **Flint axe**, an **Antler pick**, a **Bone shovel** and a **Bone fishing spear** in your inventory, so you can [chop](lumberjacking.md), [mine](excavating.md), [dig](digging.md) and [fish](angling.md) straight away. Take the loincloth off if you like, but it's chilly out there.
+You start out in a **pelt loincloth**, with a **Flint axe**, an **Antler pick**, a **Bone shovel**, a **Bone club** and a **Bone fishing spear** in your inventory, so you can [chop](lumberjacking.md), [mine](excavating.md), [dig](digging.md), [fight](combat.md) and [fish](angling.md) straight away. When new starting gear is added, characters made earlier get it the next time they log in with room for it, and the chat box says so. Take the loincloth off if you like, but it's chilly out there.
 
 ## Examining
 

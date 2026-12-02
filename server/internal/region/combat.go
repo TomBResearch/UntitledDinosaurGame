@@ -1,0 +1,376 @@
+package region
+
+import (
+	"math"
+
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+)
+
+// Combat (docs/architecture/world-server.md, "Combat"; the rules are docs/design/combat.md).
+//
+// Players and creatures both have HP (hp, maxHP) and can have a target: who they're attacking. Each
+// tick, after movement, every creature thinks (creature.go) and everyone with a target pursues it:
+// walking into melee range, following it as it moves, and attacking whenever their next swing is
+// due. A swing rolls a hit chance from the attacker's accuracy against the defender's defence for the
+// style's class, then damage from 0 to the attacker's max hit. HP 0 is death: players respawn at the
+// nearest respawn point after Rules.RespawnTicks with nothing lost, and creatures drop their loot for
+// the player who did the most damage, then their body goes and they respawn later.
+
+// Following a moving target (docs/architecture/world-server.md, "Pathfinding"): repath at most every
+// followRepathTicks, and only if the target moved more than followRepathM since the last path.
+const (
+	followRepathTicks = 4
+	followRepathM     = 1.0
+)
+
+// attackIntent handles attack: the target must be a creature in click range. A dead one gets
+// combat_message(already_dead). It replaces whatever the player was doing.
+func (r *Region) attackIntent(e *entity, m *proto.Attack) {
+	if !e.moveTokens.take(r.cfg.MoveLimit, r.tick, r.ticksPerMinute) {
+		r.Stats.MoveRateLimited++
+		r.invalid(e)
+		return
+	}
+	t := r.get(EntityID(m.Entity))
+	if t == nil || t.creature == nil || t.pos.Dist(e.pos) > r.cfg.MaxClickDistance {
+		// Not a creature (players can't fight each other), or nothing this player could have clicked.
+		r.Stats.AttackInvalid++
+		r.invalid(e)
+		return
+	}
+	r.interrupt(e) // attacking stops gathering and making
+	e.goal, e.pendingMove = goal{}, false
+	if t.dead {
+		r.combatMessage(e, proto.CombatNoteAlreadyDead)
+		return
+	}
+	r.Stats.Attacks++
+	r.setTarget(e, t.id)
+	e.repathAt = navmesh.Vec3{X: math.Inf(1)} // walk at once
+}
+
+// stanceIntent handles set_stance.
+func (r *Region) stanceIntent(e *entity, m *proto.SetStance) {
+	if !e.itemTokens.take(r.cfg.ItemLimit, r.tick, r.ticksPerMinute) {
+		r.Stats.ItemRateLimited++
+		r.invalid(e)
+		return
+	}
+	e.stance = m.Stance
+	r.mStance = proto.StanceChanged{Stance: e.stance}
+	e.out = mustAppend(e.out, &r.mStance)
+}
+
+// setTarget changes who e is attacking (0: nobody), telling everyone who can see e.
+func (r *Region) setTarget(e *entity, target EntityID) {
+	if e.target == target {
+		return
+	}
+	e.target = target
+	r.mTarget = proto.CombatTarget{Entity: uint32(e.id), Target: uint32(target)}
+	r.broadcast(e, &r.mTarget)
+}
+
+// fight runs after movement each tick: creatures think, then everyone with a target pursues it.
+func (r *Region) fight() {
+	for i := range r.ents {
+		e := &r.ents[i]
+		if e.id == 0 || e.dead {
+			continue
+		}
+		if e.creature != nil {
+			r.think(e)
+		}
+		if e.target != 0 && !e.dead {
+			r.pursue(e)
+		}
+	}
+}
+
+// pursue walks e towards its target and attacks it when in range and the swing is due. A target
+// that's gone or dead is dropped; one that can't be reached ends the fight.
+func (r *Region) pursue(e *entity) {
+	t := r.get(e.target)
+	if t == nil || t.dead {
+		r.loseTarget(e)
+		return
+	}
+	reach := r.cfg.Combat.MeleeRange
+	if e.pos.DistSq(t.pos) <= reach*reach {
+		if e.moving {
+			r.stop(e, true)
+		}
+		if r.tick >= e.nextSwing {
+			r.swing(e, t)
+		}
+		return
+	}
+	if e.moving && (r.tick-e.lastRepath < followRepathTicks || t.pos.DistSq(e.repathAt) <= followRepathM*followRepathM) {
+		return
+	}
+	e.lastRepath, e.repathAt = r.tick, t.pos
+	r.walkTo(e, t.pos)
+	if !e.moving {
+		// No way there (or nowhere to go, yet out of range).
+		if e.kind == proto.EntityKindPlayer {
+			r.combatMessage(e, proto.CombatNoteCantReach)
+		}
+		r.loseTarget(e)
+	}
+}
+
+// loseTarget ends e's fight: a creature heads home, a player just stops attacking.
+func (r *Region) loseTarget(e *entity) {
+	r.setTarget(e, 0)
+	if e.creature != nil {
+		r.goHome(e)
+	}
+}
+
+// attackStats are what one swing is rolled with.
+type attackStats struct {
+	level, accuracy, maxHit int
+	style                   item.Style
+	ticks                   uint32
+}
+
+func (r *Region) attackOf(e *entity) attackStats {
+	if c := e.creature; c != nil {
+		d := c.def
+		return attackStats{level: d.AttackLevel, accuracy: d.Accuracy, maxHit: d.MaxHit, style: d.Style, ticks: d.AttackTicks}
+	}
+	rules := r.cfg.Combat
+	a := attackStats{style: rules.UnarmedStyle, ticks: rules.UnarmedTicks}
+	if w := e.items.Weapon(); w != nil {
+		a.style, a.ticks = w.Style, combat.Ticks(w.AttackSpeedMs, r.cfg.TickHz)
+	}
+	b := e.items.Bonuses()
+	class := a.style.Class()
+	a.level = e.skills.Level(rules.Strength)
+	a.accuracy = b.Accuracy[class]
+	a.maxHit = rules.MaxHit(a.level, b.Strength[class])
+	return a
+}
+
+// defenceOf is e's Defence level and defence bonus against a class.
+func (r *Region) defenceOf(e *entity, class item.Class) (level, bonus int) {
+	if c := e.creature; c != nil {
+		return c.def.DefenceLevel, c.def.Defence[class]
+	}
+	b := e.items.Bonuses()
+	return e.skills.Level(r.cfg.Combat.Defence), b.Defence[class]
+}
+
+// swing is one attack by a on t, which is in range.
+func (r *Region) swing(a, t *entity) {
+	st := r.attackOf(a)
+	a.nextSwing = r.tick + st.ticks
+	defLevel, defBonus := r.defenceOf(t, st.style.Class())
+	rules := r.cfg.Combat
+	chance := combat.HitChance(rules.Roll(st.level, st.accuracy), rules.Roll(defLevel, defBonus))
+	dmg := 0
+	if r.rng.Float64() < chance {
+		dmg = r.rng.IntN(st.maxHit + 1)
+	}
+	r.Stats.Swings++
+	r.damage(t, a, dmg)
+}
+
+// damage takes up to amount HP from t, hit by src (which may be nil), and tells everyone who can see
+// t. A player who did it gets combat XP; a creature that was hit fights back; HP 0 is death.
+func (r *Region) damage(t, src *entity, amount int) {
+	amount = min(max(amount, 0), int(t.hp))
+	t.hp -= int32(amount)
+	r.mHit = proto.Hit{Target: uint32(t.id), Amount: uint16(amount), HP: hpFraction(t)}
+	if src != nil {
+		r.mHit.Source = uint32(src.id)
+	}
+	r.broadcast(t, &r.mHit)
+	if t.kind == proto.EntityKindPlayer {
+		r.sendOwnHP(t)
+	}
+	if src != nil && src.kind == proto.EntityKindPlayer && amount > 0 {
+		r.combatXP(src, t, amount)
+	}
+	if c := t.creature; c != nil && src != nil {
+		c.hurtBy(src.key, amount)
+		if t.target == 0 && t.hp > 0 {
+			// Passive creatures fight back when attacked.
+			c.returning = false
+			r.setTarget(t, src.id)
+			t.speed = c.def.RunSpeed
+			t.repathAt = navmesh.Vec3{X: math.Inf(1)}
+		}
+	}
+	if t.hp == 0 {
+		r.die(t)
+	}
+}
+
+// combatXP gives player e the XP for amount damage dealt to t: the stance's skill and the Hitpoints
+// share. Their combat level and maximum HP follow any level-ups.
+func (r *Region) combatXP(e, t *entity, amount int) {
+	rules := r.cfg.Combat
+	if c := t.creature; c != nil {
+		amount = amount * c.def.XPPct / 100
+	}
+	base, hp := rules.XPFor(amount, &e.hpXPRemainder)
+	skill := rules.Strength
+	if e.stance == proto.StanceDefend {
+		skill = rules.Defence
+	}
+	r.grantXP(e, skill, base)
+	if g := r.grantXP(e, rules.Hitpoints, hp); g.LevelledUp() {
+		// A higher Hitpoints level raises maximum HP, and HP by as much.
+		old := e.maxHP
+		e.maxHP = rules.MaxHP(g.To)
+		if !e.dead {
+			e.hp += e.maxHP - old
+		}
+		r.sendOwnHP(e)
+		r.mHPChanged = proto.HPChanged{Entity: uint32(e.id), HP: hpFraction(e)}
+		r.broadcast(e, &r.mHPChanged)
+	}
+	r.updateCombatLevel(e)
+}
+
+// updateCombatLevel works the player's combat level out again, telling everyone who can see them if
+// it changed.
+func (r *Region) updateCombatLevel(e *entity) {
+	level := r.cfg.Combat.PlayerLevel(&e.skills)
+	if level == e.combatLevel {
+		return
+	}
+	e.combatLevel = level
+	r.mLevelChanged = proto.CombatLevel{Entity: uint32(e.id), Level: uint16(level)}
+	r.broadcast(e, &r.mLevelChanged)
+}
+
+// die is HP 0: everyone who can see e is told, everyone fighting it loses interest, and it stops
+// whatever it was doing. A player respawns after RespawnTicks; a creature drops its loot, and its
+// body goes after CorpseTicks.
+func (r *Region) die(e *entity) {
+	e.dead = true
+	if e.moving {
+		r.stop(e, true)
+	}
+	e.target = 0 // died says it all
+	r.mDied = proto.Died{Entity: uint32(e.id)}
+	r.broadcast(e, &r.mDied)
+	for i := range r.ents {
+		if o := &r.ents[i]; o.id != 0 && o.target == e.id {
+			r.loseTarget(o)
+		}
+	}
+	if c := e.creature; c != nil {
+		r.Stats.CreaturesKilled++
+		e.deadUntil = r.tick + r.cfg.Combat.CorpseTicks
+		if owner := c.topDamage(); owner != "" {
+			for _, d := range c.def.Drops {
+				// The drop table's hook: proper drop tables and rare drops come later.
+				_ = r.loot(owner, e.pos, d.Def, d.Qty) // creature data is checked: never invalid
+			}
+		}
+		return
+	}
+	r.Stats.PlayerDeaths++
+	e.deadUntil = r.tick + r.cfg.Combat.RespawnTicks
+	r.interrupt(e)
+	r.closeBank(e)
+	e.goal, e.pendingMove = goal{}, false
+}
+
+// respawn brings a dead player back at the nearest respawn point with full HP. Everyone who could
+// see them is told; anyone who can see only the new place gets entity_enter when interest updates.
+func (r *Region) respawn(e *entity) {
+	e.dead = false
+	e.pos = r.nearestRespawn(e.pos)
+	e.hp = e.maxHP
+	e.nextSwing = r.tick
+	r.mRespawned = proto.Respawned{Entity: uint32(e.id), Tick: r.tick, Position: quantise(e.pos)}
+	r.broadcast(e, &r.mRespawned)
+	r.sendOwnHP(e)
+}
+
+// nearestRespawn is the respawn point nearest p (3D), or the player spawn if the region has none.
+func (r *Region) nearestRespawn(p navmesh.Vec3) navmesh.Vec3 {
+	best, bestD := r.spawns[0], math.Inf(1)
+	for _, q := range r.respawns {
+		if d := q.DistSq(p); d < bestD {
+			best, bestD = q, d
+		}
+	}
+	return best
+}
+
+// heal gives e up to amount HP, never past its maximum, and returns how much it gave (0 for a dead
+// or full entity). Food calls it. Everyone who can see e is told, and a player gets their exact HP.
+func (r *Region) heal(e *entity, amount int32) int32 {
+	if e.dead || amount <= 0 || e.hp >= e.maxHP {
+		return 0
+	}
+	n := min(amount, e.maxHP-e.hp)
+	e.hp += n
+	r.mHPChanged = proto.HPChanged{Entity: uint32(e.id), HP: hpFraction(e)}
+	r.broadcast(e, &r.mHPChanged)
+	if e.kind == proto.EntityKindPlayer {
+		r.sendOwnHP(e)
+	}
+	return n
+}
+
+// sendOwnHP tells a player their exact HP and maximum.
+func (r *Region) sendOwnHP(e *entity) {
+	r.mOwnHP = proto.OwnHP{HP: uint16(e.hp), MaxHP: uint16(e.maxHP)}
+	e.out = mustAppend(e.out, &r.mOwnHP)
+}
+
+func (r *Region) combatMessage(e *entity, note proto.CombatNote) {
+	r.mCombatMsg = proto.CombatMessage{Note: note}
+	e.out = mustAppend(e.out, &r.mCombatMsg)
+}
+
+// hpFraction is e's HP as the protocol's 0-255 fraction of its maximum, rounded up so anyone alive
+// shows some HP.
+func hpFraction(e *entity) uint8 {
+	if e.maxHP <= 0 || e.hp >= e.maxHP {
+		return 255
+	}
+	if e.hp <= 0 {
+		return 0
+	}
+	return uint8((int64(e.hp)*255 + int64(e.maxHP) - 1) / int64(e.maxHP))
+}
+
+// joinCombat sets a joining player's combat state: Hitpoints raised to the starting level if it's
+// below (once: XP never goes down), HP from the save, combat level, and stance. They get their HP
+// and stance straight after their items (join).
+func (r *Region) joinCombat(e *entity, in Input) {
+	rules := r.cfg.Combat
+	if e.skills.Raise(rules.Hitpoints, rules.StartXP) && e.character != "" {
+		e.xpChanged = true
+	}
+	e.maxHP = rules.MaxHP(e.skills.Level(rules.Hitpoints))
+	switch {
+	case in.Character == "" || in.HP == hpFullSaved || in.HP <= 0 || in.HP > e.maxHP:
+		// Full: a new or dev player, saved at full HP, or saved dead (they'd have respawned).
+		e.hp = e.maxHP
+	default:
+		e.hp = in.HP
+	}
+	e.savedHP = e.savedHPValue()
+	e.combatLevel = rules.PlayerLevel(&e.skills)
+	e.stance, e.savedStance = in.Stance, in.Stance
+	e.speed = r.speed
+}
+
+// savedHPValue is e's HP as it's saved: persist.HPFull when full.
+func (e *entity) savedHPValue() int32 {
+	if e.hp >= e.maxHP {
+		return hpFullSaved
+	}
+	return e.hp
+}

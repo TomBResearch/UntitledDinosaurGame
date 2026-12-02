@@ -25,13 +25,15 @@ Rows marked *(planned)* don't exist yet.
 | `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
 | `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
 | `core/recipe_catalog.gd` | `RecipeCatalog`: the stations from `data/stations.json` and the recipes from `data/recipes/` (names, actions, levels, outputs) |
+| `core/creature_catalog.gd` | `CreatureCatalog`: every creature from the generated `creatures.json` (names, examine text, combat levels, greybox looks; no stats) |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
-| `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, `GroundItems` (with a `GroundItemView` each), the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
+| `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, `GroundItems` (with a `GroundItemView` each), the `OrbitCamera`, the `ClickMarker`, and `HpBar` and `HitSplat` (combat). *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures |
+| `entities/creature/` | `CreatureView`: a greybox raptor from its data, with its name and level, an HP bar, an attack lunge, a fall when it dies, and a click shape |
 | `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/make/`: the `MakeDialog` (make-X). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/make/`: the `MakeDialog` (make-X). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
@@ -157,6 +159,20 @@ The rules are the server's ([world-server.md](world-server.md#gathering)); the c
 - **Fishing spots** are drawn as a patch of coloured water with a ripple ring spreading from it; used up, the ring stops (the fish moved off).
 - **Web export:** `data/nodes/*.json` and `data/recipes/*.json` are in each preset's include filter.
 - **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu.
+
+### Combat
+
+The rules are the server's ([world-server.md](world-server.md#combat)); the client draws creatures and fights and sends `attack` and `set_stance`.
+
+- **Creatures** arrive as `entity_enter` with kind `creature` and the creature id as `type_id`. The `EntityManager` keeps a `CreatureView` for each: a greybox raptor (body, neck, head, tail and legs) in the colour and scale from `CreatureCatalog`, labelled "Small raptor (level 6)", moved by its paths like a player. A dead one lies on its side until `entity_leave` takes the body away.
+- **Clicks:** each creature has a `StaticBody3D` click shape on the node layer (2) with its entity id and a `creature` meta. A left click sends `attack`, turns you to face it and clears the click marker; a right click opens "Attack Small raptor (level 6)", "Examine Small raptor", "Cancel". Examine shows its text without asking the server.
+- **Hits:** each `hit` puts a `HitSplat` over the target (a red number, or a blue 0), rising and fading over a second, sets the target's `HpBar`, and plays the attacker's swing (a player leans into it; a creature lunges). Fighters face their target (`combat_target`) while standing.
+- **HP bars** (`HpBar`): green over red, facing the camera and drawn over everything, between a player's head and name. They show while the entity is hurt and for 5 s after any hit, and never while it's dead. `hp_changed` updates them.
+- **Death and respawn:** `died` lays the entity down; `respawned` stands a player up at the respawn point with no blend (`PlayerView.teleport`) and a full bar. Your own death shows "Oh dear, you are dead!" in red, and coming back "You come round, none the worse for it."
+- **Combat levels** show in players' labels ("Grug (level 12)"), from `entity_enter.combat_level` and `combat_level`; yours also in the skills panel's total line and the combat panel.
+- **Combat panel** (`CombatPanel`, the Combat tab beside Skills): combat level, Hitpoints (exact, from `own_hp`), your weapon ("Bone club (crush, every 2.4 s)", from the item data's `weapon` block), and the Attack and Defend stance buttons. A button only sends `set_stance`; it shows the stance the server last sent (`stance_changed`). HP also shows at the bottom right, over the tabs.
+- **Messages:** `combat_message` ("You can't reach that.", "It's already dead.") in red; `kit_added` ("You've been given some new starting gear: Bone club.") as a green notice.
+- **Tests** (`tests/test_combat.gd`): the catalog (and that its file has no stats), creature views, HP bars and splats, combat levels on labels, the entity manager following a fight, a death and a respawn, dispatch of the new messages, and the game screen attacking, examining, the menu, HP, the stance toggle, the weapon line and the chat lines.
 
 ### Cooking and eating
 

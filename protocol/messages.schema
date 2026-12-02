@@ -162,6 +162,22 @@ enum MakeNote {
   cant_reach = 5
 }
 
+# A combat stance (docs/design/combat.md). Hitpoints always gets a share of combat XP on top.
+enum Stance {
+  # Combat XP goes to your weapon's skill (Strength for melee).
+  attack = 0
+  # Combat XP goes to Defence instead.
+  defend = 1
+}
+
+# Why your attack didn't start or stopped, sent only to you (combat_message).
+enum CombatNote {
+  # You couldn't get close enough to it.
+  cant_reach = 0
+  # It's already dead.
+  already_dead = 1
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -320,6 +336,19 @@ message make = 31 client {
   count: u32
 }
 
+# Attack a creature in view: walk into range, then keep attacking until it dies, you click
+# elsewhere, or you do something else (gathering, a bank, picking up an item). Rate limited with
+# move_to.
+message attack = 20 client {
+  # The creature's entity id.
+  entity: u32
+}
+
+# Choose your combat stance. Kept with your character.
+message set_stance = 21 client {
+  stance: Stance
+}
+
 ## Server -> client (events) ##
 
 # Reply to hello once the ticket is accepted.
@@ -373,6 +402,10 @@ message entity_enter = 68 server {
   look: Look?
   # The item ids a player is wearing, so the client can draw them. Empty for other kinds.
   worn: list<string<48>, 11>
+  # A player's or creature's combat level (0 for other kinds), shown next to its name.
+  combat_level: u16
+  # A player or creature that has died and not yet respawned (or a creature's body, still there).
+  dead: bool
 }
 
 # An entity left view (or the region).
@@ -546,4 +579,72 @@ message ate = 116 server {
   item_id: string<48>
   # The HP it gave back: less than the food's heal if you were nearly full, 0 at full HP.
   healed: u32
+}
+
+# Someone in view was hit (or missed: amount 0). Sent to everyone who can see the target.
+message hit = 96 server {
+  target: u32
+  # Who hit them.
+  source: u32
+  # The damage done; 0 for a miss or a hit that did nothing.
+  amount: u16
+  # The target's HP afterwards, as a fraction of maximum (0-255).
+  hp: u8
+}
+
+# Someone in view's HP changed other than by a hit (healed, or back to full). Sent to everyone who
+# can see them.
+message hp_changed = 97 server {
+  entity: u32
+  # As a fraction of maximum (0-255).
+  hp: u8
+}
+
+# Your exact HP and maximum HP. Sent only to you: straight after welcome, and whenever either changes.
+message own_hp = 98 server {
+  hp: u16
+  max_hp: u16
+}
+
+# Someone in view started attacking someone (target 0: stopped). Sent to everyone who can see the
+# attacker, and after its entity_enter if it's fighting.
+message combat_target = 99 server {
+  entity: u32
+  target: u32
+}
+
+# Someone in view died (HP 0): the client plays the death animation. Sent to everyone who can see
+# them. A creature's body goes with entity_leave; a player comes back with respawned.
+message died = 100 server {
+  entity: u32
+}
+
+# A player who died is back at a respawn point with full HP, at tick. Sent to everyone who could see
+# them, and to them. Players who can see the new place but not the old get entity_enter instead.
+message respawned = 101 server {
+  entity: u32
+  tick: u32
+  position: pos
+}
+
+# Your combat stance: straight after welcome, and when it changes.
+message stance_changed = 102 server {
+  stance: Stance
+}
+
+# A player in view's combat level changed. Sent to everyone who can see them, them included.
+message combat_level = 103 server {
+  entity: u32
+  level: u16
+}
+
+# Why your attack didn't start or stopped. Sent only to you.
+message combat_message = 104 server {
+  note: CombatNote
+}
+
+# New starting gear was added to your inventory (a starting-kit top-up). Sent only to you, after
+# your items when you join.
+message kit_added = 105 server {
+  items: list<string<48>, 30>
 }

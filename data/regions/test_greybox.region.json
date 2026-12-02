@@ -6,7 +6,9 @@
     {"pos":[-1.000,1.281,19.000]},
     {"pos":[20.000,0.688,22.500]}
   ],
-  "creature_spawns": [],
+  "creature_spawns": [
+    {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000}
+  ],
   "entry_points": [],
   "exits": [],
   "format": 1,
@@ -2889,7 +2891,9 @@
     {"node_id":"deep_pool","pos":[16.000,-0.600,-13.000]}
   ],
   "respawn_points": [
-    {"pos":[-2.000,1.188,24.000]}
+    {"pos":[-2.000,1.188,24.000]},
+    {"pos":[-2.500,1.250,20.000]},
+    {"pos":[18.000,0.750,22.000]}
   ],
-  "source_hash": "44b55994c9025973bf5c6094b8fe0541c92c5463fbabd18c8d9fe8479cf1797d"
+  "source_hash": "459bbf2441f848727a846b3c140d9dc067154b3ab4eb128df8411d302b66369f"
 }

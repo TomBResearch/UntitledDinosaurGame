@@ -61,7 +61,7 @@ func (r *Region) walkTo(e *entity, target navmesh.Vec3) {
 	}
 	r.closeBank(e) // walking away from a bank closes it
 	e.path.StartTick = r.tick
-	e.path.Speed = r.speed
+	e.path.Speed = e.speed
 	e.seg = 0
 	e.moving = true
 	e.pos = dequantise(wps[0])

@@ -126,6 +126,31 @@ type Holder struct {
 	dirtyEquip uint16
 	// version counts committed changes, so the region knows when to save.
 	version uint64
+	// kit is the version of the starting-kit top-ups this holder has had (Catalog.TopUp). Saved with
+	// the items.
+	kit int
+}
+
+// Kit is the version of the starting-kit top-ups the holder has had.
+func (h *Holder) Kit() int { return h.kit }
+
+// Bonuses adds up the combat bonuses of everything worn.
+func (h *Holder) Bonuses() Bonuses {
+	var b Bonuses
+	for _, st := range h.equip {
+		if !st.Empty() {
+			b.Add(&st.Def.Equip.Bonuses)
+		}
+	}
+	return b
+}
+
+// Weapon is the weapon in the main hand, or nil (bare hands, or a main-hand item that isn't one).
+func (h *Holder) Weapon() *Weapon {
+	if st := h.equip[MainHand]; !st.Empty() {
+		return st.Def.Equip.Weapon
+	}
+	return nil
 }
 
 // Inventory is what inventory slot i holds (empty if i is out of range).

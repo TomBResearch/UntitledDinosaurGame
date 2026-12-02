@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xf7363406
+const PROTOCOL_HASH: int = 0x1626dcb8
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -154,6 +154,22 @@ enum MakeNote {
 	CANT_REACH = 5,
 }
 
+## A combat stance (docs/design/combat.md). Hitpoints always gets a share of combat XP on top.
+enum Stance {
+	## Combat XP goes to your weapon's skill (Strength for melee).
+	ATTACK = 0,
+	## Combat XP goes to Defence instead.
+	DEFEND = 1,
+}
+
+## Why your attack didn't start or stopped, sent only to you (combat_message).
+enum CombatNote {
+	## You couldn't get close enough to it.
+	CANT_REACH = 0,
+	## It's already dead.
+	ALREADY_DEAD = 1,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -169,6 +185,8 @@ const MSG_GROUND_TAKE: int = 14
 const MSG_GATHER: int = 15
 const MSG_STATION_USE: int = 30
 const MSG_MAKE: int = 31
+const MSG_ATTACK: int = 20
+const MSG_SET_STANCE: int = 21
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -198,6 +216,16 @@ const MSG_MAKE_STARTED: int = 113
 const MSG_MAKE_STOPPED: int = 114
 const MSG_MAKE_MESSAGE: int = 115
 const MSG_ATE: int = 116
+const MSG_HIT: int = 96
+const MSG_HP_CHANGED: int = 97
+const MSG_OWN_HP: int = 98
+const MSG_COMBAT_TARGET: int = 99
+const MSG_DIED: int = 100
+const MSG_RESPAWNED: int = 101
+const MSG_STANCE_CHANGED: int = 102
+const MSG_COMBAT_LEVEL: int = 103
+const MSG_COMBAT_MESSAGE: int = 104
+const MSG_KIT_ADDED: int = 105
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -507,6 +535,10 @@ static func new_message(id: int) -> Message:
 			return StationUse.new()
 		MSG_MAKE:
 			return Make.new()
+		MSG_ATTACK:
+			return Attack.new()
+		MSG_SET_STANCE:
+			return SetStance.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -565,6 +597,26 @@ static func new_message(id: int) -> Message:
 			return MakeMessage.new()
 		MSG_ATE:
 			return Ate.new()
+		MSG_HIT:
+			return Hit.new()
+		MSG_HP_CHANGED:
+			return HPChanged.new()
+		MSG_OWN_HP:
+			return OwnHP.new()
+		MSG_COMBAT_TARGET:
+			return CombatTarget.new()
+		MSG_DIED:
+			return Died.new()
+		MSG_RESPAWNED:
+			return Respawned.new()
+		MSG_STANCE_CHANGED:
+			return StanceChanged.new()
+		MSG_COMBAT_LEVEL:
+			return CombatLevel.new()
+		MSG_COMBAT_MESSAGE:
+			return CombatMessage.new()
+		MSG_KIT_ADDED:
+			return KitAdded.new()
 	return null
 
 
@@ -1061,6 +1113,55 @@ class Make extends Message:
 		count = r.u32()
 
 
+## Attack a creature in view: walk into range, then keep attacking until it dies, you click
+## elsewhere, or you do something else (gathering, a bank, picking up an item). Rate limited with
+## move_to.
+class Attack extends Message:
+	## The creature's entity id.
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_ATTACK
+
+	func message_name() -> String:
+		return "attack"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## Choose your combat stance. Kept with your character.
+class SetStance extends Message:
+	var stance: Stance = Stance.ATTACK
+
+	func message_id() -> int:
+		return MSG_SET_STANCE
+
+	func message_name() -> String:
+		return "set_stance"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(stance, 2)
+
+	func decode_body(r: Reader) -> void:
+		stance = r.enum8(2) as Stance
+
+
 ## Reply to hello once the ticket is accepted.
 class Welcome extends Message:
 	## Your entity id in this region.
@@ -1204,6 +1305,10 @@ class EntityEnter extends Message:
 	var look: Look = null
 	## The item ids a player is wearing, so the client can draw them. Empty for other kinds.
 	var worn: Array[String] = []
+	## A player's or creature's combat level (0 for other kinds), shown next to its name.
+	var combat_level: int = 0
+	## A player or creature that has died and not yet respawned (or a creature's body, still there).
+	var dead: bool = false
 
 	func message_id() -> int:
 		return MSG_ENTITY_ENTER
@@ -1215,7 +1320,7 @@ class EntityEnter extends Message:
 		return Dir.FROM_SERVER
 
 	func max_body_size() -> int:
-		return 1797
+		return 1799
 
 	func encode_body(w: Writer) -> void:
 		var f: int = 0
@@ -1225,6 +1330,8 @@ class EntityEnter extends Message:
 			f |= 1 << 1
 		if look != null:
 			f |= 1 << 2
+		if dead:
+			f |= 1 << 3
 		w.flags(f, 1)
 		w.u32(entity)
 		w.enum8(kind, 5)
@@ -1239,9 +1346,10 @@ class EntityEnter extends Message:
 		if w.list_len(worn.size(), 11):
 			for item in worn:
 				w.utf8(item, 48)
+		w.u16(combat_level)
 
 	func decode_body(r: Reader) -> void:
-		var f: int = r.flags(1, 3)
+		var f: int = r.flags(1, 4)
 		entity = r.u32()
 		kind = r.enum8(5) as EntityKind
 		type_id = r.utf8(32)
@@ -1257,6 +1365,8 @@ class EntityEnter extends Message:
 			look.decode_body(r)
 		for _i in range(r.list_len(11)):
 			worn.append(r.utf8(48))
+		combat_level = r.u16()
+		dead = (f & (1 << 3)) != 0
 
 
 ## An entity left view (or the region).
@@ -1963,3 +2073,272 @@ class Ate extends Message:
 	func decode_body(r: Reader) -> void:
 		item_id = r.utf8(48)
 		healed = r.u32()
+
+
+## Someone in view was hit (or missed: amount 0). Sent to everyone who can see the target.
+class Hit extends Message:
+	var target: int = 0
+	## Who hit them.
+	var source: int = 0
+	## The damage done; 0 for a miss or a hit that did nothing.
+	var amount: int = 0
+	## The target's HP afterwards, as a fraction of maximum (0-255).
+	var hp: int = 0
+
+	func message_id() -> int:
+		return MSG_HIT
+
+	func message_name() -> String:
+		return "hit"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 13
+
+	func encode_body(w: Writer) -> void:
+		w.u32(target)
+		w.u32(source)
+		w.u16(amount)
+		w.u8(hp)
+
+	func decode_body(r: Reader) -> void:
+		target = r.u32()
+		source = r.u32()
+		amount = r.u16()
+		hp = r.u8()
+
+
+## Someone in view's HP changed other than by a hit (healed, or back to full). Sent to everyone who
+## can see them.
+class HPChanged extends Message:
+	var entity: int = 0
+	## As a fraction of maximum (0-255).
+	var hp: int = 0
+
+	func message_id() -> int:
+		return MSG_HP_CHANGED
+
+	func message_name() -> String:
+		return "hp_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 6
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u8(hp)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		hp = r.u8()
+
+
+## Your exact HP and maximum HP. Sent only to you: straight after welcome, and whenever either changes.
+class OwnHP extends Message:
+	var hp: int = 0
+	var max_hp: int = 0
+
+	func message_id() -> int:
+		return MSG_OWN_HP
+
+	func message_name() -> String:
+		return "own_hp"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 4
+
+	func encode_body(w: Writer) -> void:
+		w.u16(hp)
+		w.u16(max_hp)
+
+	func decode_body(r: Reader) -> void:
+		hp = r.u16()
+		max_hp = r.u16()
+
+
+## Someone in view started attacking someone (target 0: stopped). Sent to everyone who can see the
+## attacker, and after its entity_enter if it's fighting.
+class CombatTarget extends Message:
+	var entity: int = 0
+	var target: int = 0
+
+	func message_id() -> int:
+		return MSG_COMBAT_TARGET
+
+	func message_name() -> String:
+		return "combat_target"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 10
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u32(target)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		target = r.u32()
+
+
+## Someone in view died (HP 0): the client plays the death animation. Sent to everyone who can see
+## them. A creature's body goes with entity_leave; a player comes back with respawned.
+class Died extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_DIED
+
+	func message_name() -> String:
+		return "died"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## A player who died is back at a respawn point with full HP, at tick. Sent to everyone who could see
+## them, and to them. Players who can see the new place but not the old get entity_enter instead.
+class Respawned extends Message:
+	var entity: int = 0
+	var tick: int = 0
+	var position: Vector3i = Vector3i.ZERO
+
+	func message_id() -> int:
+		return MSG_RESPAWNED
+
+	func message_name() -> String:
+		return "respawned"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 25
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u32(tick)
+		w.vec3(position)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		tick = r.u32()
+		position = r.vec3()
+
+
+## Your combat stance: straight after welcome, and when it changes.
+class StanceChanged extends Message:
+	var stance: Stance = Stance.ATTACK
+
+	func message_id() -> int:
+		return MSG_STANCE_CHANGED
+
+	func message_name() -> String:
+		return "stance_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(stance, 2)
+
+	func decode_body(r: Reader) -> void:
+		stance = r.enum8(2) as Stance
+
+
+## A player in view's combat level changed. Sent to everyone who can see them, them included.
+class CombatLevel extends Message:
+	var entity: int = 0
+	var level: int = 0
+
+	func message_id() -> int:
+		return MSG_COMBAT_LEVEL
+
+	func message_name() -> String:
+		return "combat_level"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 7
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u16(level)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		level = r.u16()
+
+
+## Why your attack didn't start or stopped. Sent only to you.
+class CombatMessage extends Message:
+	var note: CombatNote = CombatNote.CANT_REACH
+
+	func message_id() -> int:
+		return MSG_COMBAT_MESSAGE
+
+	func message_name() -> String:
+		return "combat_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 2)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(2) as CombatNote
+
+
+## New starting gear was added to your inventory (a starting-kit top-up). Sent only to you, after
+## your items when you join.
+class KitAdded extends Message:
+	var items: Array[String] = []
+
+	func message_id() -> int:
+		return MSG_KIT_ADDED
+
+	func message_name() -> String:
+		return "kit_added"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1471
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(items.size(), 30):
+			for item in items:
+				w.utf8(item, 48)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(30)):
+			items.append(r.utf8(48))

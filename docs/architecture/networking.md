@@ -77,9 +77,9 @@ Checked by the server per player; a message over its limit is dropped and counte
 
 | What | Limit | Where |
 |---|---|---|
-| `move_to` | 10 a second, burst 10 | region, counted in ticks so tests are exact |
+| `move_to`, `gather` and `attack` | 10 a second, burst 10, shared | region, counted in ticks so tests are exact |
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
-| `item_action`, `item_move`, the bank intents and `ground_take` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
+| `item_action`, `item_move`, the bank intents, `ground_take` and `set_stance` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
 | Upload | 4 KB/s, burst 16 KB; over it disconnects | session |
 | `move_to` further than 150 m from you | invalid | region |
@@ -118,7 +118,8 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `ping` **(M0)** | client_time | 1/s |
 | `move_to` **(M0)** | position (quantised) | 10/s |
 | `interact` | target entity, option index | 5/s |
-| `attack` | target entity | 5/s |
+| `attack` **(M3)** | a creature's entity id: walk into melee range and keep attacking ([world-server.md](world-server.md#combat)) | 10/s with `move_to` |
+| `set_stance` **(M3)** | `attack` or `defend` | 10/s with the item intents |
 | `ability` | slot (1–4), direction or target | 4/s |
 | `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`, `eat` **(M3)**). Eating during the eat delay is ignored. | 10/s with `item_move` |
 | `item_move` **(M2)** | from and to inventory slot (swaps) | 10/s with `item_action` |
@@ -137,15 +138,22 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 
 | Message | Fields |
 |---|---|
-| `welcome` **(M0)** | your entity id, region id, server tick, tick rate. Your character's state follows straight after it, in the same frame: `skills`, then `inventory_changed` and `equipment_changed`. |
+| `welcome` **(M0)** | your entity id, region id, server tick, tick rate. Your character's state follows straight after it, in the same frame: `skills`, then `inventory_changed` and `equipment_changed`, `own_hp`, `stance_changed`, and `kit_added` if a top-up was given. |
 | `region_change` | region id, entry position (the client shows a loading screen) |
-| `entity_enter` **(M0)** | id, kind, type id, name, position, current path (if moving), HP fraction, in combat, look (a player's appearance ids, or none), worn (the item ids a player is wearing) |
+| `entity_enter` **(M0)** | id, kind, type id, name, position, current path (if moving), HP fraction, in combat, look (a player's appearance ids, or none), worn (the item ids a player is wearing), combat level (players and creatures; M3), dead (M3). A fighting entity's is followed by `combat_target`. |
 | `entity_leave` **(M0)** | id |
 | `path_started` / `path_stopped` **(M0)** | see above |
-| `attack_started` | attacker, target, attack style, impact tick |
-| `hit` | target, amount, kind (normal, miss, critical), source |
-| `hp_changed` | entity, HP fraction (others), exact HP (you only) |
-| `died` / `respawned` | entity, position |
+| `attack_started` | attacker, target, attack style, impact tick (ranged and Voodoo, later: melee lands at once) |
+| `hit` **(M3)** | target, source, amount (0 for a miss), the target's HP fraction after. To everyone who can see the target. |
+| `hp_changed` **(M3)** | entity, HP fraction: a heal, or a creature back to full at home. To everyone who can see it. |
+| `own_hp` **(M3)** | your exact HP and maximum HP. Straight after `welcome` (after your items) and on every change. |
+| `combat_target` **(M3)** | attacker, target (0: stopped). To everyone who can see the attacker. |
+| `died` **(M3)** | entity. To everyone who can see it. |
+| `respawned` **(M3)** | entity, tick, position at the respawn point. To everyone who could see the player. |
+| `stance_changed` **(M3)** | your stance. Straight after `welcome`, and after `set_stance`. |
+| `combat_level` **(M3)** | a player, their new combat level. To everyone who can see them. |
+| `combat_message` **(M3)** | why your attack didn't start or stopped: `cant_reach`, `already_dead`. Only to you. |
+| `kit_added` **(M3)** | the item ids a [starting-kit top-up](world-server.md#starting-kit-top-ups) just put in your inventory. Only to you, after your items when you join. |
 | `telegraph` | id, shape (circle, cone, line, ring) with parameters, lands-at tick |
 | `ground_item` **(M2)** | entity id, item id, quantity, position: an item on the ground came into view. Only its owner gets it. `entity_leave` removes it (picked up, disappeared, or out of view). |
 | `inventory_changed` / `equipment_changed` **(M2)** | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |

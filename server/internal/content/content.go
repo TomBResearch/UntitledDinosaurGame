@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
@@ -106,6 +107,11 @@ type Content struct {
 	// Recipes is data/stations.json and data/recipes/*.json: the stations (camp fires) and what's
 	// made at them.
 	Recipes *recipe.Catalog
+	// Combat is data/combat.json: the combat rules. Server only (ADR 0008).
+	Combat *combat.Rules
+	// Creatures is data/creatures/*.json. The client gets only their names, examine text, levels
+	// and looks (creatures.json, made by EmitClient).
+	Creatures *combat.CreatureCatalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -165,6 +171,14 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, err)
 	}
 	recipeFiles, err := readDir[recipe.File](c, dir, "recipes")
+	if err != nil {
+		problems = append(problems, err)
+	}
+	var combatFile combat.File
+	if err := c.readJSON(dir, "combat.json", &combatFile); err != nil {
+		problems = append(problems, err)
+	}
+	creatureFiles, err := readDir[combat.CreatureFile](c, dir, "creatures")
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -269,9 +283,33 @@ func Load(dir string) (*Content, error) {
 		c.Recipes, more = recipe.NewCatalog(stations, rfiles, c.Items, c.SkillSet, processing, p.MaxLevel)
 		problems = append(problems, more...)
 	}
+	if c.SkillSet != nil && c.Items != nil && len(problems) == 0 {
+		var combatProblems []error
+		c.Combat, combatProblems = combat.NewRules(combatFile, c.SkillSet, p.Server.TickHz, p.MaxLevel)
+		problems = append(problems, combatProblems...)
+		cfiles := make([]combat.NamedCreatureFile, len(creatureFiles))
+		for i, f := range creatureFiles {
+			cfiles[i] = combat.NamedCreatureFile{Name: f.name, File: f.file}
+		}
+		c.Creatures, combatProblems = combat.NewCreatureCatalog(cfiles, c.Combat, c.Items)
+		problems = append(problems, combatProblems...)
+	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)
 	problems = append(problems, regionProblems...)
+	if c.Creatures != nil {
+		for _, r := range c.Regions {
+			for i, s := range r.CreatureSpawns {
+				cr := c.Creatures.Get(s.CreatureID)
+				switch {
+				case cr == nil:
+					problems = append(problems, fmt.Errorf("regions/%s.region.json: creature_spawns[%d] is unknown creature %q", r.ID, i, s.CreatureID))
+				case s.WanderRadius >= cr.Leash:
+					problems = append(problems, fmt.Errorf("regions/%s.region.json: creature_spawns[%d] wanders %v m, past its leash (%v m)", r.ID, i, s.WanderRadius, cr.Leash))
+				}
+			}
+		}
+	}
 	if c.Nodes != nil {
 		for _, r := range c.Regions {
 			for i, n := range r.ResourceNodes {
@@ -412,5 +450,46 @@ func (c *Content) EmitClient(dir string) error {
 			return err
 		}
 	}
+	if err := c.emitCreatures(dir); err != nil {
+		return err
+	}
 	return os.WriteFile(filepath.Join(dir, "content_hash.txt"), []byte(c.Hash+"\n"), 0o644)
+}
+
+// clientCreature is what the client knows about a creature: what to call it, how to draw it, and
+// its combat level. Its stats stay on the server (ADR 0008).
+type clientCreature struct {
+	ID      string                   `json:"id"`
+	Name    string                   `json:"name"`
+	Examine string                   `json:"examine"`
+	Level   int                      `json:"level"`
+	Model   combat.CreatureModelFile `json:"model"`
+}
+
+// emitCreatures writes creatures.json: every creature's client-safe fields, in file order.
+func (c *Content) emitCreatures(dir string) error {
+	out := struct {
+		About     string           `json:"about"`
+		Creatures []clientCreature `json:"creatures"`
+	}{About: "Generated from data/creatures/ by dataval -emit-client. Don't edit.", Creatures: []clientCreature{}}
+	names := make([]string, 0)
+	for name := range c.files {
+		if strings.HasPrefix(name, "creatures/") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		var f combat.CreatureFile
+		if err := json.Unmarshal(c.files[name], &f); err != nil {
+			return err
+		}
+		out.Creatures = append(out.Creatures, clientCreature{ID: f.ID, Name: f.Name, Examine: f.Examine,
+			Level: c.Creatures.Get(f.ID).Level, Model: f.Model})
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "creatures.json"), append(b, '\n'), 0o644)
 }

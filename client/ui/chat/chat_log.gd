@@ -6,6 +6,9 @@ extends RefCounted
 
 ## How many lines the chat box keeps.
 const MAX_LINES := 50
+## What you're told when you die, and when you're back.
+const DIED_TEXT := "Oh dear, you are dead!"
+const RESPAWNED_TEXT := "You come round, none the worse for it."
 
 
 ## One line in the chat box.
@@ -165,3 +168,21 @@ static func duration_text(seconds: int) -> String:
 		var minutes := seconds / 60
 		return "1 minute" if minutes == 1 else "%d minutes" % minutes
 	return "1 second" if seconds == 1 else "%d seconds" % seconds
+
+
+## Why your attack didn't start or stopped.
+static func combat_text(note: Proto.CombatNote) -> String:
+	match note:
+		Proto.CombatNote.CANT_REACH:
+			return "You can't reach that."
+		Proto.CombatNote.ALREADY_DEAD:
+			return "It's already dead."
+	return "You can't attack that."
+
+
+## New starting gear: "You've been given some new starting gear: Bone club."
+static func kit_added_text(ids: Array[String], catalog: ItemCatalog) -> String:
+	var names := PackedStringArray()
+	for id in ids:
+		names.append(catalog.name_of(id))
+	return "You've been given some new starting gear: %s." % ", ".join(names)

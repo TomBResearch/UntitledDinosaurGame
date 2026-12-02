@@ -64,7 +64,7 @@ func open(menu: Proto.MakeMenu, catalog: RecipeCatalog, items: ItemCatalog, skil
 	_title.text = "What would you like to %s?" % verb.to_lower()
 	for c in _rows.get_children():
 		_rows.remove_child(c)
-		c.queue_free()
+		c.free() # never called from a row's own button (the server's make_menu opens it)
 	for r in recipes:
 		_rows.add_child(_row(r))
 	visible = true

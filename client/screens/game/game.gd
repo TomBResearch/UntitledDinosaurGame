@@ -2,10 +2,10 @@ class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view (players and resource nodes), your items
 ## on the ground, your camera and the click marker, plus a HUD with connection status, the chat box,
-## the inventory, equipment and skills panels, the bank panel, the make-X dialogue and XP drops. It
-## sends intents (move_to, gather, chat_say, item_action, item_move, the bank's, ground_take,
-## station_use, make) and draws what the server sends; nothing here decides an outcome (CLAUDE.md
-## rule 2).
+## the inventory, equipment, skills and combat panels, your HP, the bank panel, the make-X dialogue
+## and XP drops. It sends intents (move_to, gather, attack, set_stance, chat_say, item_action,
+## item_move, the bank's, ground_take, station_use, make) and draws what the server sends; nothing
+## here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -34,6 +34,9 @@ const NODE_EXAMINE := 1
 ## A station menu entry: use it (what a left click does), or examine it.
 const STATION_USE := 0
 const STATION_EXAMINE := 1
+## A creature menu entry: attack it (what a left click does), or examine it.
+const CREATURE_ATTACK := 0
+const CREATURE_EXAMINE := 1
 
 var options: LaunchOptions = null
 var net: NetClient = null
@@ -73,6 +76,12 @@ var use_item: String = ""
 ## The make-X dialogue, and the line saying what you're using.
 var make_dialog := MakeDialog.new()
 var _use_label := Label.new()
+## The right-click menu for a creature, and the creature it's open for.
+var _creature_menu := PopupMenu.new()
+var _menu_creature: int = 0
+## Your HP and maximum, as the server last said.
+var hp: int = 0
+var max_hp: int = 0
 
 @onready var _entities: EntityManager = $Entities
 @onready var _ground: GroundItems = $GroundItems
@@ -93,6 +102,9 @@ var _use_label := Label.new()
 @onready var _equipment_tab: Button = $Hud/Items/Tabs/Equipment
 @onready var _skills_tab: Button = $Hud/Items/Tabs/Skills
 @onready var _skills_panel: SkillsPanel = $Hud/Items/SkillsPanel
+@onready var _combat_tab: Button = $Hud/Items/Tabs/Combat
+@onready var _combat_panel: CombatPanel = $Hud/Items/CombatPanel
+@onready var _hp_label: Label = $Hud/Items/HP
 @onready var _xp_drops: XPDrops = $Hud/XPDrops
 
 
@@ -107,6 +119,11 @@ func _ready() -> void:
 	_inventory_tab.toggled.connect(_on_tab_toggled.bind(_inventory_tab))
 	_equipment_tab.toggled.connect(_on_tab_toggled.bind(_equipment_tab))
 	_skills_tab.toggled.connect(_on_tab_toggled.bind(_skills_tab))
+	_combat_tab.toggled.connect(_on_tab_toggled.bind(_combat_tab))
+	_combat_panel.bind(catalog)
+	_combat_panel.stance_requested.connect(_on_stance_requested)
+	items.changed.connect(func() -> void: _combat_panel.set_weapon(items.equipment_ids[Proto.EquipSlot.MAIN_HAND]))
+	_draw_hp()
 	skills = PlayerSkills.load_default()
 	_skills_panel.bind(skills)
 	_bank_panel.bind(bank, catalog)
@@ -116,6 +133,9 @@ func _ready() -> void:
 	_bank_panel.close_requested.connect(bank.close)
 	bank.opened.connect(_on_bank_opened)
 	bank.closed.connect(_on_bank_closed)
+	_ground_menu.name = "GroundMenu"
+	_node_menu.name = "NodeMenu"
+	_creature_menu.name = "CreatureMenu"
 	_ground_menu.id_pressed.connect(_on_ground_menu_id)
 	$Hud.add_child(_ground_menu)
 	_node_menu.name = "NodeMenu"
@@ -136,6 +156,8 @@ func _ready() -> void:
 	_use_label.position.y = 48
 	_use_label.visible = false
 	$Hud.add_child(_use_label)
+	_creature_menu.id_pressed.connect(func(id: int) -> void: choose_creature_option(_menu_creature, id))
+	$Hud.add_child(_creature_menu)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -173,6 +195,15 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 			v.set_gathering(false, Vector3.ZERO))
 	net.make_message.connect(_on_make_message)
 	net.ate.connect(func(m: Proto.Ate) -> void: _chat.add_info(ChatLog.ate_text(m, ItemCatalog.shared())))
+	net.own_hp.connect(_on_own_hp)
+	net.stance_changed.connect(func(m: Proto.StanceChanged) -> void: _combat_panel.set_stance(m.stance))
+	net.combat_level_changed.connect(_on_combat_level)
+	net.entity_entered.connect(_on_entity_entered)
+	net.died.connect(_on_died)
+	net.respawned.connect(_on_respawned)
+	net.combat_message.connect(func(m: Proto.CombatMessage) -> void: _chat.add_system(ChatLog.combat_text(m.note)))
+	net.kit_added.connect(func(m: Proto.KitAdded) -> void:
+		_chat.add_notice(ChatLog.kit_added_text(m.items, ItemCatalog.shared())))
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -380,12 +411,13 @@ func _on_item_move(from: int, to: int) -> void:
 ## closes it.
 func _on_tab_toggled(on: bool, tab: Button) -> void:
 	if on:
-		for other: Button in [_inventory_tab, _equipment_tab, _skills_tab]:
+		for other: Button in [_inventory_tab, _equipment_tab, _skills_tab, _combat_tab]:
 			if other != tab:
 				other.set_pressed_no_signal(false)
 	_inventory.visible = _inventory_tab.button_pressed
 	_equipment.visible = _equipment_tab.button_pressed
 	_skills_panel.visible = _skills_tab.button_pressed
+	_combat_panel.visible = _combat_tab.button_pressed
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -403,6 +435,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var point: Vector3 = hit["position"]
 	var ground_item := GroundItems.from_collider(collider)
 	var node := ResourceNodeView.entity_of(collider)
+	var creature := 0
+	if CreatureView.is_creature(collider):
+		creature = node
+		node = 0
 	var fire := _fire_index(collider)
 	if use_item != "":
 		# The click after Use: use the item on what was clicked. Only a camp fire takes anything yet;
@@ -417,7 +453,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			use_fire(fire, point, slot, used)
 			get_viewport().set_input_as_handled()
 			return
-		if node != 0 or ground_item != null or _bank_index(collider) >= 0:
+		if creature != 0 or node != 0 or ground_item != null or _bank_index(collider) >= 0:
 			_chat.add_info("Nothing interesting happens.")
 			get_viewport().set_input_as_handled()
 			return
@@ -425,15 +461,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if fire >= 0:
 			open_station_menu(fire, button.position)
 			get_viewport().set_input_as_handled()
-			return
-		if ground_item != null:
+		elif creature != 0:
+			open_creature_menu(creature, button.position)
+			get_viewport().set_input_as_handled()
+		elif ground_item != null:
 			open_ground_menu(ground_item, button.position)
 			get_viewport().set_input_as_handled()
 		elif node != 0:
 			open_node_menu(node, button.position)
 			get_viewport().set_input_as_handled()
 		return
-	if ground_item != null:
+	if creature != 0:
+		choose_creature_option(creature, CREATURE_ATTACK)
+	elif ground_item != null:
 		take_ground_item(ground_item)
 	elif node != 0:
 		choose_node_option(node, NODE_GATHER)
@@ -642,6 +682,91 @@ func _on_gather_message(m: Proto.GatherMessage) -> void:
 		_chat.add_info(text)
 	else:
 		_chat.add_system(text)
+
+
+## Opens the right-click menu for a creature in view: "Attack Small raptor (level 6)", "Examine
+## Small raptor", "Cancel".
+func open_creature_menu(entity: int, at: Vector2) -> void:
+	var c := _entities.creature_view(entity)
+	if c == null:
+		return
+	_menu_creature = entity
+	_creature_menu.clear()
+	var labels := CreatureCatalog.shared().menu_labels(c.creature_id)
+	for i in labels.size():
+		_creature_menu.add_item(labels[i], i)
+	_creature_menu.reset_size()
+	_creature_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+## Does a creature menu entry: attack sends the intent (the server walks you there and fights),
+## examine shows its examine text without asking the server.
+func choose_creature_option(entity: int, option: int) -> void:
+	var c := _entities.creature_view(entity)
+	if c == null:
+		return
+	match option:
+		CREATURE_ATTACK:
+			if net == null or net.state != NetClient.State.IN_WORLD:
+				return
+			_marker.clear()
+			var me := _entities.self_view
+			if me != null:
+				me.face_point(c.position)
+			net.send_attack(entity)
+		CREATURE_EXAMINE:
+			_chat.add_info(CreatureCatalog.shared().examine_of(c.creature_id))
+
+
+func _on_stance_requested(stance: Proto.Stance) -> void:
+	if net != null and net.state == NetClient.State.IN_WORLD:
+		net.send_set_stance(stance)
+
+
+func _on_own_hp(m: Proto.OwnHP) -> void:
+	hp = m.hp
+	max_hp = m.max_hp
+	_draw_hp()
+
+
+func _draw_hp() -> void:
+	_hp_label.text = "HP %d / %d" % [hp, max_hp] if max_hp > 0 else ""
+	_combat_panel.set_hp(hp, max_hp)
+
+
+## Your own entity_enter carries your combat level.
+func _on_entity_entered(m: Proto.EntityEnter) -> void:
+	if net != null and m.entity == net.entity_id:
+		_set_combat_level(m.combat_level)
+
+
+func _on_combat_level(m: Proto.CombatLevel) -> void:
+	if net != null and m.entity == net.entity_id:
+		_set_combat_level(m.level)
+
+
+func _set_combat_level(level: int) -> void:
+	_combat_panel.set_combat_level(level)
+	_skills_panel.set_combat_level(level)
+
+
+func _on_died(m: Proto.Died) -> void:
+	if net != null and m.entity == net.entity_id:
+		_marker.clear()
+		_chat.add_system(ChatLog.DIED_TEXT)
+
+
+func _on_respawned(m: Proto.Respawned) -> void:
+	if net != null and m.entity == net.entity_id:
+		_chat.add_info(ChatLog.RESPAWNED_TEXT)
+
+
+func combat_panel() -> CombatPanel:
+	return _combat_panel
+
+
+func hp_text() -> String:
+	return _hp_label.text
 
 
 func entities() -> EntityManager:

@@ -135,7 +135,7 @@ func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
 			t.Errorf("the cooking table has no row %q:\n%s", want, md)
 		}
 	}
-	if md := c.FoodMarkdown(); !strings.Contains(md, "| Lungfish | 3 |\n") || strings.Contains(md, "Raw") {
+	if md := c.FoodMarkdown(); !strings.Contains(md, "| Lungfish | 30 |\n") || strings.Contains(md, "Raw") {
 		t.Errorf("the food table:\n%s", md)
 	}
 }

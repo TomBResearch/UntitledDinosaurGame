@@ -102,14 +102,99 @@ const MaxHeal = 10_000
 // Has reports whether the item has a right-click option.
 func (d *Def) Has(option string) bool { return slices.Contains(d.Options, option) }
 
-// Equip says where an item is worn and what it takes to wear it.
+// Equip says where an item is worn, what it takes to wear it, and what it does in combat.
 type Equip struct {
 	Slot Slot
 	// TwoHanded weapons (MainHand only) need the off hand empty.
 	TwoHanded bool
 	// Requirements are the skill levels needed to equip it, sorted by skill.
 	Requirements []Requirement
+	// Weapon is set for a main-hand item that's a weapon: its style and attack speed. A main-hand item
+	// without one (a wielded axe) fights like bare hands, with its bonuses.
+	Weapon *Weapon
+	// Bonuses are its combat bonuses (docs/design/combat.md). Every worn item's add up.
+	Bonuses Bonuses
 }
+
+// Style is how a weapon attacks: crush, stab or slash (melee), and later ranged and voodoo.
+type Style uint8
+
+const (
+	Crush Style = iota
+	Stab
+	Slash
+	// NumStyles is how many styles there are.
+	NumStyles
+)
+
+var styleIDs = [NumStyles]string{"crush", "stab", "slash"}
+
+// String is the style's id in data/.
+func (s Style) String() string {
+	if s < NumStyles {
+		return styleIDs[s]
+	}
+	return fmt.Sprintf("Style(%d)", uint8(s))
+}
+
+// ParseStyle reads a style id.
+func ParseStyle(id string) (Style, bool) {
+	for i, s := range styleIDs {
+		if s == id {
+			return Style(i), true
+		}
+	}
+	return 0, false
+}
+
+// Class is the combat class a style belongs to, which is what bonuses are given for: melee (crush,
+// stab, slash), ranged or voodoo.
+type Class uint8
+
+const (
+	Melee Class = iota
+	Ranged
+	Voodoo
+	// NumClasses is how many classes there are.
+	NumClasses
+)
+
+// Class is the style's combat class.
+func (s Style) Class() Class { return Melee }
+
+// Weapon is a weapon's part of an item.
+type Weapon struct {
+	Style Style
+	// AttackSpeedMs is the time between attacks (rounded to ticks by the region).
+	AttackSpeedMs int
+}
+
+// Limits on a weapon's attack speed.
+const (
+	MinAttackSpeedMs = 600
+	MaxAttackSpeedMs = 10_000
+)
+
+// Bonuses are combat bonuses by class: accuracy (chance to hit), strength (max hit) and defence
+// (against attacks of that class). The zero value is no bonuses.
+type Bonuses struct {
+	Accuracy, Strength, Defence [NumClasses]int
+}
+
+// Add adds b's bonuses to these.
+func (a *Bonuses) Add(b *Bonuses) {
+	for c := range NumClasses {
+		a.Accuracy[c] += b.Accuracy[c]
+		a.Strength[c] += b.Strength[c]
+		a.Defence[c] += b.Defence[c]
+	}
+}
+
+// Limits on one bonus of one item.
+const (
+	MinBonus = -64
+	MaxBonus = 500
+)
 
 // Tool makes an item a gathering tool (docs/design/skills.md, "Tools"): it works on the nodes of
 // one skill, carried in the inventory or held in the main hand.
@@ -145,10 +230,21 @@ type File struct {
 	Items []DefFile `json:"items"`
 }
 
-// StartFile is what a new character has: equipment by slot id, and inventory stacks in order.
+// StartFile is what a new character has: equipment by slot id, and inventory stacks in order, plus
+// every top-up.
 type StartFile struct {
 	Equipment map[string]string `json:"equipment"`
 	Inventory []StackFile       `json:"inventory"`
+	// TopUps are items added to the starting kit after characters were already being made, in
+	// version order (1, 2, 3, …). A new character gets all of them; a character made before one gets
+	// it once, when it next joins with room for it (Catalog.TopUp).
+	TopUps []TopUpFile `json:"top_ups,omitempty"`
+}
+
+// TopUpFile is one versioned addition to the starting kit.
+type TopUpFile struct {
+	Version   int         `json:"version"`
+	Inventory []StackFile `json:"inventory"`
 }
 
 // StackFile is an amount of an item.
@@ -188,13 +284,46 @@ type EquipFile struct {
 	Slot         string         `json:"slot"`
 	TwoHanded    bool           `json:"two_handed,omitempty"`
 	Requirements map[string]int `json:"requirements,omitempty"`
+	// Weapon makes a main-hand item a weapon.
+	Weapon *WeaponFile `json:"weapon,omitempty"`
+	// Bonuses are its combat bonuses, by kind and then by class.
+	Bonuses *BonusesFile `json:"bonuses,omitempty"`
 }
+
+// WeaponFile is an equip block's weapon block.
+type WeaponFile struct {
+	Style         string `json:"style"`
+	AttackSpeedMs int    `json:"attack_speed_ms"`
+}
+
+// BonusesFile is an equip block's bonuses: each kind by class, leaving out the zeros.
+type BonusesFile struct {
+	Accuracy ClassBonusFile `json:"accuracy"`
+	Strength ClassBonusFile `json:"strength"`
+	Defence  ClassBonusFile `json:"defence"`
+}
+
+// ClassBonusFile is one kind of bonus for each class.
+type ClassBonusFile struct {
+	Melee  int `json:"melee,omitempty"`
+	Ranged int `json:"ranged,omitempty"`
+	Voodoo int `json:"voodoo,omitempty"`
+}
+
+func (f ClassBonusFile) array() [NumClasses]int { return [NumClasses]int{f.Melee, f.Ranged, f.Voodoo} }
 
 // Catalog is every item type, by id.
 type Catalog struct {
-	defs  []*Def
-	byID  map[string]*Def
-	start Holder
+	defs   []*Def
+	byID   map[string]*Def
+	start  Holder
+	topUps []topUp
+}
+
+// topUp is one versioned addition to the starting kit.
+type topUp struct {
+	version int
+	stacks  []Stack
 }
 
 // Limits on item text: names are shown in menus and the chat box, examine text in the chat box. An id
@@ -298,6 +427,28 @@ func buildEquip(df DefFile, skills map[string]bool, maxLevel int, bad func(strin
 		e.Requirements = append(e.Requirements, Requirement{Skill: skill, Level: level})
 	}
 	slices.SortFunc(e.Requirements, func(a, b Requirement) int { return cmp.Compare(a.Skill, b.Skill) })
+	if w := df.Equip.Weapon; w != nil {
+		style, ok := ParseStyle(w.Style)
+		switch {
+		case s != MainHand:
+			bad("%q: only a main_hand item can be a weapon", df.ID)
+		case !ok:
+			bad("%q: unknown weapon style %q (melee only so far: crush, stab, slash)", df.ID, w.Style)
+		case w.AttackSpeedMs < MinAttackSpeedMs || w.AttackSpeedMs > MaxAttackSpeedMs:
+			bad("%q: attack_speed_ms must be %d..%d, got %d", df.ID, MinAttackSpeedMs, MaxAttackSpeedMs, w.AttackSpeedMs)
+		}
+		e.Weapon = &Weapon{Style: style, AttackSpeedMs: w.AttackSpeedMs}
+	}
+	if b := df.Equip.Bonuses; b != nil {
+		e.Bonuses = Bonuses{Accuracy: b.Accuracy.array(), Strength: b.Strength.array(), Defence: b.Defence.array()}
+		for _, kind := range [][NumClasses]int{e.Bonuses.Accuracy, e.Bonuses.Strength, e.Bonuses.Defence} {
+			for _, v := range kind {
+				if v < MinBonus || v > MaxBonus {
+					bad("%q: a bonus must be %d..%d, got %d", df.ID, MinBonus, MaxBonus, v)
+				}
+			}
+		}
+	}
 	return e
 }
 
@@ -378,6 +529,29 @@ func (c *Catalog) buildStart(f StartFile) (Holder, []error) {
 			problems = append(problems, fmt.Errorf("items.json: start: %d × %q: %w", st.Qty, st.Item, err))
 		}
 	}
+	for i, tf := range f.TopUps {
+		if tf.Version != i+1 {
+			problems = append(problems, fmt.Errorf("items.json: start: top_ups[%d] has version %d; versions count up from 1 with no gaps", i, tf.Version))
+		}
+		if len(tf.Inventory) == 0 {
+			problems = append(problems, fmt.Errorf("items.json: start: top-up %d adds nothing", tf.Version))
+		}
+		t := topUp{version: tf.Version}
+		for _, st := range tf.Inventory {
+			d := c.byID[st.Item]
+			if d == nil {
+				problems = append(problems, fmt.Errorf("items.json: start: top-up %d: unknown item %q", tf.Version, st.Item))
+				continue
+			}
+			// A new character gets every top-up, so the whole kit must fit.
+			if err := h.Add(d, st.Qty, ReasonStart, nil); err != nil {
+				problems = append(problems, fmt.Errorf("items.json: start: top-up %d: %d × %q: %w", tf.Version, st.Qty, st.Item, err))
+			}
+			t.stacks = append(t.stacks, Stack{Def: d, Qty: st.Qty})
+		}
+		c.topUps = append(c.topUps, t)
+	}
+	h.kit = len(f.TopUps)
 	h.dirtyInv, h.dirtyEquip = 0, 0
 	return h, problems
 }
@@ -388,8 +562,44 @@ func (c *Catalog) Get(id string) *Def { return c.byID[id] }
 // All is every item, in file order.
 func (c *Catalog) All() []*Def { return c.defs }
 
-// Start is a new character's inventory and equipment (data/items.json start).
+// Start is a new character's inventory and equipment (data/items.json start), with every top-up.
 func (c *Catalog) Start() Holder {
 	h := c.start
 	return h
+}
+
+// KitVersion is the latest starting-kit top-up's version (0 if there are none): what a new
+// character's kit is.
+func (c *Catalog) KitVersion() int { return len(c.topUps) }
+
+// TopUp gives a holder the starting-kit top-ups it hasn't had (data/items.json start.top_ups), in
+// version order, each one all or nothing. It stops at the first that doesn't fit, which is tried
+// again next time (the next join). It returns what it added, one entry per stack, in order.
+func (c *Catalog) TopUp(h *Holder, l Ledger) []Stack {
+	var added []Stack
+	for _, t := range c.topUps {
+		if t.version <= h.kit {
+			continue
+		}
+		n := *h
+		ok := true
+		for _, st := range t.stacks {
+			if err := n.Add(st.Def, st.Qty, ReasonStart, nil); err != nil {
+				ok = false
+				break
+			}
+		}
+		if !ok {
+			break
+		}
+		n.kit = t.version
+		*h = n
+		if l != nil {
+			for _, st := range t.stacks {
+				l.Record(ReasonStart, st.Def, int64(st.Qty))
+			}
+		}
+		added = append(added, t.stacks...)
+	}
+	return added
 }

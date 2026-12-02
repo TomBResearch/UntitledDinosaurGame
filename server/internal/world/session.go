@@ -219,6 +219,10 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 				s.end(endKick, proto.KickReasonUnavailable)
 				return false
 			}
+			// Starting-kit items added since the character was made, if there's room.
+			for _, st := range cat.TopUp(&h, nil) {
+				join.KitAdded = append(join.KitAdded, st.Def.ID)
+			}
 		}
 		join.Items = &h
 		bank := &item.Bank{}
@@ -235,6 +239,7 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 	}
 	s.character, s.lease = who.characterID, lease
 	join.Character, join.Lease, join.HP, join.XP = who.characterID, lease, c.HP, c.XP
+	join.Stance = region.ParseStance(c.Stance)
 	if r, ok := s.srv.regions[c.Region]; ok && c.Pos != nil {
 		s.region, join.Start = r, c.Pos
 	}

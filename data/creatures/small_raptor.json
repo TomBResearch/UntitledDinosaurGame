@@ -1,0 +1,37 @@
+{
+  "id": "small_raptor",
+  "name": "Small raptor",
+  "examine": "Knee-high and all teeth. It minds its own business, unless you don't.",
+  "hitpoints": 30,
+  "attack": {
+    "level": 2,
+    "accuracy": 0,
+    "max_hit": 6,
+    "style": "slash",
+    "speed_ms": 2400
+  },
+  "defence": {
+    "level": 1,
+    "melee": 0,
+    "ranged": 0,
+    "voodoo": 0
+  },
+  "walk_speed_m_s": 2.0,
+  "run_speed_m_s": 4.0,
+  "wander": {
+    "radius_m": 6,
+    "min_ms": 4000,
+    "max_ms": 12000
+  },
+  "leash_m": 14,
+  "respawn_ms": 30000,
+  "xp_pct": 100,
+  "drops": {
+    "always": [{ "item": "bones", "qty": 1 }]
+  },
+  "model": {
+    "shape": "raptor",
+    "colour": "#8a7a3f",
+    "scale": 1.0
+  }
+}

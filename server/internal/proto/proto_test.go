@@ -242,7 +242,7 @@ func TestDecodeRejectsMalformedInput(t *testing.T) {
 		{"non-minimal varint", FromServer, frame(MsgEntityLeave, 0x80, 0x00), ErrInvalid},
 		{"varint too long", FromClient, frame(MsgHello, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01), ErrInvalid},
 		{"u32 overflow", FromServer, frame(MsgEntityLeave, 0x80, 0x80, 0x80, 0x80, 0x10), ErrInvalid},
-		{"unused flag bit", FromServer, frame(MsgEntityEnter, 0x08, 1, 0, 0, 0, 0, 0, 0, 0), ErrInvalid},
+		{"unused flag bit", FromServer, frame(MsgEntityEnter, 0x10, 1, 0, 0, 0, 0, 0, 0, 0), ErrInvalid},
 		{"enum out of range", FromServer, frame(MsgEntityEnter, 0, 1, 5, 0, 0, 0, 0, 0, 0), ErrInvalid},
 		{"invalid UTF-8", FromClient, frame(MsgChatSay, 2, 0xc3, 0x28), ErrInvalid},
 		{"list over its limit", FromServer, frame(MsgPathStarted, append([]byte{1, 0, 0, 65}, make([]byte, 65*3)...)...), ErrInvalid},
