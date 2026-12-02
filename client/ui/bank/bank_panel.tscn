@@ -46,7 +46,7 @@ label_settings = SubResource("TitleText")
 layout_mode = 2
 focus_mode = 0
 tooltip_text = "Close"
-text = "✕"
+text = "Close"
 
 [node name="Scroll" type="ScrollContainer" parent="Box"]
 custom_minimum_size = Vector2(500, 300)

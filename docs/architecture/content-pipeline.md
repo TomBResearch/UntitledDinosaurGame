@@ -32,6 +32,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. |
 | `RegionExit` areas | Target region and entry point id. One `CollisionShape3D` child with a `BoxShape3D`, rotated about +Y only. |
 | `EntryPoint` markers | Named arrival points (`entry_id`, unique in the region) for exits and teleports. Yaw is the arrival facing. |
+| `BankMarker` markers | A bank (a Stash Cave). The marker is where a player stands to use it, on the navmesh; put the cave's visual, with a collider, under it, so a click on it finds the bank. Banks are numbered in scene-tree order, by the exporter and the client alike, and `bank_open` names one by that number. |
 
 Marker scripts live in `client/regions/markers/`. Place them anywhere under `region.tscn`.
 
