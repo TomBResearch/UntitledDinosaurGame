@@ -14,13 +14,13 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x6a2062b7
+const ProtocolHash uint32 = 0xae76586d
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
 
 // MaxServerMessageSize is the largest encoded server-to-client message, header included.
-const MaxServerMessageSize = 1800
+const MaxServerMessageSize = 22406
 
 // Message ids.
 const (
@@ -30,6 +30,11 @@ const (
 	MsgChatSay          MsgID = 4
 	MsgItemAction       MsgID = 8
 	MsgItemMove         MsgID = 9
+	MsgBankOpen         MsgID = 10
+	MsgBankWithdraw     MsgID = 11
+	MsgBankDeposit      MsgID = 12
+	MsgBankDepositAll   MsgID = 13
+	MsgGroundTake       MsgID = 14
 	MsgWelcome          MsgID = 64
 	MsgPong             MsgID = 65
 	MsgPathStarted      MsgID = 66
@@ -46,6 +51,10 @@ const (
 	MsgEquipmentChanged MsgID = 81
 	MsgItemRefused      MsgID = 82
 	MsgWornChanged      MsgID = 83
+	MsgBankOpened       MsgID = 84
+	MsgBankChanged      MsgID = 85
+	MsgBankClosed       MsgID = 86
+	MsgGroundItem       MsgID = 87
 )
 
 // String returns the message's schema name.
@@ -63,6 +72,16 @@ func (id MsgID) String() string {
 		return "item_action"
 	case MsgItemMove:
 		return "item_move"
+	case MsgBankOpen:
+		return "bank_open"
+	case MsgBankWithdraw:
+		return "bank_withdraw"
+	case MsgBankDeposit:
+		return "bank_deposit"
+	case MsgBankDepositAll:
+		return "bank_deposit_all"
+	case MsgGroundTake:
+		return "ground_take"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -95,6 +114,14 @@ func (id MsgID) String() string {
 		return "item_refused"
 	case MsgWornChanged:
 		return "worn_changed"
+	case MsgBankOpened:
+		return "bank_opened"
+	case MsgBankChanged:
+		return "bank_changed"
+	case MsgBankClosed:
+		return "bank_closed"
+	case MsgGroundItem:
+		return "ground_item"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -114,6 +141,16 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 52, true
 	case MsgItemMove:
 		return FromClient, 2, true
+	case MsgBankOpen:
+		return FromClient, 1, true
+	case MsgBankWithdraw:
+		return FromClient, 56, true
+	case MsgBankDeposit:
+		return FromClient, 55, true
+	case MsgBankDepositAll:
+		return FromClient, 1, true
+	case MsgGroundTake:
+		return FromClient, 5, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -146,6 +183,14 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 35, true
 	case MsgWornChanged:
 		return FromServer, 545, true
+	case MsgBankOpened:
+		return FromServer, 22402, true
+	case MsgBankChanged:
+		return FromServer, 22402, true
+	case MsgBankClosed:
+		return FromServer, 0, true
+	case MsgGroundItem:
+		return FromServer, 74, true
 	}
 	return 0, 0, false
 }
@@ -164,6 +209,16 @@ func newMessage(id MsgID) Message {
 		return &ItemAction{}
 	case MsgItemMove:
 		return &ItemMove{}
+	case MsgBankOpen:
+		return &BankOpen{}
+	case MsgBankWithdraw:
+		return &BankWithdraw{}
+	case MsgBankDeposit:
+		return &BankDeposit{}
+	case MsgBankDepositAll:
+		return &BankDepositAll{}
+	case MsgGroundTake:
+		return &GroundTake{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -196,6 +251,14 @@ func newMessage(id MsgID) Message {
 		return &ItemRefused{}
 	case MsgWornChanged:
 		return &WornChanged{}
+	case MsgBankOpened:
+		return &BankOpened{}
+	case MsgBankChanged:
+		return &BankChanged{}
+	case MsgBankClosed:
+		return &BankClosed{}
+	case MsgGroundItem:
+		return &GroundItem{}
 	}
 	return nil
 }
@@ -309,8 +372,8 @@ const (
 	ItemOptionEquip ItemOption = 0
 	// Take off a worn item, into the inventory.
 	ItemOptionRemove ItemOption = 1
-	// Drop an inventory item. Only for items whose data lists the drop option. Refused for now
-	// (item_refused(cant_drop_yet)): ground items come later.
+	// Drop an inventory item (the whole stack) on the ground where you stand. Only for items whose
+	// data lists the drop option. Only you see it, for 120 s; then it's gone.
 	ItemOptionDrop ItemOption = 2
 )
 
@@ -325,11 +388,15 @@ const (
 	ItemRefusalNoRoom ItemRefusal = 0
 	// You need `level` in `skill` to wear that.
 	ItemRefusalLevelTooLow ItemRefusal = 1
-	// Dropping items isn't possible yet.
-	ItemRefusalCantDropYet ItemRefusal = 2
+	// There isn't enough room in your bank. Sent also when a deposit put in only some of what was asked.
+	ItemRefusalBankFull ItemRefusal = 2
+	// You can't reach that: the walk there ended too far from it.
+	ItemRefusalCantReach ItemRefusal = 3
+	// The item on the ground has gone (it disappeared before you got to it).
+	ItemRefusalGone ItemRefusal = 4
 )
 
-const itemRefusalCount = 3
+const itemRefusalCount = 5
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -405,6 +472,27 @@ func (m *InventorySlot) encode(e *encoder) {
 
 func (m *InventorySlot) decode(d *decoder) {
 	m.Slot = d.u8()
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+}
+
+// One bank slot. An empty item_id means the slot is empty (qty 0). The bank has no gaps: slots 0 to
+// n-1 are filled, and taking the last of an item moves the ones after it down a slot.
+type BankSlot struct {
+	// 0-399.
+	Slot   uint16
+	ItemID string
+	Qty    uint32
+}
+
+func (m *BankSlot) encode(e *encoder) {
+	e.u16(m.Slot)
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *BankSlot) decode(d *decoder) {
+	m.Slot = d.u16()
 	m.ItemID = d.str(48)
 	m.Qty = d.u32()
 }
@@ -552,6 +640,103 @@ func (m *ItemMove) decode(d *decoder) {
 
 // MessageID returns MsgItemMove.
 func (*ItemMove) MessageID() MsgID { return MsgItemMove }
+
+// Use a bank (a Stash Cave): `bank` is its index among the region's banks, in the order the region
+// scene lists them. The server walks you there, and opens it (bank_opened) once you're in reach.
+// Clicking to walk anywhere else cancels it. Bank intents share item_action's rate limit.
+type BankOpen struct {
+	Bank uint8
+}
+
+func (m *BankOpen) encode(e *encoder) {
+	e.u8(m.Bank)
+}
+
+func (m *BankOpen) decode(d *decoder) {
+	m.Bank = d.u8()
+}
+
+// MessageID returns MsgBankOpen.
+func (*BankOpen) MessageID() MsgID { return MsgBankOpen }
+
+// Take up to qty of the item in a bank slot into your inventory (as many as fit). The bank must be
+// open, and item_id must be what the client shows in that slot. "All" is qty 2147483647.
+type BankWithdraw struct {
+	Slot   uint16
+	ItemID string
+	Qty    uint32
+}
+
+func (m *BankWithdraw) encode(e *encoder) {
+	e.u16(m.Slot)
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *BankWithdraw) decode(d *decoder) {
+	m.Slot = d.u16()
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+}
+
+// MessageID returns MsgBankWithdraw.
+func (*BankWithdraw) MessageID() MsgID { return MsgBankWithdraw }
+
+// Put up to qty of the item in an inventory slot into your bank: that slot first, then other slots
+// holding the same item. The bank must be open. "All" is qty 2147483647.
+type BankDeposit struct {
+	Slot   uint8
+	ItemID string
+	Qty    uint32
+}
+
+func (m *BankDeposit) encode(e *encoder) {
+	e.u8(m.Slot)
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *BankDeposit) decode(d *decoder) {
+	m.Slot = d.u8()
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+}
+
+// MessageID returns MsgBankDeposit.
+func (*BankDeposit) MessageID() MsgID { return MsgBankDeposit }
+
+// Put everything in your inventory, or everything you're wearing, into your bank (as much as fits).
+type BankDepositAll struct {
+	Container ItemContainer
+}
+
+func (m *BankDepositAll) encode(e *encoder) {
+	e.enum(uint8(m.Container), itemContainerCount)
+}
+
+func (m *BankDepositAll) decode(d *decoder) {
+	m.Container = ItemContainer(d.enum(itemContainerCount))
+}
+
+// MessageID returns MsgBankDepositAll.
+func (*BankDepositAll) MessageID() MsgID { return MsgBankDepositAll }
+
+// Pick up an item on the ground (one you can see). The server walks you there, and takes it once
+// you're in reach if your inventory has room. Clicking to walk anywhere else cancels it.
+type GroundTake struct {
+	Entity uint32
+}
+
+func (m *GroundTake) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *GroundTake) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgGroundTake.
+func (*GroundTake) MessageID() MsgID { return MsgGroundTake }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -978,6 +1163,96 @@ func (m *WornChanged) decode(d *decoder) {
 
 // MessageID returns MsgWornChanged.
 func (*WornChanged) MessageID() MsgID { return MsgWornChanged }
+
+// Your bank is open: every filled slot, from 0. The client shows the bank panel.
+type BankOpened struct {
+	Slots []BankSlot
+}
+
+func (m *BankOpened) encode(e *encoder) {
+	if e.listLen(len(m.Slots), 400) {
+		for i := range m.Slots {
+			m.Slots[i].encode(e)
+		}
+	}
+}
+
+func (m *BankOpened) decode(d *decoder) {
+	if n := d.listLen(400); n > 0 {
+		m.Slots = make([]BankSlot, n)
+		for i := range m.Slots {
+			m.Slots[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgBankOpened.
+func (*BankOpened) MessageID() MsgID { return MsgBankOpened }
+
+// Bank slots that changed while it's open (an emptied slot has an empty item_id).
+type BankChanged struct {
+	Slots []BankSlot
+}
+
+func (m *BankChanged) encode(e *encoder) {
+	if e.listLen(len(m.Slots), 400) {
+		for i := range m.Slots {
+			m.Slots[i].encode(e)
+		}
+	}
+}
+
+func (m *BankChanged) decode(d *decoder) {
+	if n := d.listLen(400); n > 0 {
+		m.Slots = make([]BankSlot, n)
+		for i := range m.Slots {
+			m.Slots[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgBankChanged.
+func (*BankChanged) MessageID() MsgID { return MsgBankChanged }
+
+// Your bank closed (you walked away from it). The client hides the bank panel.
+type BankClosed struct {
+}
+
+func (*BankClosed) encode(e *encoder) {
+}
+
+func (*BankClosed) decode(d *decoder) {
+}
+
+// MessageID returns MsgBankClosed.
+func (*BankClosed) MessageID() MsgID { return MsgBankClosed }
+
+// An item on the ground came into view. Only its owner sees it (for now: the player who dropped it,
+// or who did the most damage to the creature that dropped it). entity_leave removes it, when it's
+// picked up, disappears, or goes out of view.
+type GroundItem struct {
+	Entity   uint32
+	ItemID   string
+	Qty      uint32
+	Position Pos
+}
+
+func (m *GroundItem) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+	e.pos(m.Position)
+}
+
+func (m *GroundItem) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+	m.Position = d.pos()
+}
+
+// MessageID returns MsgGroundItem.
+func (*GroundItem) MessageID() MsgID { return MsgGroundItem }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

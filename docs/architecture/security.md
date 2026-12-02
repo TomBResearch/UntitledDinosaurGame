@@ -10,7 +10,8 @@ The server decides everything that matters. The client sends **intents**, and th
 | `interact` and `attack` | The target exists and is visible to you. You walk into reach first, and the action only happens once you're in reach and have line of sight (ranged and Voodoo). |
 | `ability` | You know the ability and it's off cooldown. Dash distance is the server's own number, clamped by a navmesh raycast. |
 | `item_action` and `item_move` | Rate limit (10 a second, shared), the slot exists and really holds the item the client named, the item's data offers that option, and you meet the requirements and have room. Only the item module changes a container ([world-server.md](world-server.md#items)). |
-| `bank_action` | You're near a bank, and the amounts are positive and no more than you hold. |
+| `bank_open`, `bank_withdraw`, `bank_deposit`, `bank_deposit_all` **(M2)** | Rate limit (shared with the item intents). The bank exists in the region; you walk to it, and it opens only once you're within reach. The others need it open (walking anywhere closes it, and reach is checked again), the slot really holds the item the client named, and the amount is at least 1 (more than you hold means all of it). Only the item module moves items ([world-server.md](world-server.md#the-bank)). |
+| `ground_take` **(M2)** | Rate limit (shared). The item exists and is yours (anyone else's, or something that isn't an item, is invalid); you walk to it, and take it once you're within reach, if your inventory has room. |
 | `chat_say` | Rate limit (over it is invalid), cleaned of control and invisible characters, at most 120 characters (over it is invalid), not muted, then the word filter. See [world-server.md](world-server.md#local-chat). |
 
 **Rule:** if an intent is invalid, drop it, count it in a metric, and never crash or answer with details. If invalid intents keep coming (more than 50 a minute), disconnect the player and log it.
@@ -49,8 +50,8 @@ Every security-relevant change comes with negative tests:
 - A banned account can't get a join ticket.
 - An account can't have two characters online at the same time (`internal/world/persist_test.go`, `internal/persist/persisttest`, and against Postgres in the slow lane).
 - The worlds' database role can't read or change anything a world doesn't need (`TestTheWorldRoleIsRestricted`, slow lane).
-- An action on an out-of-range target, a missing item, or a slot the player doesn't own changes nothing (items: `TestInvalidItemIntentsChangeNothing` in `server/internal/region/items_test.go`).
-- The item invariant test: random action sequences never create or destroy items except through sources and sinks (`TestItemInvariant` and `FuzzItemInvariant` in `server/internal/item`).
+- An action on an out-of-range target, a missing item, or a slot the player doesn't own changes nothing (items: `TestInvalidItemIntentsChangeNothing` in `server/internal/region/items_test.go`; the bank: `TestBadBankIntentsChangeNothing` in `bank_test.go`; someone else's ground item: `TestDroppedItemsAreSeenOnlyByTheirOwner` in `ground_test.go`).
+- The item invariant test: random action sequences on a holder, its bank and the ground never create or destroy items except through sources and sinks (`TestItemInvariant` and `FuzzItemInvariant` in `server/internal/item`).
 - Each staff action: every lower rank is refused.
 - Chat: a line over the rate limit or over 120 characters is dropped and counted as invalid; a muted player's line reaches nobody; control, bidi and zero-width characters never reach other players (`server/internal/region/chat_test.go`).
 - The deletion hook: a wrong or missing service key is refused, it answers `204` for an unknown account, it's idempotent, and characters are gone afterwards (`server/internal/api/internal_test.go`, `internal/joine2e/deletion_test.go`). It can't be reached through Caddy (`routing_test.go`, and `tools/deploy.sh` from outside).

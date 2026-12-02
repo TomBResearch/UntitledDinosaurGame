@@ -97,6 +97,9 @@ type Input struct {
 	// which the region copies. Nil: nothing, and a saved character's items are then left as they are
 	// in the database rather than saved.
 	Items *item.Holder
+	// InputJoin: the player's bank, as loaded (empty for a new character or a dev player), which the
+	// region now owns. Nil: an empty bank that's never saved, leaving the database's as it is.
+	Bank *item.Bank
 }
 
 // Saver takes character saves off the tick (persist.Saver). Enqueue must never block or wait for the
@@ -148,6 +151,13 @@ type Config struct {
 	// system_message(idle_warning).
 	IdleTicks, IdleWarnTicks uint32
 
+	// Reach (metres, data/progression.json interact.reach_m): how close a player must be to use a bank
+	// or pick up an item. Players walk up to it first (interact.go).
+	Reach float64
+	// GroundTicks (data/progression.json ground_items.visible_s): how long an item lies on the ground,
+	// seen only by its owner, before it disappears.
+	GroundTicks uint32
+
 	// Skills is the skill list and XP curve (data/skills.json, data/progression.json). Required.
 	Skills *skills.Catalog
 	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
@@ -187,6 +197,8 @@ func ConfigFor(c *content.Content) Config {
 	cfg.IdleTicks = uint32(c.Progression.Session.IdleLogoutS * hz)
 	cfg.IdleWarnTicks = uint32(c.Progression.Session.IdleWarningS * hz)
 	cfg.Skills = c.SkillSet
+	cfg.Reach = c.Progression.Interact.ReachM
+	cfg.GroundTicks = uint32(c.Progression.GroundItems.VisibleS * hz)
 	return cfg
 }
 
@@ -200,9 +212,14 @@ type Stats struct {
 	ChatEmpty, ChatMuted uint64
 	// Chat lines sent, and how many of them had a word masked. Never the text itself.
 	ChatSent, ChatFiltered uint64
-	// Item intents (item_action, item_move): over the rate limit or invalid (both counted as invalid
-	// intents), refused (fair, but against the rules just then: the player is told), and done.
+	// Item intents (item_action, item_move, the bank's and ground_take): over the rate limit or
+	// invalid (both counted as invalid intents), refused (fair, but against the rules just then: the
+	// player is told), and done.
 	ItemRateLimited, ItemInvalid, ItemRefused, ItemDone uint64
+	// Banks opened, and deposits and withdrawals done.
+	BankOpens, BankMoves uint64
+	// Ground items: dropped by players, spawned as loot, picked up, and expired.
+	ItemsDropped, ItemsLooted, ItemsTaken, ItemsExpired uint64
 	// Players dropped by the region.
 	Misbehaving, TooSlow, Idle uint64
 	// Saves handed to the Saver.
@@ -226,6 +243,7 @@ type Region struct {
 	ticksPerMinute int64
 	spawns         []navmesh.Vec3
 	nextSpawn      int
+	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
 
 	ents     []entity // by index
 	free     []uint32 // free indices, reused last-in first-out
@@ -235,6 +253,8 @@ type Region struct {
 	pending  []EntityID // players with a move_to to start this tick, in arrival order
 	overflow []EntityID // players whose Deliver failed in this tick's flush
 	idle     []EntityID // players to log out for being idle this tick
+	expired  []EntityID // ground items that disappear this tick
+	landing  []landing  // ground items to place this tick (ground.go)
 	pathBuf  []navmesh.Vec3
 	scratch  []byte // one encoded message, appended to every player who should get it
 
@@ -253,6 +273,12 @@ type Region struct {
 	mSkills  proto.Skills
 	mXP      proto.XPGained
 	mLevel   proto.LevelUp
+	mGround  proto.GroundItem
+
+	mBankOpened  proto.BankOpened
+	mBankChanged proto.BankChanged
+	mBankSlots   []proto.BankSlot
+	bankDirty    []int
 
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer
@@ -279,6 +305,8 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 			rf.ID, cfg.ChatRadius, cfg.ViewRadius-cfg.CellSize*math.Sqrt2)
 	case cfg.Skills == nil:
 		return nil, fmt.Errorf("region %s: no skills", rf.ID)
+	case !(cfg.Reach > 0) || cfg.GroundTicks == 0:
+		return nil, fmt.Errorf("region %s: reach and ground item time must be above 0", rf.ID)
 	case len(rf.PlayerSpawns) == 0:
 		return nil, fmt.Errorf("region %s: no player spawns", rf.ID)
 	case cfg.IdleTicks > 0 && (cfg.IdleWarnTicks == 0 || cfg.IdleWarnTicks >= cfg.IdleTicks || cfg.IdleWarnTicks/uint32(cfg.TickHz) > math.MaxUint16):
@@ -300,6 +328,13 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 			return nil, fmt.Errorf("region %s: spawn %v is off the navmesh", rf.ID, s)
 		}
 		r.spawns = append(r.spawns, dequantise(quantise(loc.Pos)))
+	}
+	for _, b := range rf.Banks {
+		loc, ok := rf.Mesh.ClosestPoint(b, cfg.Paths.SnapRadius)
+		if !ok {
+			return nil, fmt.Errorf("region %s: bank %v is off the navmesh", rf.ID, b)
+		}
+		r.banks = append(r.banks, dequantise(quantise(loc.Pos)))
 	}
 	r.grid = newGrid(rf.Mesh, cfg.CellSize, cfg.ViewRadius)
 	r.clock.interval.Store(int64(1e9 / cfg.TickHz))
@@ -328,6 +363,7 @@ func (r *Region) Step() {
 	r.drainInbox()
 	r.startPaths()
 	r.advance()
+	r.placeGround()
 	r.timers()
 	r.updateInterest()
 	r.flush()
@@ -384,6 +420,12 @@ func (r *Region) join(in Input) {
 	e.session = in.Session
 	e.client = in.Client
 	e.character, e.lease = in.Character, in.Lease
+	e.key = ownerKey(in)
+	e.bank, e.hasBank = in.Bank, in.Bank != nil
+	if e.bank == nil {
+		e.bank = &item.Bank{}
+	}
+	e.savedBank = e.bank.Version()
 	e.hp = in.HP
 	e.skills = skills.NewSet(r.cfg.Skills)
 	if in.Character == "" {
@@ -454,7 +496,8 @@ func (r *Region) save(e *entity, release bool) {
 		return
 	}
 	pos := quantise(e.pos)
-	if !release && pos == e.savedPos && e.hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems {
+	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
+	if !release && pos == e.savedPos && e.hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged {
 		return
 	}
 	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: e.hp, Release: release}
@@ -464,7 +507,10 @@ func (r *Region) save(e *entity, release bool) {
 	if e.hasItems {
 		sv.Items = e.items.Marshal()
 	}
-	e.savedPos, e.savedHP, e.xpChanged, e.savedItems = pos, e.hp, false, e.items.Version()
+	if bankChanged {
+		sv.Bank = e.bank.Marshal()
+	}
+	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, e.hp, false, e.items.Version(), e.bank.Version()
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }
@@ -473,6 +519,9 @@ func (r *Region) save(e *entity, release bool) {
 func (r *Region) timers() {
 	for i := range r.ents {
 		e := &r.ents[i]
+		if e.id != 0 && e.kind == proto.EntityKindGroundItem && r.tick >= e.expires {
+			r.expired = append(r.expired, e.id)
+		}
 		if e.id == 0 || e.kind != proto.EntityKindPlayer {
 			continue
 		}
@@ -500,6 +549,12 @@ func (r *Region) timers() {
 		}
 	}
 	r.idle = r.idle[:0]
+	for _, id := range r.expired {
+		if g := r.get(id); g != nil {
+			r.expireGround(g)
+		}
+	}
+	r.expired = r.expired[:0]
 }
 
 // Stop ends the region's simulation: it handles whatever is left in the inbox (players who just
@@ -552,10 +607,15 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 			r.pending = append(r.pending, e.id)
 		}
 		e.moveTarget = target
+		e.goal = goal{} // walking somewhere else cancels walking up to something
 	case *proto.ChatSay:
 		r.chat(e, m)
 	case *proto.ItemAction, *proto.ItemMove:
 		r.itemIntent(e, m)
+	case *proto.BankOpen, *proto.BankWithdraw, *proto.BankDeposit, *proto.BankDepositAll:
+		r.bankIntent(e, m)
+	case *proto.GroundTake:
+		r.groundIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -647,6 +707,11 @@ func (r *Region) broadcast(e *entity, msg proto.Message) {
 
 // sendEnter tells player to about entity e, with its full current state.
 func (r *Region) sendEnter(to, e *entity) {
+	if e.kind == proto.EntityKindGroundItem {
+		r.mGround = proto.GroundItem{Entity: uint32(e.id), ItemID: e.ground.Def.ID, Qty: uint32(e.ground.Qty), Position: quantise(e.pos)}
+		to.out = mustAppend(to.out, &r.mGround)
+		return
+	}
 	r.mEnter = proto.EntityEnter{
 		Entity:   uint32(e.id),
 		Kind:     e.kind,

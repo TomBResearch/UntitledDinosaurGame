@@ -47,6 +47,14 @@ type Progression struct {
 	Server struct {
 		TickHz int `json:"tick_hz"`
 	} `json:"server"`
+	Interact struct {
+		// ReachM: how close (metres, 3D) a player must be to use a bank or pick up a ground item.
+		ReachM float64 `json:"reach_m"`
+	} `json:"interact"`
+	GroundItems struct {
+		// VisibleS: how long an item on the ground lasts, seen only by its owner, before it disappears.
+		VisibleS int `json:"visible_s"`
+	} `json:"ground_items"`
 }
 
 // Skill is one entry in data/skills.json.
@@ -143,6 +151,12 @@ func Load(dir string) (*Content, error) {
 	}
 	if n := p.Chat.MaxChars; n < 1 || n > MaxChatChars {
 		problems = append(problems, fmt.Errorf("progression.json: chat.max_chars must be 1..%d, got %d", MaxChatChars, n))
+	}
+	if r := p.Interact.ReachM; !(r >= 0.5 && r <= 5) {
+		problems = append(problems, fmt.Errorf("progression.json: interact.reach_m must be 0.5..5, got %v", r))
+	}
+	if v := p.GroundItems.VisibleS; v < 10 || v > 3600 {
+		problems = append(problems, fmt.Errorf("progression.json: ground_items.visible_s must be 10..3600, got %d", v))
 	}
 	if s := p.Session; s.IdleLogoutS < 60 || s.IdleLogoutS > 4*3600 {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_logout_s must be 60..14400, got %d", s.IdleLogoutS))

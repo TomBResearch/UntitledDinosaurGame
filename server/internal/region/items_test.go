@@ -20,6 +20,7 @@ func itemCatalog(t *testing.T) *item.Catalog {
 				Equip: &item.EquipFile{Slot: "legs"}},
 			{ID: "shells", Name: "Shells", Examine: "x", Stackable: true, Options: []string{"drop", "examine"}},
 			{ID: "pebble", Name: "Pebble", Examine: "x", Options: []string{"examine"}},
+			{ID: "flint", Name: "Flint", Examine: "x", Options: []string{"drop", "examine"}},
 			{ID: "skull_helm", Name: "Skull helm", Examine: "x", Options: []string{"equip", "examine"},
 				Equip: &item.EquipFile{Slot: "head", Requirements: map[string]int{"defence": 5}}},
 		},
@@ -171,8 +172,6 @@ func TestRefusedItemActions(t *testing.T) {
 			t.Fatalf("%s: a refusal changed the inventory", what)
 		}
 	}
-	h.itemAction(1, proto.ItemContainerInventory, 0, "shells", proto.ItemOptionDrop)
-	expect("drop", proto.ItemRefused{Reason: proto.ItemRefusalCantDropYet})
 	h.itemAction(1, proto.ItemContainerInventory, 2, "skull_helm", proto.ItemOptionEquip)
 	expect("level", proto.ItemRefused{Reason: proto.ItemRefusalLevelTooLow, Skill: "defence", Level: 5})
 
@@ -184,7 +183,7 @@ func TestRefusedItemActions(t *testing.T) {
 	e.items.TakeDirty()
 	h.itemAction(1, proto.ItemContainerEquipment, uint8(proto.EquipSlotLegs), "pelt_loincloth", proto.ItemOptionRemove)
 	expect("full", proto.ItemRefused{Reason: proto.ItemRefusalNoRoom})
-	if h.r.Stats.ItemRefused != 3 || h.r.Stats.ItemInvalid != 0 {
+	if h.r.Stats.ItemRefused != 2 || h.r.Stats.ItemInvalid != 0 {
 		t.Fatalf("stats %+v", h.r.Stats)
 	}
 	if e.items.Equipped(item.Legs).Empty() {

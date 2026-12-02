@@ -32,6 +32,10 @@ const (
 	ReasonDev
 	// ReasonTest: tests only.
 	ReasonTest
+	// ReasonLoot: a creature's drop, spawned on the ground (M3).
+	ReasonLoot
+	// ReasonExpired: a ground item disappeared, unclaimed.
+	ReasonExpired
 )
 
 func (r Reason) String() string {
@@ -42,6 +46,10 @@ func (r Reason) String() string {
 		return "dev"
 	case ReasonTest:
 		return "test"
+	case ReasonLoot:
+		return "loot"
+	case ReasonExpired:
+		return "expired"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }
@@ -81,7 +89,7 @@ func (e *LevelError) Error() string {
 // Refused reports whether err is a refusal (as opposed to an invalid operation).
 func Refused(err error) bool {
 	var le *LevelError
-	return errors.Is(err, ErrNoRoom) || errors.As(err, &le)
+	return errors.Is(err, ErrNoRoom) || errors.Is(err, ErrBankFull) || errors.As(err, &le)
 }
 
 func invalid(format string, args ...any) error {
@@ -93,8 +101,9 @@ type containers struct {
 	equip [NumSlots]Stack
 }
 
-// Holder is one player's inventory and equipment. The zero Holder is empty. It's a plain value with
-// no pointers except to the shared, read-only Defs, so copying one copies the items.
+// Holder is one player's inventory and equipment (their bank is a Bank, which deposits and
+// withdrawals change together with it). The zero Holder is empty. It's a plain value with no
+// pointers except to the shared, read-only Defs, so copying one copies the items.
 type Holder struct {
 	containers
 	// Slots changed since TakeDirty: bit i of dirtyInv is inventory slot i, bit s of dirtyEquip is

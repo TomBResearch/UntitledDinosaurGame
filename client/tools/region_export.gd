@@ -39,6 +39,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 	var resource_nodes: Array[Dictionary] = []
 	var exits: Array[Dictionary] = []
 	var entry_points: Array[Dictionary] = []
+	var banks: Array[Dictionary] = []
 	var nav_regions: Array[NavigationRegion3D] = []
 	var entry_ids := {}
 
@@ -71,6 +72,9 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 				"pos": vec3(region_transform(res_node, root).origin),
 				"node_id": res_node.node_id,
 			})
+		elif node is BankMarker:
+			var xf_bank := region_transform(node as Node3D, root)
+			banks.append({"pos": vec3(xf_bank.origin), "yaw": yaw_of(xf_bank.basis)})
 		elif node is EntryPoint:
 			var entry := node as EntryPoint
 			if entry.entry_id == "":
@@ -102,6 +106,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 		"navmesh": navmesh,
 		"player_spawns": player_spawns,
 		"respawn_points": respawn_points,
+		"banks": banks,
 		"creature_spawns": creature_spawns,
 		"resource_nodes": resource_nodes,
 		"exits": exits,

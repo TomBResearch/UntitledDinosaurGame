@@ -38,6 +38,16 @@ func TestANewCharacterStartsInTheStartingKitAndIsSavedWithIt(t *testing.T) {
 
 func saveItems(t *testing.T, store *persist.MemStore, items string) {
 	t.Helper()
+	saveItemsAndBank(t, store, items, "")
+}
+
+// saveItemsAndBank saves a character's items, and its bank unless bank is "".
+func saveItemsAndBank(t *testing.T, store *persist.MemStore, items, bank string) {
+	t.Helper()
+	var b []byte
+	if bank != "" {
+		b = []byte(bank)
+	}
 	ctx := context.Background()
 	lease := persist.NewLease()
 	if _, err := store.Claim(ctx, persist.Claim{AccountID: ticketAccount, CharacterID: ticketCharacter, World: 1, Lease: lease,
@@ -45,7 +55,7 @@ func saveItems(t *testing.T, store *persist.MemStore, items string) {
 		t.Fatal(err)
 	}
 	if _, err := store.Write(ctx, 1, []persist.Save{{CharacterID: ticketCharacter, Lease: lease, Region: "test_greybox",
-		HP: persist.HPFull, Items: []byte(items), Release: true}}, ticketNow.Add(-time.Hour), ticketNow); err != nil {
+		HP: persist.HPFull, Items: []byte(items), Bank: b, Release: true}}, ticketNow.Add(-time.Hour), ticketNow); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,6 +94,41 @@ func TestUnloadableItemsRefuseTheJoin(t *testing.T) {
 	row := w.waitRow(ctx, ticketCharacter, "the lease given back", func(r persist.MemCharacter) bool { return r.World == 0 })
 	if string(row.Items) != `{"inventory":[{"slot":0,"item":"removed_item","qty":1}],"equipment":[]}` {
 		t.Fatalf("the saved items changed: %s", row.Items)
+	}
+}
+
+// A bank the world can't load exactly refuses the join in the same way.
+func TestAnUnloadableBankRefusesTheJoin(t *testing.T) {
+	store := persist.NewMemStore()
+	store.AddCharacter(ticketAccount, ticketCharacter)
+	bank := `{"slots":[{"item":"removed_item","qty":3}]}`
+	saveItemsAndBank(t, store, `{"inventory":[],"equipment":[]}`, bank)
+	w := ticketWorldWith(t, store, nil)
+	ctx := testCtx(t)
+	c := w.dial(ctx, "/w/1")
+	send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
+	expectKick(t, ctx, c, proto.KickReasonUnavailable)
+	row := w.waitRow(ctx, ticketCharacter, "the lease given back", func(r persist.MemCharacter) bool { return r.World == 0 })
+	if string(row.Bank) != bank {
+		t.Fatalf("the saved bank changed: %s", row.Bank)
+	}
+}
+
+// A saved bank loads, and playing without using it leaves it as it was.
+func TestASavedBankIsKept(t *testing.T) {
+	store := persist.NewMemStore()
+	store.AddCharacter(ticketAccount, ticketCharacter)
+	bank := `{"slots":[{"item":"shells","qty":40}]}`
+	saveItemsAndBank(t, store, `{"inventory":[],"equipment":[]}`, bank)
+	w := ticketWorldWith(t, store, nil)
+	ctx := testCtx(t)
+	c := w.dial(ctx, "/w/1")
+	send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
+	readUntil[*proto.EntityEnter](t, ctx, c)
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	row := w.waitRow(ctx, ticketCharacter, "the save on leaving", func(r persist.MemCharacter) bool { return r.World == 0 })
+	if string(row.Bank) != bank {
+		t.Fatalf("the bank became %s", row.Bank)
 	}
 }
 

@@ -221,6 +221,17 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 			}
 		}
 		join.Items = &h
+		bank := &item.Bank{}
+		if c.Bank != nil {
+			if bank, err = cat.LoadBank(c.Bank); err != nil {
+				// The same: never lose what's in the bank.
+				s.srv.log.Error("loading a character's bank failed", "character", who.characterID, "err", err)
+				s.srv.cfg.Saver.Enqueue(persist.Save{CharacterID: who.characterID, Lease: lease, Release: true, LeaseOnly: true})
+				s.end(endKick, proto.KickReasonUnavailable)
+				return false
+			}
+		}
+		join.Bank = bank
 	}
 	s.character, s.lease = who.characterID, lease
 	join.Character, join.Lease, join.HP, join.XP = who.characterID, lease, c.HP, c.XP

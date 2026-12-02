@@ -8,7 +8,7 @@
 - Right-click options come from the item's data: use, eat, equip, drop, examine, and "use on" another item or a station. A left click does the first option, but never drops: an item whose first option is Drop is examined instead. (M2 has equip, drop and examine.)
 - Drag an item onto another inventory slot to move it there; it swaps with whatever is there.
 - A new character starts wearing the pelt loincloth, with nothing in the inventory (`data/items.json` `start`).
-- **Until ground items arrive** (the next M2 task), Drop is refused with "You can't drop things yet", so nothing can be thrown away by mistake.
+- **Drop** puts the whole stack on the ground where you stand ([below](#drops-and-ground-items)).
 
 ## Equipment slots
 
@@ -23,15 +23,21 @@ A two-handed weapon takes both hands. Each slot's bonuses add up ([combat.md](co
 
 ## Bank
 
-- Found at camps in safe areas (a "Stash Cave").
+- Found at camps in safe areas (a "Stash Cave"). The test region has one near the spawn.
+- **Using one:** click it and you walk up to it; it opens when you're within reach (`data/progression.json` `interact.reach_m`, 2 m). Walking anywhere closes it.
 - **400 slots to start**, and everything stacks in the bank. Tabs and search come later.
-- Deposit, withdraw (1, 5, 10, X or all), and deposit all of your inventory or equipment.
+- The bank has **no gaps**: a new item goes after the last one, and taking the last of an item moves the ones after it down a slot. (Rearranging, tabs and placeholders come later.)
+- Deposit, withdraw (1, 5, 10, X or all), and deposit all of your inventory or equipment. One amount setting (the buttons under the bank) applies to both: a left click on a bank item withdraws that many, a left click on an inventory item deposits that many, and right click offers every amount.
+- **As many as fit:** a withdrawal takes as many as the inventory has room for, and a deposit puts in as many as the bank has room for. If only some fit, they move and you're told there wasn't room for the rest; if none fit, nothing happens and you're told. Depositing an item that doesn't stack takes it from every inventory slot holding it, starting with the one clicked. *(Proposed in the bank task, 2026-12-02; to confirm with the owner.)*
 - A deposit or withdrawal saves the character straight away ([world-server.md](../architecture/world-server.md#saving-characters)).
 
 ## Drops and ground items
 
 - When a creature dies, its drop table is rolled ([content-pipeline.md](../architecture/content-pipeline.md#content-data-data)). Every item lands on the ground where it died.
 - **First build:** drops are visible only to the player who did the most damage, for 120 s, and then they disappear. Items you drop yourself are also visible only to you. This prevents loot stealing, and stops dropped items becoming a way to trade before trading exists. Decided on 2026-11-23; revisit when trading arrives.
+- **Dropping** puts the whole stack in the inventory slot on the ground where you stand, as one ground item. The time (120 s) is `data/progression.json` `ground_items.visible_s`.
+- **Picking up:** click the item (or Take on its menu) and you walk to it; you pick it up when you're within reach, all of it, if your inventory has room. If it disappeared on the way, or you couldn't reach it, you're told.
+- **Ground items aren't saved:** a world restart (or a crash) loses whatever was on the ground. Logging out and back in within the 120 s doesn't: they're still yours, and you see them again.
 - **Rare drops** (1/100 or rarer) get an announcement in your chat and an audit row.
 
 ## Trading and the marketplace

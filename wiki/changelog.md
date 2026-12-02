@@ -1,7 +1,7 @@
 ---
 title: Changelog
 status: draft
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Changelog
@@ -10,6 +10,8 @@ What's changed in each update, newest first.
 
 ## In development
 
+- You have a bank: click a Stash Cave to walk up and open it. It holds 400 kinds of item, everything stacks in it, and you can put things in or take them out 1, 5, 10, any amount or all at a time, or put in everything you carry or wear at once. It's saved as soon as you use it. See [The bank](bank.md).
+- You can drop items. Only you see what you drop, and it disappears after 2 minutes; click it to walk over and pick it up. See [The bank](bank.md#dropping-things).
 - You have an inventory (30 spaces) and equipment. Wear and take off your pelt loincloth, move items around, and examine them; everything is saved with your character. Shells, the game's money, stack in one space. See [Inventory and equipment](inventory-and-equipment.md).
 - Your characters now have skills: press the Skills button to see every skill's level, your XP on hover, and your total level. Earning XP shows a "+XP" note, and reaching a level is announced in the chat box. Nothing gives XP yet: gathering skills come next. See [Levels and XP](levels-and-xp.md#seeing-your-skills).
 - Deleting your Untitled Games account deletes your characters in this game too. See [Characters](characters.md#deleting-your-account).

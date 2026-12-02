@@ -58,6 +58,16 @@ type entity struct {
 	worn  []string
 	// hasItems: the items were loaded at join, so saves write them.
 	hasItems bool
+	// bank is the player's bank (never nil for a player; empty if none was loaded), and hasBank says
+	// it was loaded at join, so saves write it. bankOpen: it's open, at r.banks[bankAt].
+	bank     *item.Bank
+	hasBank  bool
+	bankOpen bool
+	bankAt   int
+	// key is who the player is for owning ground items (ownerKey). goal is what they're walking to,
+	// to use when they get there (interact.go).
+	key  string
+	goal goal
 	// role is the account role shown as a chat badge, from the join ticket (normal for dev tickets).
 	role proto.Role
 	// look is the character's appearance from the join ticket, shared read-only; nil for dev players.
@@ -71,6 +81,7 @@ type entity struct {
 	hp, savedHP      int32
 	savedPos         proto.Pos
 	savedItems       uint64 // items.Version() when last saved
+	savedBank        uint64 // bank.Version() when last saved
 	nextSave         uint32
 	// skills is the player's XP and levels (grant with Region.grantXP). xpChanged: since the last save.
 	skills    skills.Set
@@ -78,6 +89,11 @@ type entity struct {
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool
+
+	// Ground items only: the stack lying there, its owner's key, and the tick it disappears.
+	ground  item.Stack
+	owner   string
+	expires uint32
 }
 
 // alloc takes a free slot (or a new one) and gives it a fresh id.
