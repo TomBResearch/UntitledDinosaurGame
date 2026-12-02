@@ -340,8 +340,9 @@ func TestRejectsBadNodes(t *testing.T) {
 func TestRejectsDuplicateNodesAcrossFiles(t *testing.T) {
 	dir := copyData(t)
 	write(t, dir, "nodes/more.json", read(t, dir, "nodes/lumberjacking.json"))
-	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "duplicate node id") {
-		t.Fatalf("expected a duplicate node error, got %v", err)
+	_, err := Load(dir)
+	if err == nil || !strings.Contains(err.Error(), "duplicate node id") || !strings.Contains(err.Error(), "named after its skill") {
+		t.Fatalf("expected duplicate node and file name errors, got %v", err)
 	}
 }
 

@@ -2,7 +2,7 @@ class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view, your camera and the click marker, plus a
 ## HUD with connection status, the chat box, the inventory, equipment and skills panels, and XP
-## drops. It sends intents (move_to, chat_say, item_action, item_move) and draws what the server
+## drops. It sends intents (move_to, gather, chat_say, item_action, item_move) and draws what the server
 ## sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
@@ -26,6 +26,9 @@ const DEMO_MIN_S := 2.5
 const DEMO_MAX_S := 5.0
 const DEMO_RADIUS_M := 9.0
 const SCREENSHOT_EVERY_S := 2.0
+## A node menu entry: gather from it (what a left click does), or examine it.
+const NODE_GATHER := 0
+const NODE_EXAMINE := 1
 
 var options: LaunchOptions = null
 var net: NetClient = null
@@ -47,6 +50,9 @@ var skills: PlayerSkills = null
 var _rng := RandomNumberGenerator.new()
 ## Your inventory and equipment, as the server sent them.
 var items := PlayerItems.new()
+## The right-click menu for a resource node, and the node it's open for.
+var _node_menu := PopupMenu.new()
+var _menu_node: int = 0
 
 @onready var _entities: EntityManager = $Entities
 @onready var _camera: OrbitCamera = $CameraRig
@@ -81,6 +87,8 @@ func _ready() -> void:
 	_skills_tab.toggled.connect(_on_tab_toggled.bind(_skills_tab))
 	skills = PlayerSkills.load_default()
 	_skills_panel.bind(skills)
+	_node_menu.id_pressed.connect(func(id: int) -> void: choose_node_option(_menu_node, id))
+	$Hud.add_child(_node_menu)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -104,6 +112,7 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.equipment_changed.connect(items.apply_equipment)
 	net.item_refused.connect(func(m: Proto.ItemRefused) -> void:
 		_chat.add_system(ChatLog.item_refused_text(m, ItemCatalog.shared())))
+	net.gather_message.connect(_on_gather_message)
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -275,28 +284,86 @@ func _on_tab_toggled(on: bool, tab: Button) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
-	if button == null or button.button_index != MOUSE_BUTTON_LEFT or not button.pressed:
+	if button == null or not button.pressed:
 		return
-	var hit: Variant = _pick_ground(button.position)
-	if hit != null:
-		click_ground(hit as Vector3)
-		get_viewport().set_input_as_handled()
+	if button.button_index != MOUSE_BUTTON_LEFT and button.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	var hit := _pick(button.position)
+	if hit.is_empty():
+		return
+	var collider: Object = hit["collider"]
+	var point: Vector3 = hit["position"]
+	var node := ResourceNodeView.entity_of(collider)
+	if button.button_index == MOUSE_BUTTON_RIGHT:
+		if node != 0:
+			open_node_menu(node, button.position)
+			get_viewport().set_input_as_handled()
+		return
+	if node != 0:
+		choose_node_option(node, NODE_GATHER)
+	else:
+		click_ground(point)
+	get_viewport().set_input_as_handled()
 
 
-## Raycasts from the camera through a screen point. Returns the ground point, or null.
-func _pick_ground(screen_point: Vector2) -> Variant:
+## Raycasts from the camera through a screen point, against the ground and node click shapes.
+## Returns the hit (position, collider), or {}.
+func _pick(screen_point: Vector2) -> Dictionary:
 	var cam := _camera.camera
 	var from := cam.project_ray_origin(screen_point)
 	var to := from + cam.project_ray_normal(screen_point) * CLICK_RAY_M
-	return _ray(from, to)
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
 
 
+## The first ground point straight down a ray (props and terrain only, not node click shapes).
 func _ray(from: Vector3, to: Vector3) -> Variant:
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return null
 	var point: Vector3 = hit["position"]
 	return point
+
+
+## Opens the right-click menu for a node in view: "Chop Fern tree", "Examine Fern tree", "Cancel".
+func open_node_menu(entity: int, at: Vector2) -> void:
+	var n := _entities.node_view(entity)
+	if n == null:
+		return
+	_menu_node = entity
+	_node_menu.clear()
+	var labels := NodeCatalog.shared().menu_labels(n.node_id)
+	for i in labels.size():
+		_node_menu.add_item(labels[i], i)
+	_node_menu.reset_size()
+	_node_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+## Does a node menu entry: gather sends the intent (the server walks you there and decides the
+## rest), examine shows the node's examine text without asking the server.
+func choose_node_option(entity: int, option: int) -> void:
+	var n := _entities.node_view(entity)
+	if n == null:
+		return
+	match option:
+		NODE_GATHER:
+			if net == null or net.state != NetClient.State.IN_WORLD:
+				return
+			_marker.clear()
+			var me := _entities.self_view
+			if me != null:
+				me.face_point(n.position)
+			net.send_gather(entity)
+		NODE_EXAMINE:
+			_chat.add_info(NodeCatalog.shared().examine_of(n.node_id))
+
+
+func _on_gather_message(m: Proto.GatherMessage) -> void:
+	_chat.add_system(ChatLog.gather_text(m, NodeCatalog.shared(), ItemCatalog.shared()))
+
+
+func entities() -> EntityManager:
+	return _entities
 
 
 ## Asks to walk to a ground point: shows the marker and turns to face it now, but only moves when

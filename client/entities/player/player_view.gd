@@ -11,6 +11,9 @@ const TURN_SPEED := 12.0
 const BOB_HEIGHT_M := 0.05
 const BOB_STRIDE_M := 0.9
 const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
+## The gathering animation: a lean forward and back, like a chop or a dig (cosmetic).
+const GATHER_SWING_S := 0.9
+const GATHER_LEAN_RAD := 0.35
 
 var entity_id: int = 0
 var is_self: bool = false
@@ -20,6 +23,9 @@ var blend := ErrorBlend.new()
 var _yaw: float = 0.0
 var _target_yaw: float = 0.0
 var _walked_m: float = 0.0
+## Whether the player is gathering (gather_started until gather_stopped), and for how long.
+var gathering: bool = false
+var _gather_s: float = 0.0
 
 @onready var _model: CavemanModel = $Model
 @onready var _label: Label3D = $Name
@@ -110,6 +116,21 @@ func face_point(point: Vector3) -> void:
 		_model.rotation.y = _yaw
 
 
+## Starts or stops the gathering animation, facing the node at target.
+func set_gathering(on: bool, target: Vector3) -> void:
+	gathering = on
+	_gather_s = 0.0
+	if on:
+		face_point(target)
+	elif _model != null:
+		_model.rotation.x = 0.0
+
+
+## The gathering lean at a time into the swing, in radians: 0 at the start of each swing.
+static func gather_lean(seconds: float) -> float:
+	return sin(fposmod(seconds, GATHER_SWING_S) / GATHER_SWING_S * TAU - PI / 2.0) * GATHER_LEAN_RAD / 2.0 + GATHER_LEAN_RAD / 2.0
+
+
 ## Moves the view to tick t. dt_ms is the real time since the last frame.
 func update_view(t: float, dt_ms: float) -> void:
 	blend.advance(dt_ms)
@@ -125,6 +146,9 @@ func update_view(t: float, dt_ms: float) -> void:
 	_yaw = lerp_angle(_yaw, _target_yaw, minf(TURN_SPEED * dt_ms / 1000.0, 1.0))
 	_model.rotation.y = _yaw
 	_model.position.y = absf(sin(_walked_m * PI / BOB_STRIDE_M)) * BOB_HEIGHT_M
+	if gathering:
+		_gather_s += dt_ms / 1000.0
+		_model.rotation.x = -gather_lean(_gather_s)
 	track.prune(t)
 
 

@@ -183,6 +183,9 @@ func NewCatalog(files []NamedFile, items *item.Catalog, sk *skills.Catalog, gath
 			problems = append(problems, fmt.Errorf("%s: "+format, append([]any{nf.Name}, args...)...))
 		}
 		f := nf.File
+		if nf.Name != "nodes/"+f.Skill+".json" {
+			bad("a nodes file is named after its skill: nodes/%s.json", f.Skill)
+		}
 		skill, ok := sk.Index(f.Skill)
 		if !ok || !gathering[f.Skill] {
 			bad("%q isn't a gathering skill", f.Skill)
