@@ -114,6 +114,33 @@ func hooks(db dbs) persisttest.Hooks {
 			}
 			return c.Online(now)
 		},
+		DeleteAccount: func(t *testing.T, acc string, _ ...string) {
+			if _, err := apiStore.DeleteAccount(context.Background(), acc, persisttest.T0); err != nil {
+				t.Fatal(err)
+			}
+		},
+		// Read as the API's user: the world can only add rows.
+		RareDrops: func(t *testing.T) []persisttest.RareRow {
+			rows, err := db.admin.Query(context.Background(), `SELECT character_id::text, item, qty, creature, region,
+				dropped_at, world_id FROM rare_drops ORDER BY id`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			var out []persisttest.RareRow
+			for rows.Next() {
+				var r persisttest.RareRow
+				if err := rows.Scan(&r.CharacterID, &r.Item, &r.Qty, &r.Creature, &r.Region, &r.At, &r.World); err != nil {
+					t.Fatal(err)
+				}
+				r.At = r.At.UTC()
+				out = append(out, r)
+			}
+			if err := rows.Err(); err != nil {
+				t.Fatal(err)
+			}
+			return out
+		},
 	}
 }
 
@@ -244,6 +271,11 @@ func TestTheWorldRoleIsRestricted(t *testing.T) {
 		"SELECT name FROM worlds",
 		"SELECT * FROM schema_migrations",
 		"CREATE TABLE sneaky (x int)",
+		"SELECT * FROM rare_drops",
+		"UPDATE rare_drops SET qty = 99",
+		"DELETE FROM rare_drops",
+		"INSERT INTO rare_drops (id, character_id, item, qty, creature, world_id, region, dropped_at) " +
+			"OVERRIDING SYSTEM VALUE VALUES (1, '" + id + "', 'x', 1, 'y', 1, 'r', now())",
 	}
 	for _, q := range refused {
 		_, err := db.world.Exec(ctx, q)

@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- Small raptors drop more than bones now: often shells, small teeth or flint, and once in a long while a rare **razor-sharp tooth**. Rare drops are announced in your chat box. See [Small raptor](small-raptor.md#drops).
 - You can fight! Small raptors live a short walk from where you start: click one to attack it with your new **Bone club**, watch the hits land, and pick up the bones it drops. Raptors leave you alone until you hit them, then fight back and chase you until they give up and go home. See [Combat](combat.md) and [Small raptor](small-raptor.md).
 - Every character now has a **Bone club**. Characters made before today get one the next time they log in with a free inventory space, and the chat box tells you.
 - You have health: 10 for every Hitpoints level. Everyone's Hitpoints now starts at level 10 (100 health), and characters made earlier were raised to it. Your health shows at the bottom right.

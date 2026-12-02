@@ -149,6 +149,14 @@ static func combat_text(note: Proto.CombatNote) -> String:
 	return "You can't attack that."
 
 
+## A rare drop: "Rare drop: Razor-sharp tooth!", or "Rare drop: 2 × Razor-sharp tooth!".
+static func rare_drop_text(id: String, qty: int, catalog: ItemCatalog) -> String:
+	var item := catalog.name_of(id)
+	if qty > 1:
+		item = "%d × %s" % [qty, item]
+	return "Rare drop: %s!" % item
+
+
 ## New starting gear: "You've been given some new starting gear: Bone club."
 static func kit_added_text(ids: Array[String], catalog: ItemCatalog) -> String:
 	var names := PackedStringArray()

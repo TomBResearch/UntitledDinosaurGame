@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x8780fc11
+const ProtocolHash uint32 = 0x4c3d76f6
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -72,6 +72,7 @@ const (
 	MsgCombatLevel      MsgID = 103
 	MsgCombatMessage    MsgID = 104
 	MsgKitAdded         MsgID = 105
+	MsgRareDrop         MsgID = 118
 )
 
 // String returns the message's schema name.
@@ -173,6 +174,8 @@ func (id MsgID) String() string {
 		return "combat_message"
 	case MsgKitAdded:
 		return "kit_added"
+	case MsgRareDrop:
+		return "rare_drop"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -276,6 +279,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 1, true
 	case MsgKitAdded:
 		return FromServer, 1471, true
+	case MsgRareDrop:
+		return FromServer, 54, true
 	}
 	return 0, 0, false
 }
@@ -378,6 +383,8 @@ func newMessage(id MsgID) Message {
 		return &CombatMessage{}
 	case MsgKitAdded:
 		return &KitAdded{}
+	case MsgRareDrop:
+		return &RareDrop{}
 	}
 	return nil
 }
@@ -1784,6 +1791,27 @@ func (m *KitAdded) decode(d *decoder) {
 
 // MessageID returns MsgKitAdded.
 func (*KitAdded) MessageID() MsgID { return MsgKitAdded }
+
+// A creature you killed dropped something rare (1 in 100 kills or rarer, docs/design/items-and-bank.md).
+// Sent only to you, as the drop lands; the client announces it in the chat box.
+type RareDrop struct {
+	// The item's id in data/items.json.
+	ItemID string
+	Qty    uint32
+}
+
+func (m *RareDrop) encode(e *encoder) {
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *RareDrop) decode(d *decoder) {
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+}
+
+// MessageID returns MsgRareDrop.
+func (*RareDrop) MessageID() MsgID { return MsgRareDrop }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

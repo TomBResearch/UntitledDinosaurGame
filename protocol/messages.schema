@@ -557,3 +557,11 @@ message combat_message = 104 server {
 message kit_added = 105 server {
   items: list<string<48>, 30>
 }
+
+# A creature you killed dropped something rare (1 in 100 kills or rarer, docs/design/items-and-bank.md).
+# Sent only to you, as the drop lands; the client announces it in the chat box.
+message rare_drop = 118 server {
+  # The item's id in data/items.json.
+  item_id: string<48>
+  qty: u32
+}

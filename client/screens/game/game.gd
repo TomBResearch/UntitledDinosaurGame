@@ -165,6 +165,8 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.combat_message.connect(func(m: Proto.CombatMessage) -> void: _chat.add_system(ChatLog.combat_text(m.note)))
 	net.kit_added.connect(func(m: Proto.KitAdded) -> void:
 		_chat.add_notice(ChatLog.kit_added_text(m.items, ItemCatalog.shared())))
+	net.rare_drop.connect(func(m: Proto.RareDrop) -> void:
+		_chat.add_notice(ChatLog.rare_drop_text(m.item_id, m.qty, ItemCatalog.shared())))
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform

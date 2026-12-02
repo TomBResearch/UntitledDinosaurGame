@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"unicode/utf8"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 )
 
@@ -54,10 +55,8 @@ type CreatureFile struct {
 	RespawnMs int `json:"respawn_ms"`
 	// XPPct scales the combat XP for damage done to it: 100 is the normal rate.
 	XPPct int `json:"xp_pct"`
-	// Drops is what it drops (a stub until drop tables: the items it always drops).
-	Drops struct {
-		Always []item.StackFile `json:"always"`
-	} `json:"drops"`
+	// Drops is the id of its drop table in data/drops/, or "" if it drops nothing.
+	Drops string `json:"drops,omitempty"`
 	// Model is how the client draws it. The server only checks it.
 	Model CreatureModelFile `json:"model"`
 }
@@ -87,7 +86,8 @@ type Creature struct {
 	Leash                          float64
 	RespawnTicks                   uint32
 	XPPct                          int
-	Drops                          []item.Stack
+	// Drops is its drop table (nil: it drops nothing).
+	Drops *drops.Table
 	// Level is its combat level, worked out like a player's: attack + defence + Hitpoints level
 	// (its HP over hp_per_level, rounded up).
 	Level int
@@ -114,8 +114,8 @@ const (
 	MaxCreatureLevel = 500
 )
 
-// NewCreatureCatalog checks every creature file against the rules and the items.
-func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, items *item.Catalog) (*CreatureCatalog, []error) {
+// NewCreatureCatalog checks every creature file against the rules and the drop tables.
+func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, tables *drops.Catalog) (*CreatureCatalog, []error) {
 	var problems []error
 	c := &CreatureCatalog{byID: map[string]*Creature{}}
 	for _, nf := range files {
@@ -194,15 +194,9 @@ func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, items *item.Catalog
 		if f.XPPct < 0 || f.XPPct > 1000 {
 			bad("xp_pct must be 0..1000, got %d", f.XPPct)
 		}
-		for _, d := range f.Drops.Always {
-			def := items.Get(d.Item)
-			switch {
-			case def == nil:
-				bad("drops: unknown item %q", d.Item)
-			case d.Qty < 1 || !def.Stackable && d.Qty > item.InventorySize:
-				bad("drops: %d of %q", d.Qty, d.Item)
-			default:
-				cr.Drops = append(cr.Drops, item.Stack{Def: def, Qty: d.Qty})
+		if f.Drops != "" {
+			if cr.Drops = tables.Get(f.Drops); cr.Drops == nil {
+				bad("drops: unknown drop table %q", f.Drops)
 			}
 		}
 		if !creatureShapes[f.Model.Shape] {

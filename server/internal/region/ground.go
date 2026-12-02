@@ -36,9 +36,8 @@ func (r *Region) dropItem(e *entity, slot int) error {
 
 // loot puts a creature's drop on the ground at pos (on the navmesh) for owner, the key of the player
 // who did the most damage (even if they've since left): only they see it, for the ground item time
-// (docs/design/items-and-bank.md). It's the hook a dying creature calls for each item it drops (each
-// line its drop table rolls, once drop tables exist); an item that doesn't stack lands as qty
-// separate items. Rare-drop announcements and audit rows come with drop tables.
+// (docs/design/items-and-bank.md). A dying creature calls it for each drop its table rolls
+// (dropLoot); an item that doesn't stack lands as qty separate items.
 func (r *Region) loot(owner string, pos navmesh.Vec3, d *item.Def, qty int32) error {
 	if d == nil || qty < 1 {
 		return item.ErrInvalid
@@ -48,7 +47,7 @@ func (r *Region) loot(owner string, pos navmesh.Vec3, d *item.Def, qty int32) er
 		n, each = qty, 1
 	}
 	for range n {
-		st, err := item.Spawn(d, each, item.ReasonLoot, nil)
+		st, err := item.Spawn(d, each, item.ReasonLoot, r.cfg.Ledger)
 		if err != nil {
 			return err
 		}
@@ -121,7 +120,7 @@ func (r *Region) take(e *entity, id EntityID) {
 
 // expireGround removes the ground items whose time is up (a sink: they're gone).
 func (r *Region) expireGround(g *entity) {
-	item.Despawn(&g.ground, item.ReasonExpired, nil)
+	item.Despawn(&g.ground, item.ReasonExpired, r.cfg.Ledger)
 	r.Stats.ItemsExpired++
 	r.remove(g.id)
 }

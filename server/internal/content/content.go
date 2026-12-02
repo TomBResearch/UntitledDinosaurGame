@@ -17,6 +17,7 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
@@ -104,6 +105,9 @@ type Content struct {
 	// Creatures is data/creatures/*.json. The client gets only their names, examine text, levels
 	// and looks (creatures.json, made by EmitClient).
 	Creatures *combat.CreatureCatalog
+	// Drops is data/drops/*.json: the creature drop tables. Server only; the wiki shows them, rare
+	// chances as "rare" (EmitWiki).
+	Drops *drops.Catalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -160,6 +164,10 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, err)
 	}
 	creatureFiles, err := c.readCreatures(dir)
+	if err != nil {
+		problems = append(problems, err)
+	}
+	dropFiles, err := c.readDrops(dir)
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -254,8 +262,20 @@ func Load(dir string) (*Content, error) {
 		var combatProblems []error
 		c.Combat, combatProblems = combat.NewRules(combatFile, c.SkillSet, p.Server.TickHz, p.MaxLevel)
 		problems = append(problems, combatProblems...)
-		c.Creatures, combatProblems = combat.NewCreatureCatalog(creatureFiles, c.Combat, c.Items)
+		var dropProblems []error
+		c.Drops, dropProblems = drops.NewCatalog(dropFiles, c.Items)
+		problems = append(problems, dropProblems...)
+		c.Creatures, combatProblems = combat.NewCreatureCatalog(creatureFiles, c.Combat, c.Drops)
 		problems = append(problems, combatProblems...)
+		used := map[*drops.Table]bool{}
+		for _, cr := range c.Creatures.All() {
+			used[cr.Drops] = true
+		}
+		for _, t := range c.Drops.All() {
+			if !used[t] {
+				problems = append(problems, fmt.Errorf("drops/%s.json: no creature drops it", t.ID))
+			}
+		}
 	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)
@@ -306,6 +326,27 @@ func (c *Content) readCreatures(dir string) ([]combat.NamedCreatureFile, error) 
 			continue
 		}
 		files = append(files, combat.NamedCreatureFile{Name: name, File: f})
+	}
+	return files, errors.Join(problems...)
+}
+
+// readDrops reads every drops/*.json, sorted by name.
+func (c *Content) readDrops(dir string) ([]drops.NamedFile, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "drops", "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(paths)
+	var files []drops.NamedFile
+	var problems []error
+	for _, path := range paths {
+		name := "drops/" + filepath.Base(path)
+		var f drops.File
+		if err := c.readJSON(dir, name, &f); err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		files = append(files, drops.NamedFile{Name: name, File: f})
 	}
 	return files, errors.Join(problems...)
 }

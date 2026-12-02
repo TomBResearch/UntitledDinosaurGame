@@ -9,6 +9,8 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 | C4 | What does **Voodoo** use up when casting? | Craftable "fetishes" or charm stones, made with Crafting or Herbology | M5 |
 | C5 | Should **HP regenerate** on its own? | Yes, slowly out of combat (for example 1 HP every 6 s, 10 s after your last hit), so food matters in a fight but not for walking around. Today only food, respawning and a creature going home heal. | M3 balance |
 | C6 | Should players **auto-retaliate** when attacked? | Yes, on by default with a toggle in the combat panel. Today you only fight back by clicking. | M3 polish |
+| C7 | The small raptor's **rare tooth**: its name, and what it's for | **Razor-sharp tooth** (`razor_sharp_tooth`), a trophy for now (examine and drop only), maybe a weapon or crafting input later. Built with this name. | M3 drops |
+| C8 | Should the wiki show **exact drop rates** (1 in 100) or words? | Words: Always, Common (1 in 10 kills or better), Uncommon, Rare (1 in 100 or rarer), generated from `data/drops/`. Built this way. | M3 drops |
 
 ## Platform and operations
 

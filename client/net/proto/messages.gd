@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x8780fc11
+const PROTOCOL_HASH: int = 0x4c3d76f6
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -191,6 +191,7 @@ const MSG_STANCE_CHANGED: int = 102
 const MSG_COMBAT_LEVEL: int = 103
 const MSG_COMBAT_MESSAGE: int = 104
 const MSG_KIT_ADDED: int = 105
+const MSG_RARE_DROP: int = 118
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -568,6 +569,8 @@ static func new_message(id: int) -> Message:
 			return CombatMessage.new()
 		MSG_KIT_ADDED:
 			return KitAdded.new()
+		MSG_RARE_DROP:
+			return RareDrop.new()
 	return null
 
 
@@ -2075,3 +2078,31 @@ class KitAdded extends Message:
 	func decode_body(r: Reader) -> void:
 		for _i in range(r.list_len(30)):
 			items.append(r.utf8(48))
+
+
+## A creature you killed dropped something rare (1 in 100 kills or rarer, docs/design/items-and-bank.md).
+## Sent only to you, as the drop lands; the client announces it in the chat box.
+class RareDrop extends Message:
+	## The item's id in data/items.json.
+	var item_id: String = ""
+	var qty: int = 0
+
+	func message_id() -> int:
+		return MSG_RARE_DROP
+
+	func message_name() -> String:
+		return "rare_drop"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 54
+
+	func encode_body(w: Writer) -> void:
+		w.utf8(item_id, 48)
+		w.u32(qty)
+
+	func decode_body(r: Reader) -> void:
+		item_id = r.utf8(48)
+		qty = r.u32()

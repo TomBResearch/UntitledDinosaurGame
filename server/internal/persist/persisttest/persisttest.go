@@ -29,6 +29,16 @@ type Hooks struct {
 	DeleteCharacter func(t *testing.T, accountID, id string)
 	// Online is whether the API sees the character as online at now.
 	Online func(t *testing.T, accountID, id string, now time.Time) bool
+	// DeleteAccount deletes an account and its characters (ids), as the API's deletion hook does.
+	DeleteAccount func(t *testing.T, accountID string, ids ...string)
+	// RareDrops is every rare drop audit row, in the order added.
+	RareDrops func(t *testing.T) []RareRow
+}
+
+// RareRow is a rare drop audit row and the world that added it.
+type RareRow struct {
+	persist.RareDrop
+	World int
 }
 
 // Worlds 1 and 2 exist in every store (the first migration seeds them).
@@ -319,6 +329,35 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 			t.Fatal("ReleaseWorld(1) should free world 1's characters and only those")
 		}
 		mustClaim(t, acc1, a, world2, T0)
+	})
+
+	t.Run("rare drops are audited, skipping deleted characters, and go with their account", func(t *testing.T) {
+		if err := store.RecordRareDrops(ctx, world1, nil); err != nil {
+			t.Fatal(err)
+		}
+		acc, other := h.NewAccount(t), h.NewAccount(t)
+		id, keep := h.AddCharacter(t, acc), h.AddCharacter(t, other)
+		before := len(h.RareDrops(t))
+		a := persist.RareDrop{CharacterID: id, Item: "razor_sharp_tooth", Qty: 1, Creature: "small_raptor", Region: "test_greybox", At: T0}
+		b := persist.RareDrop{CharacterID: keep, Item: "razor_sharp_tooth", Qty: 2, Creature: "small_raptor", Region: "test_greybox", At: T0.Add(time.Second)}
+		gone := a
+		gone.CharacterID = persist.NewLease() // a random id: no such character
+		if err := store.RecordRareDrops(ctx, world2, []persist.RareDrop{a, gone, b}); err != nil {
+			t.Fatal(err)
+		}
+		rows := h.RareDrops(t)[before:]
+		if len(rows) != 2 || rows[0] != (RareRow{a, world2}) || rows[1] != (RareRow{b, world2}) {
+			t.Fatalf("rows %+v, want %+v then %+v on world %d", rows, a, b, world2)
+		}
+		h.DeleteAccount(t, acc, id)
+		for _, r := range h.RareDrops(t) {
+			if r.CharacterID == id {
+				t.Fatal("a deleted account's rare drops are still there")
+			}
+		}
+		if rows := h.RareDrops(t); len(rows) != before+1 || rows[len(rows)-1] != (RareRow{b, world2}) {
+			t.Fatalf("another account's row went too: %+v", rows)
+		}
 	})
 
 	t.Run("two claims for one account at once: exactly one wins", func(t *testing.T) {

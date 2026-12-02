@@ -76,6 +76,9 @@ type entity struct {
 	role proto.Role
 	// look is the character's appearance from the join ticket, shared read-only; nil for dev players.
 	look *proto.Look
+	// devLucky: the next creature whose loot is theirs rolls its rarest drop (the "::lucky" dev
+	// command; only dev players can set it).
+	devLucky bool
 	// muted players' chat is dropped, and only they are told. Always false until staff tools (M7).
 	muted bool
 

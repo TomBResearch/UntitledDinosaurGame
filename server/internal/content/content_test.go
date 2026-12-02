@@ -145,13 +145,14 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 func copyData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, sub := range []string{"nodes", "creatures"} {
+	for _, sub := range []string{"nodes", "creatures", "drops"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
-		"nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "combat.json", "creatures/small_raptor.json"} {
+		"nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "combat.json", "creatures/small_raptor.json",
+		"drops/small_raptor.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
 	return dir
@@ -398,7 +399,18 @@ func TestRejectsBadCombatData(t *testing.T) {
 		"creature hp":     {"creatures/small_raptor.json", `"hitpoints": 30`, `"hitpoints": 0`, "hitpoints must be"},
 		"creature style":  {"creatures/small_raptor.json", `"style": "slash"`, `"style": "bite"`, "unknown attack.style"},
 		"creature leash":  {"creatures/small_raptor.json", `"leash_m": 14`, `"leash_m": 3`, "leash_m"},
-		"creature drop":   {"creatures/small_raptor.json", `"item": "bones"`, `"item": "dino_egg"`, "unknown item"},
+		"creature drops":  {"creatures/small_raptor.json", `"drops": "small_raptor"`, `"drops": "big_raptor"`, `unknown drop table "big_raptor"`},
+		"drop item":       {"drops/small_raptor.json", `"item": "bones"`, `"item": "dino_egg"`, `always[0]: unknown item "dino_egg"`},
+		"drop table item": {"drops/small_raptor.json", `"item": "flint"`, `"item": "dino_egg"`, `table[2]: unknown item "dino_egg"`},
+		"drop weights":    {"drops/small_raptor.json", `"out_of": 100`, `"out_of": 101`, "weights add up to 100, not out_of (101)"},
+		"drop weight":     {"drops/small_raptor.json", `"weight": 14`, `"weight": 0`, "weight must be at least 1"},
+		"drop qty range":  {"drops/small_raptor.json", `"qty": [3, 12]`, `"qty": [12, 3]`, "quantity must be"},
+		"drop qty shape":  {"drops/small_raptor.json", `"qty": [3, 12]`, `"qty": [3, 4, 5]`, "a quantity range is [min, max]"},
+		"drop too many":   {"drops/small_raptor.json", `"qty": [1, 2]`, `"qty": [1, 31]`, "quantity must be 1..30"},
+		"drop nothing":    {"drops/small_raptor.json", `{ "nothing": true, "weight": 20 }`, `{ "nothing": true, "qty": 1, "weight": 20 }`, "nothing is a table entry with only a weight"},
+		"drop rolls":      {"drops/small_raptor.json", `"rolls": 1`, `"rolls": 0`, "rolls must be"},
+		"drop id":         {"drops/small_raptor.json", `"id": "small_raptor"`, `"id": "big_raptor"`, "doesn't match the file name"},
+		"drop unused":     {"creatures/small_raptor.json", `"drops": "small_raptor",`, ``, "drops/small_raptor.json: no creature drops it"},
 		"creature shape":  {"creatures/small_raptor.json", `"shape": "raptor"`, `"shape": "blob"`, "model.shape"},
 		"weapon off hand": {"items.json", `"slot": "main_hand",
         "weapon"`, `"slot": "off_hand",

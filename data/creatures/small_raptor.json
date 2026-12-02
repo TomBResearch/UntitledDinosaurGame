@@ -26,9 +26,7 @@
   "leash_m": 14,
   "respawn_ms": 30000,
   "xp_pct": 100,
-  "drops": {
-    "always": [{ "item": "bones", "qty": 1 }]
-  },
+  "drops": "small_raptor",
   "model": {
     "shape": "raptor",
     "colour": "#8a7a3f",

@@ -39,7 +39,8 @@ A two-handed weapon takes both hands. Each slot's bonuses add up ([combat.md](co
 - **Dropping** puts the whole stack in the inventory slot on the ground where you stand, as one ground item. The time (120 s) is `data/progression.json` `ground_items.visible_s`.
 - **Picking up:** click the item (or Take on its menu) and you walk to it; you pick it up when you're within reach, all of it, if your inventory has room. If it disappeared on the way, or you couldn't reach it, you're told.
 - **Ground items aren't saved:** a world restart (or a crash) loses whatever was on the ground. Logging out and back in within the 120 s doesn't: they're still yours, and you see them again.
-- **Rare drops** (1/100 or rarer) get an announcement in your chat and an audit row.
+- **Rare drops** (1/100 or rarer) get an announcement in your chat ("Rare drop: Razor-sharp tooth!") and an audit row ([world-server.md](../architecture/world-server.md#drop-tables)). The wiki shows how often things drop in words (Always, Common, Uncommon, Rare), not exact chances.
+- **The small raptor** (first guesses): bones always, then one roll out of 100: Shells 3–12 (40), Small tooth 1–2 (25), Flint (14), nothing (20), and the **Razor-sharp tooth** (1, the milestone's rare tooth; name proposed, a trophy for now, both waiting on the owner).
 
 ## Trading and the marketplace
 

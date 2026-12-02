@@ -25,5 +25,6 @@ Each significant technical choice gets a short record: the context, the decision
 | [0017](0017-world-saves-to-postgres-directly.md) | The world saves to Postgres directly, as a restricted role, with lease tokens | Proposed |
 | [0018](0018-item-module-and-saved-items.md) | One item module that works on copies, and items saved as one jsonb value | Proposed |
 | [0019](0019-combat-data-and-kit-top-ups.md) | Server-only combat rules, a client subset of creatures, and kit top-ups saved with the items | Proposed |
+| [0020](0020-drop-tables-and-rare-drop-audit.md) | Drop tables as weights out of a stated total, and rare drops audited by the world, insert-only | Proposed |
 
 Template: [0000-template.md](0000-template.md)

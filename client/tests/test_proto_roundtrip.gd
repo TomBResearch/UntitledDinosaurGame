@@ -363,6 +363,10 @@ func samples() -> Array[Sample]:
 	g_message.level = 30
 	g_message.item_id = "obsidian_axe"
 
+	var rare := Proto.RareDrop.new()
+	rare.item_id = "razor_sharp_tooth"
+	rare.qty = 1
+
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
 	f_stopped.tick = 1300
@@ -410,6 +414,7 @@ func samples() -> Array[Sample]:
 		Sample.new("skills", [skills]),
 		Sample.new("skills_empty", [skills_empty]),
 		Sample.new("xp_gained_level_up", [gained, level_up]),
+		Sample.new("rare_drop", [rare]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 

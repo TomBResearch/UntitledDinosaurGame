@@ -62,6 +62,8 @@ signal combat_level_changed(msg: Proto.CombatLevel)
 signal combat_message(msg: Proto.CombatMessage)
 ## New starting gear was added to your inventory.
 signal kit_added(msg: Proto.KitAdded)
+## A creature you killed dropped something rare (it's on the ground with the rest of its drop).
+signal rare_drop(msg: Proto.RareDrop)
 ## The server is closing the connection for this reason. disconnected follows.
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
@@ -375,6 +377,8 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			combat_message.emit(m as Proto.CombatMessage)
 		Proto.MSG_KIT_ADDED:
 			kit_added.emit(m as Proto.KitAdded)
+		Proto.MSG_RARE_DROP:
+			rare_drop.emit(m as Proto.RareDrop)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

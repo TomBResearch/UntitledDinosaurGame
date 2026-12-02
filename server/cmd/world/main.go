@@ -86,6 +86,9 @@ func run() error {
 
 	cfg := region.ConfigFor(data)
 	cfg.Saver = saver
+	if saver != nil {
+		cfg.RareDrops = saver
+	}
 	cfg.DevCommands = *devCommands
 	var regions []*region.Region
 	var spawn *region.Region

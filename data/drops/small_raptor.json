@@ -1,0 +1,13 @@
+{
+  "id": "small_raptor",
+  "always": [{ "item": "bones", "qty": 1 }],
+  "rolls": 1,
+  "out_of": 100,
+  "table": [
+    { "item": "shells", "qty": [3, 12], "weight": 40 },
+    { "item": "small_tooth", "qty": [1, 2], "weight": 25 },
+    { "item": "flint", "qty": 1, "weight": 14 },
+    { "nothing": true, "weight": 20 },
+    { "item": "razor_sharp_tooth", "qty": 1, "weight": 1 }
+  ]
+}
