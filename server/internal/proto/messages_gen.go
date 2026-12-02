@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x200ef447
+const ProtocolHash uint32 = 0xf7363406
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -36,6 +36,8 @@ const (
 	MsgBankDepositAll   MsgID = 13
 	MsgGroundTake       MsgID = 14
 	MsgGather           MsgID = 15
+	MsgStationUse       MsgID = 30
+	MsgMake             MsgID = 31
 	MsgWelcome          MsgID = 64
 	MsgPong             MsgID = 65
 	MsgPathStarted      MsgID = 66
@@ -60,6 +62,11 @@ const (
 	MsgGatherStarted    MsgID = 91
 	MsgGatherStopped    MsgID = 92
 	MsgGatherMessage    MsgID = 93
+	MsgMakeMenu         MsgID = 112
+	MsgMakeStarted      MsgID = 113
+	MsgMakeStopped      MsgID = 114
+	MsgMakeMessage      MsgID = 115
+	MsgAte              MsgID = 116
 )
 
 // String returns the message's schema name.
@@ -89,6 +96,10 @@ func (id MsgID) String() string {
 		return "ground_take"
 	case MsgGather:
 		return "gather"
+	case MsgStationUse:
+		return "station_use"
+	case MsgMake:
+		return "make"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -137,6 +148,16 @@ func (id MsgID) String() string {
 		return "gather_stopped"
 	case MsgGatherMessage:
 		return "gather_message"
+	case MsgMakeMenu:
+		return "make_menu"
+	case MsgMakeStarted:
+		return "make_started"
+	case MsgMakeStopped:
+		return "make_stopped"
+	case MsgMakeMessage:
+		return "make_message"
+	case MsgAte:
+		return "ate"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -168,6 +189,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 5, true
 	case MsgGather:
 		return FromClient, 5, true
+	case MsgStationUse:
+		return FromClient, 52, true
+	case MsgMake:
+		return FromClient, 54, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -216,6 +241,16 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 5, true
 	case MsgGatherMessage:
 		return FromServer, 117, true
+	case MsgMakeMenu:
+		return FromServer, 1571, true
+	case MsgMakeStarted:
+		return FromServer, 56, true
+	case MsgMakeStopped:
+		return FromServer, 5, true
+	case MsgMakeMessage:
+		return FromServer, 84, true
+	case MsgAte:
+		return FromServer, 54, true
 	}
 	return 0, 0, false
 }
@@ -246,6 +281,10 @@ func newMessage(id MsgID) Message {
 		return &GroundTake{}
 	case MsgGather:
 		return &Gather{}
+	case MsgStationUse:
+		return &StationUse{}
+	case MsgMake:
+		return &Make{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -294,6 +333,16 @@ func newMessage(id MsgID) Message {
 		return &GatherStopped{}
 	case MsgGatherMessage:
 		return &GatherMessage{}
+	case MsgMakeMenu:
+		return &MakeMenu{}
+	case MsgMakeStarted:
+		return &MakeStarted{}
+	case MsgMakeStopped:
+		return &MakeStopped{}
+	case MsgMakeMessage:
+		return &MakeMessage{}
+	case MsgAte:
+		return &Ate{}
 	}
 	return nil
 }
@@ -410,9 +459,13 @@ const (
 	// Drop an inventory item (the whole stack) on the ground where you stand. Only for items whose
 	// data lists the drop option. Only you see it, for 120 s; then it's gone.
 	ItemOptionDrop ItemOption = 2
+	// Eat an inventory item (one; it's used up). Only for items whose data lists the eat option. Just
+	// after eating you can't eat again (data/progression.json eating.delay_ms): an eat in that time is
+	// ignored. Allowed at full HP.
+	ItemOptionEat ItemOption = 3
 )
 
-const itemOptionCount = 3
+const itemOptionCount = 4
 
 // Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
 type ItemRefusal uint8
@@ -456,6 +509,40 @@ const (
 )
 
 const gatherNoteCount = 7
+
+// A kind of station you make things at (data/stations.json, in file order). Each region numbers its
+// stations of one kind in scene-tree order.
+type StationKind uint8
+
+// StationKind values.
+const (
+	StationKindCampFire StationKind = 0
+)
+
+const stationKindCount = 1
+
+// How making went, or why it didn't start or stopped, sent only to the maker (make_message). The
+// client words it with the recipe's skill action and output from data/recipes/ ("You cook the
+// Lungfish.").
+type MakeNote uint8
+
+// MakeNote values.
+const (
+	// You made one: the recipe's outputs are in your inventory.
+	MakeNoteMade MakeNote = 0
+	// It failed (the food burnt): you got the recipe's fail outputs instead, and no XP.
+	MakeNoteFailed MakeNote = 1
+	// You have nothing to make at that station (or nothing that uses the item you used on it).
+	MakeNoteNothingToMake MakeNote = 2
+	// You need `level` in `skill` to make it.
+	MakeNoteLevelTooLow MakeNote = 3
+	// Your inventory is full.
+	MakeNoteInventoryFull MakeNote = 4
+	// You couldn't get close enough to the station, or you're no longer at it.
+	MakeNoteCantReach MakeNote = 5
+)
+
+const makeNoteCount = 6
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -815,6 +902,58 @@ func (m *Gather) decode(d *decoder) {
 
 // MessageID returns MsgGather.
 func (*Gather) MessageID() MsgID { return MsgGather }
+
+// Use a station (a camp fire): `index` is its place among the region's stations of that kind, in the
+// order the region scene lists them. The server walks you there and, once you're in reach, sends
+// make_menu with what you could make. With slot and item_id set, it's using that inventory item on the
+// station (item_id must be what the client shows in the slot), and the menu only lists recipes that use
+// it; item_id empty is just clicking the station (slot is then ignored). Clicking to walk anywhere else
+// cancels it. Shares item_action's rate limit.
+type StationUse struct {
+	Station StationKind
+	Index   uint8
+	Slot    uint8
+	ItemID  string
+}
+
+func (m *StationUse) encode(e *encoder) {
+	e.enum(uint8(m.Station), stationKindCount)
+	e.u8(m.Index)
+	e.u8(m.Slot)
+	e.str(m.ItemID, 48)
+}
+
+func (m *StationUse) decode(d *decoder) {
+	m.Station = StationKind(d.enum(stationKindCount))
+	m.Index = d.u8()
+	m.Slot = d.u8()
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgStationUse.
+func (*StationUse) MessageID() MsgID { return MsgStationUse }
+
+// Make up to `count` of a recipe (data/recipes/) at the station whose make_menu you were sent: one
+// action every action_ms until that many are made, the inputs run out, or you do something else.
+// Moving, gathering, using a station or an item, banking and picking things up stop it. "All" is
+// count 2147483647. Shares item_action's rate limit.
+type Make struct {
+	Recipe string
+	Count  uint32
+}
+
+func (m *Make) encode(e *encoder) {
+	e.str(m.Recipe, 48)
+	e.u32(m.Count)
+}
+
+func (m *Make) decode(d *decoder) {
+	m.Recipe = d.str(48)
+	m.Count = d.u32()
+}
+
+// MessageID returns MsgMake.
+func (*Make) MessageID() MsgID { return MsgMake }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -1424,6 +1563,129 @@ func (m *GatherMessage) decode(d *decoder) {
 
 // MessageID returns MsgGatherMessage.
 func (*GatherMessage) MessageID() MsgID { return MsgGatherMessage }
+
+// You reached a station you used: the recipes you have the inputs for there, in data order (only
+// those using the item you used on it, if you used one). The client shows the make-X dialogue,
+// with recipes above your level greyed out. Sent only to you. Nothing to make is a make_message
+// instead.
+type MakeMenu struct {
+	Station StationKind
+	Index   uint8
+	Recipes []string
+}
+
+func (m *MakeMenu) encode(e *encoder) {
+	e.enum(uint8(m.Station), stationKindCount)
+	e.u8(m.Index)
+	if e.listLen(len(m.Recipes), 32) {
+		for i := range m.Recipes {
+			e.str(m.Recipes[i], 48)
+		}
+	}
+}
+
+func (m *MakeMenu) decode(d *decoder) {
+	m.Station = StationKind(d.enum(stationKindCount))
+	m.Index = d.u8()
+	if n := d.listLen(32); n > 0 {
+		m.Recipes = make([]string, n)
+		for i := range m.Recipes {
+			m.Recipes[i] = d.str(48)
+		}
+	}
+}
+
+// MessageID returns MsgMakeMenu.
+func (*MakeMenu) MessageID() MsgID { return MsgMakeMenu }
+
+// A player in view started making something at a station (the client plays the animation). Sent to
+// everyone who can see them, them included.
+type MakeStarted struct {
+	Entity  uint32
+	Station StationKind
+	Index   uint8
+	Recipe  string
+}
+
+func (m *MakeStarted) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.enum(uint8(m.Station), stationKindCount)
+	e.u8(m.Index)
+	e.str(m.Recipe, 48)
+}
+
+func (m *MakeStarted) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Station = StationKind(d.enum(stationKindCount))
+	m.Index = d.u8()
+	m.Recipe = d.str(48)
+}
+
+// MessageID returns MsgMakeStarted.
+func (*MakeStarted) MessageID() MsgID { return MsgMakeStarted }
+
+// A player in view stopped making things. Sent to everyone who can see them, them included.
+type MakeStopped struct {
+	Entity uint32
+}
+
+func (m *MakeStopped) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *MakeStopped) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgMakeStopped.
+func (*MakeStopped) MessageID() MsgID { return MsgMakeStopped }
+
+// How a make action went, or why making didn't start or stopped. Sent only to you.
+type MakeMessage struct {
+	Note MakeNote
+	// The recipe (data/recipes/), for the wording. Empty for nothing_to_make.
+	Recipe string
+	// For level_too_low: the skill id and the level needed. Empty and 0 otherwise.
+	Skill string
+	Level uint8
+}
+
+func (m *MakeMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), makeNoteCount)
+	e.str(m.Recipe, 48)
+	e.str(m.Skill, 32)
+	e.u8(m.Level)
+}
+
+func (m *MakeMessage) decode(d *decoder) {
+	m.Note = MakeNote(d.enum(makeNoteCount))
+	m.Recipe = d.str(48)
+	m.Skill = d.str(32)
+	m.Level = d.u8()
+}
+
+// MessageID returns MsgMakeMessage.
+func (*MakeMessage) MessageID() MsgID { return MsgMakeMessage }
+
+// You ate something. Sent only to you.
+type Ate struct {
+	ItemID string
+	// The HP it gave back: less than the food's heal if you were nearly full, 0 at full HP.
+	Healed uint32
+}
+
+func (m *Ate) encode(e *encoder) {
+	e.str(m.ItemID, 48)
+	e.u32(m.Healed)
+}
+
+func (m *Ate) decode(d *decoder) {
+	m.ItemID = d.str(48)
+	m.Healed = d.u32()
+}
+
+// MessageID returns MsgAte.
+func (*Ate) MessageID() MsgID { return MsgAte }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

@@ -74,7 +74,7 @@ func TestEmitWikiRewritesOnlyTheTable(t *testing.T) {
 	if err := os.WriteFile(path, []byte(page), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, skill := range c.gatheringSkills() { // the gathering pages, already current
+	for _, skill := range append(c.gatheringSkills(), c.processingSkills()...) { // the skill pages, already current
 		write(t, dir, skill+".md", read(t, "../../../wiki", skill+".md"))
 	}
 	if stale, err := c.StaleWiki(dir); err != nil || len(stale) != 1 {
@@ -109,7 +109,7 @@ func TestThousands(t *testing.T) {
 
 func TestGatheringTablesComeFromTheData(t *testing.T) {
 	c := mustLoad(t, repoData)
-	if got := c.gatheringSkills(); strings.Join(got, ",") != "digging,lumberjacking,excavating" {
+	if got := c.gatheringSkills(); strings.Join(got, ",") != "digging,lumberjacking,excavating,angling" {
 		t.Fatalf("gathering skills with nodes: %v", got)
 	}
 	md := c.GatheringMarkdown("lumberjacking")
@@ -121,5 +121,21 @@ func TestGatheringTablesComeFromTheData(t *testing.T) {
 	}
 	if md := c.GatheringMarkdown("digging"); !strings.Contains(md, "| Bone pit | 1 | 22 | Bones, Small tooth (uncommon) |") {
 		t.Errorf("the bone pit's finds:\n%s", md)
+	}
+}
+
+func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
+	c := mustLoad(t, repoData)
+	if got := c.processingSkills(); strings.Join(got, ",") != "cooking" {
+		t.Fatalf("processing skills with recipes: %v", got)
+	}
+	md := c.RecipeMarkdown("cooking")
+	for _, want := range []string{"| Lungfish | Raw lungfish | 1 | 30 | 21 |\n", "| Coelacanth | Raw coelacanth | 20 | 70 | 50 |\n"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("the cooking table has no row %q:\n%s", want, md)
+		}
+	}
+	if md := c.FoodMarkdown(); !strings.Contains(md, "| Lungfish | 3 |\n") || strings.Contains(md, "Raw") {
+		t.Errorf("the food table:\n%s", md)
 	}
 }

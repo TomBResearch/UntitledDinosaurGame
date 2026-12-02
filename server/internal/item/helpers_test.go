@@ -25,6 +25,8 @@ func testFile() File {
 				Tool:  &ToolFile{Skill: "lumberjacking", Tier: 2, Level: 20, SpeedPct: 150}},
 			{ID: "twig_axe", Name: "Twig axe", Examine: "x", Options: []string{"drop", "examine"},
 				Tool: &ToolFile{Skill: "lumberjacking", Tier: 1, Level: 1, SpeedPct: 100}},
+			{ID: "raw_fish", Name: "Raw fish", Examine: "x", Options: []string{"use", "drop", "examine"}},
+			{ID: "fish", Name: "Fish", Examine: "x", Options: []string{"eat", "drop", "examine"}, Food: &FoodFile{Heal: 3}},
 		},
 	}
 }

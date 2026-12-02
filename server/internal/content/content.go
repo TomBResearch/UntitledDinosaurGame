@@ -21,6 +21,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
@@ -62,6 +63,10 @@ type Progression struct {
 		// within interact.reach_m, like using anything else.
 		StandM float64 `json:"stand_m"`
 	} `json:"gathering"`
+	Eating struct {
+		// DelayMs: after eating you can't eat again, or attack, for this long (docs/design/combat.md).
+		DelayMs int `json:"delay_ms"`
+	} `json:"eating"`
 }
 
 // Skill is one entry in data/skills.json.
@@ -98,6 +103,9 @@ type Content struct {
 	Items *item.Catalog
 	// Nodes is data/nodes/*.json: the trees, rocks and dig sites, and what gathering from them gives.
 	Nodes *gather.Catalog
+	// Recipes is data/stations.json and data/recipes/*.json: the stations (camp fires) and what's
+	// made at them.
+	Recipes *recipe.Catalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -109,8 +117,11 @@ type Content struct {
 
 // The files that are copied to the client as they are. Everything server-only is left out (ADR 0011),
 // including chat_filter.json and name_filter.json: the client never filters, the server does.
-// Every nodes/*.json is copied too.
-var clientFiles = []string{"appearance.json", "items.json", "progression.json", "skills.json"}
+// Every nodes/*.json and recipes/*.json is copied too.
+var clientFiles = []string{"appearance.json", "items.json", "progression.json", "skills.json", "stations.json"}
+
+// clientDirs are the folders of data/ copied to the client whole.
+var clientDirs = []string{"nodes", "recipes"}
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,47}$`)
 var skillGroups = map[string]bool{"combat": true, "gathering": true, "processing": true, "other": true}
@@ -145,7 +156,15 @@ func Load(dir string) (*Content, error) {
 	if err := c.readJSON(dir, "items.json", &items); err != nil {
 		problems = append(problems, err)
 	}
-	nodeFiles, err := c.readNodes(dir)
+	nodeFiles, err := readDir[gather.File](c, dir, "nodes")
+	if err != nil {
+		problems = append(problems, err)
+	}
+	var stations recipe.StationsFile
+	if err := c.readJSON(dir, "stations.json", &stations); err != nil {
+		problems = append(problems, err)
+	}
+	recipeFiles, err := readDir[recipe.File](c, dir, "recipes")
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -176,6 +195,9 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_logout_s must be 60..14400, got %d", s.IdleLogoutS))
 	} else if s.IdleWarningS < 1 || s.IdleWarningS >= s.IdleLogoutS || s.IdleWarningS > 65535 {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_warning_s must be 1..idle_logout_s-1, got %d", s.IdleWarningS))
+	}
+	if d := p.Eating.DelayMs; d < 0 || d > 10_000 {
+		problems = append(problems, fmt.Errorf("progression.json: eating.delay_ms must be 0..10000, got %d", d))
 	}
 	if g := p.Gathering; !(g.StandM >= 0.5 && g.StandM < p.Interact.ReachM) {
 		problems = append(problems, fmt.Errorf("progression.json: gathering.stand_m must be at least 0.5 and less than interact.reach_m"))
@@ -228,13 +250,24 @@ func Load(dir string) (*Content, error) {
 		}
 	}
 	if c.SkillSet != nil && len(problems) == 0 {
-		gathering := map[string]bool{}
+		gathering, processing := map[string]bool{}, map[string]bool{}
 		for _, s := range c.Skills {
 			gathering[s.ID] = s.Group == "gathering"
+			processing[s.ID] = s.Group == "processing"
 		}
-		var nodeProblems []error
-		c.Nodes, nodeProblems = gather.NewCatalog(nodeFiles, c.Items, c.SkillSet, gathering, p.MaxLevel)
-		problems = append(problems, nodeProblems...)
+		files := make([]gather.NamedFile, len(nodeFiles))
+		for i, f := range nodeFiles {
+			files[i] = gather.NamedFile{Name: f.name, File: f.file}
+		}
+		var more []error
+		c.Nodes, more = gather.NewCatalog(files, c.Items, c.SkillSet, gathering, p.MaxLevel)
+		problems = append(problems, more...)
+		rfiles := make([]recipe.NamedFile, len(recipeFiles))
+		for i, f := range recipeFiles {
+			rfiles[i] = recipe.NamedFile{Name: f.name, File: f.file}
+		}
+		c.Recipes, more = recipe.NewCatalog(stations, rfiles, c.Items, c.SkillSet, processing, p.MaxLevel)
+		problems = append(problems, more...)
 	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)
@@ -255,23 +288,29 @@ func Load(dir string) (*Content, error) {
 	return c, nil
 }
 
-// readNodes reads every nodes/*.json, sorted by name.
-func (c *Content) readNodes(dir string) ([]gather.NamedFile, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "nodes", "*.json"))
+// named is a file read from a folder of data/, with its name relative to data/.
+type named[T any] struct {
+	name string
+	file T
+}
+
+// readDir reads every <sub>/*.json, sorted by name.
+func readDir[T any](c *Content, dir, sub string) ([]named[T], error) {
+	paths, err := filepath.Glob(filepath.Join(dir, sub, "*.json"))
 	if err != nil {
 		return nil, err
 	}
 	sort.Strings(paths)
-	var files []gather.NamedFile
+	var files []named[T]
 	var problems []error
 	for _, path := range paths {
-		name := "nodes/" + filepath.Base(path)
-		var f gather.File
+		name := sub + "/" + filepath.Base(path)
+		var f T
 		if err := c.readJSON(dir, name, &f); err != nil {
 			problems = append(problems, err)
 			continue
 		}
-		files = append(files, gather.NamedFile{Name: name, File: f})
+		files = append(files, named[T]{name, f})
 	}
 	return files, errors.Join(problems...)
 }
@@ -343,22 +382,24 @@ func (c *Content) EmitClient(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "nodes"), 0o755); err != nil {
-		return err
-	}
-	// Nodes files that are no longer in data/ mustn't linger in the client's copy.
-	old, _ := filepath.Glob(filepath.Join(dir, "nodes", "*.json"))
-	for _, path := range old {
-		if _, ok := c.files["nodes/"+filepath.Base(path)]; !ok {
-			if err := os.Remove(path); err != nil {
-				return err
+	names := slices.Clone(clientFiles)
+	for _, sub := range clientDirs {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			return err
+		}
+		// Files that are no longer in data/ mustn't linger in the client's copy.
+		old, _ := filepath.Glob(filepath.Join(dir, sub, "*.json"))
+		for _, path := range old {
+			if _, ok := c.files[sub+"/"+filepath.Base(path)]; !ok {
+				if err := os.Remove(path); err != nil {
+					return err
+				}
 			}
 		}
-	}
-	names := slices.Clone(clientFiles)
-	for name := range c.files {
-		if strings.HasPrefix(name, "nodes/") {
-			names = append(names, name)
+		for name := range c.files {
+			if strings.HasPrefix(name, sub+"/") {
+				names = append(names, name)
+			}
 		}
 	}
 	for _, name := range names {

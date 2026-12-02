@@ -25,7 +25,12 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 		"no name":                func(f *File) { f.Items[1].Name = "" },
 		"long name":              func(f *File) { f.Items[1].Name = strings.Repeat("a", MaxNameChars+1) },
 		"no examine":             func(f *File) { f.Items[1].Examine = "" },
-		"unknown option":         func(f *File) { f.Items[1].Options = []string{"eat"} },
+		"unknown option":         func(f *File) { f.Items[1].Options = []string{"juggle"} },
+		"eat option, no food":    func(f *File) { f.Items[2].Options = []string{"eat"} },
+		"food, no eat option":    func(f *File) { f.Items[12].Options = []string{"drop"} },
+		"food heals nothing":     func(f *File) { f.Items[12].Food.Heal = 0 },
+		"food heals too much":    func(f *File) { f.Items[12].Food.Heal = MaxHeal + 1 },
+		"stackable food":         func(f *File) { f.Items[12].Stackable = true },
 		"option twice":           func(f *File) { f.Items[1].Options = []string{"drop", "drop"} },
 		"no options":             func(f *File) { f.Items[1].Options = nil },
 		"equip option, no block": func(f *File) { f.Items[2].Options = []string{"equip"} },
@@ -70,8 +75,11 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.All()) != 11 || c.Get("club").Name != "Club" || c.Get("nope") != nil {
+	if len(c.All()) != 13 || c.Get("club").Name != "Club" || c.Get("nope") != nil {
 		t.Fatal("lookup")
+	}
+	if f := c.Get("fish").Food; f == nil || f.Heal != 3 || c.Get("raw_fish").Food != nil {
+		t.Error("food")
 	}
 	helm := c.Get("skull_helm").Equip
 	if fmt.Sprint(helm.Requirements) != "[{defence 5} {strength 3}]" {

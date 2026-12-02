@@ -6,6 +6,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
@@ -95,6 +96,14 @@ type entity struct {
 	gatherNode  EntityID
 	gathering   bool
 	nextAttempt uint32
+	// Making (make.go): the station whose make menu is open, the recipe being made (nil: none), how
+	// many more to make, and the tick of the next action.
+	menu     stationRef
+	making   *recipe.Recipe
+	makeLeft uint32
+	nextMake uint32
+	// Eating (food.go): the player can't eat again before eatUntil, nor attack before attackNotBefore.
+	eatUntil, attackNotBefore uint32
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool

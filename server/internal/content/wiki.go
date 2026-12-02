@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
 )
 
@@ -61,9 +62,13 @@ func thousands(n int64) string {
 func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	gen := func(name, start, end, body string) error {
-		old, err := os.ReadFile(filepath.Join(wikiDir, name))
-		if err != nil {
-			return err
+		// A page may have several generated tables: each builds on the last.
+		old, ok := out[name]
+		if !ok {
+			var err error
+			if old, err = os.ReadFile(filepath.Join(wikiDir, name)); err != nil {
+				return err
+			}
 		}
 		updated, err := replaceBetween(old, start, end, body)
 		if err != nil {
@@ -81,7 +86,103 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 			return nil, err
 		}
 	}
+	for _, skill := range c.processingSkills() {
+		start, end := recipeMarkers(skill)
+		if err := gen(skill+".md", start, end, c.RecipeMarkdown(skill)); err != nil {
+			return nil, err
+		}
+	}
+	if err := gen(WikiFoodPage, foodStart, foodEnd, c.FoodMarkdown()); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// processingSkills are the skills with recipes, in data/skills.json order.
+func (c *Content) processingSkills() []string {
+	var out []string
+	for _, s := range c.Skills {
+		for _, r := range c.Recipes.All() {
+			if r.SkillID == s.ID {
+				out = append(out, s.ID)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func recipeMarkers(skill string) (start, end string) {
+	return "<!-- recipe-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /recipe-table -->"
+}
+
+// RecipeMarkdown is a processing skill's recipe table for the wiki: what each recipe makes, from
+// what, the level and XP, and, if it can fail, the level from which it never does.
+func (c *Content) RecipeMarkdown(skill string) string {
+	var b strings.Builder
+	canFail := false
+	for _, r := range c.Recipes.All() {
+		canFail = canFail || r.SkillID == skill && r.CanFail
+	}
+	b.WriteString("| Makes | From | Level | XP |")
+	if canFail {
+		b.WriteString(" Never fails from level |")
+	}
+	b.WriteString("\n|---|---|---|---|")
+	if canFail {
+		b.WriteString("---|")
+	}
+	b.WriteString("\n")
+	stacks := func(in []item.Stack) string {
+		var parts []string
+		for _, s := range in {
+			if s.Qty > 1 {
+				parts = append(parts, fmt.Sprintf("%d × %s", s.Qty, s.Def.Name))
+			} else {
+				parts = append(parts, s.Def.Name)
+			}
+		}
+		return strings.Join(parts, ", ")
+	}
+	for _, r := range c.Recipes.All() {
+		if r.SkillID != skill {
+			continue
+		}
+		fmt.Fprintf(&b, "| %s | %s | %d | %d |", stacks(r.Outputs), stacks(r.Inputs), r.Level, r.XP)
+		if canFail {
+			switch l := r.NoFailLevel(); {
+			case !r.CanFail:
+				b.WriteString(" Never fails |")
+			case l == 0 || l > c.Progression.MaxLevel:
+				b.WriteString(" Always might |")
+			default:
+				fmt.Fprintf(&b, " %d |", l)
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// WikiFoodPage is the wiki page with the food table.
+const WikiFoodPage = "cooking.md"
+
+const (
+	foodStart = "<!-- food-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->"
+	foodEnd   = "<!-- /food-table -->"
+)
+
+// FoodMarkdown is the wiki's table of everything you can eat and how much it heals.
+func (c *Content) FoodMarkdown() string {
+	var b strings.Builder
+	b.WriteString("| Food | Heals |\n|---|---|\n")
+	for _, d := range c.Items.All() {
+		if d.Food != nil {
+			fmt.Fprintf(&b, "| %s | %d |\n", d.Name, d.Food.Heal)
+		}
+	}
+	return b.String()
 }
 
 // gatheringSkills are the skills with nodes, in data/skills.json order.

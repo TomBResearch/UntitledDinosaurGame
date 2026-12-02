@@ -25,6 +25,9 @@ type Region struct {
 	// Banks are where players stand to use a bank (a Stash Cave), in scene-tree order: a client names
 	// one by its index here.
 	Banks []Vec3
+	// CampFires are where each camp fire (a cooking station) is, in scene-tree order: a client names
+	// one by its index here.
+	CampFires []Vec3
 	// ResourceNodes are the trees, rocks and dig sites: a node type (data/nodes/) at a point within the
 	// snap radius of the navmesh.
 	ResourceNodes []ResourceNode
@@ -46,6 +49,7 @@ type regionFileV1 struct {
 	PlayerSpawns   []spawnV1         `json:"player_spawns"`
 	RespawnPoints  []spawnV1         `json:"respawn_points"`
 	Banks          []bankV1          `json:"banks"`
+	CampFires      []spawnV1         `json:"camp_fires"`
 	CreatureSpawns []json.RawMessage `json:"creature_spawns"`
 	ResourceNodes  []resourceNodeV1  `json:"resource_nodes"`
 	Exits          []json.RawMessage `json:"exits"`
@@ -174,6 +178,10 @@ func ParseRegion(raw []byte) (*Region, error) {
 	r.Banks = points("banks", banks)
 	if len(r.Banks) > 256 {
 		bad("%d banks: a client names one with a u8, so at most 256", len(r.Banks))
+	}
+	r.CampFires = points("camp_fires", f.CampFires)
+	if len(r.CampFires) > 256 {
+		bad("%d camp fires: a client names one with a u8, so at most 256", len(r.CampFires))
 	}
 	for i, n := range f.ResourceNodes {
 		if n.NodeID == "" {

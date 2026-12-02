@@ -1,11 +1,12 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). start is what a new character has.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). food makes an item edible: heal is the HP eating it gives back. The use option lets a player use the item on something, such as a camp fire (data/stations.json). start is what a new character has.",
   "start": {
     "equipment": { "legs": "pelt_loincloth" },
     "inventory": [
       { "item": "flint_axe", "qty": 1 },
       { "item": "antler_pick", "qty": 1 },
-      { "item": "bone_shovel", "qty": 1 }
+      { "item": "bone_shovel", "qty": 1 },
+      { "item": "bone_fishing_spear", "qty": 1 }
     ]
   },
   "items": [
@@ -157,6 +158,68 @@
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "main_hand", "requirements": {"digging": 30} },
       "tool": { "skill": "digging", "tier": 3, "level": 30, "speed_pct": 150 }
+    },
+    {
+      "id": "bone_fishing_spear",
+      "name": "Bone fishing spear",
+      "examine": "A sharpened bone, barbed for fish.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand" },
+      "tool": { "skill": "angling", "tier": 1, "level": 1, "speed_pct": 100 }
+    },
+    {
+      "id": "obsidian_fishing_spear",
+      "name": "Obsidian fishing spear",
+      "examine": "Obsidian barbs on a hardwood shaft. Fish don't stand a chance.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "angling": 30 } },
+      "tool": { "skill": "angling", "tier": 3, "level": 30, "speed_pct": 150 }
+    },
+    {
+      "id": "raw_lungfish",
+      "name": "Raw lungfish",
+      "examine": "A slimy fish that can breathe air. Cook it first.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "lungfish",
+      "name": "Lungfish",
+      "examine": "Cooked lungfish. Chewy, but filling.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["eat", "drop", "examine"],
+      "food": { "heal": 3 }
+    },
+    {
+      "id": "raw_coelacanth",
+      "name": "Raw coelacanth",
+      "examine": "A big, ancient-looking fish with fins like legs. Cook it first.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "coelacanth",
+      "name": "Coelacanth",
+      "examine": "Cooked coelacanth. Rich and oily.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["eat", "drop", "examine"],
+      "food": { "heal": 6 }
+    },
+    {
+      "id": "burnt_fish",
+      "name": "Burnt fish",
+      "examine": "Charred right through. Not even a raptor would eat it.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
     }
   ]
 }
