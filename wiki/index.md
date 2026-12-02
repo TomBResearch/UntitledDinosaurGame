@@ -20,6 +20,8 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Lumberjacking](lumberjacking.md), [Excavating](excavating.md) and [Digging](digging.md): chopping, mining and digging, and their tools
 - [Levels and XP](levels-and-xp.md): how levelling works, and the full XP table
 - [Worlds and Premium](worlds-and-premium.md): picking a world, and what Premium means
+- [Combat](combat.md): fighting, stances, Hitpoints and combat level
+- [Small raptor](small-raptor.md): the first creature to fight
 - [Dying](dying.md): what happens when a dinosaur wins
 - [Inventory and equipment](inventory-and-equipment.md): carrying, wearing and examining items
 - [The bank](bank.md): keeping your stuff safe

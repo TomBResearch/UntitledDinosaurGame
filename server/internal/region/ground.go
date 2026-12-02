@@ -34,11 +34,12 @@ func (r *Region) dropItem(e *entity, slot int) error {
 	return nil
 }
 
-// Loot puts a creature's drop on the ground at pos (on the navmesh) for owner, the player who did
-// the most damage: only they see it, for the ground item time (docs/design/items-and-bank.md). It's
-// the hook M3's combat calls for each line its drop table rolls; an item that doesn't stack lands as
-// qty separate items. Rare-drop announcements and audit rows come with M3.
-func (r *Region) loot(owner *entity, pos navmesh.Vec3, d *item.Def, qty int32) error {
+// loot puts a creature's drop on the ground at pos (on the navmesh) for owner, the key of the player
+// who did the most damage (even if they've since left): only they see it, for the ground item time
+// (docs/design/items-and-bank.md). It's the hook a dying creature calls for each item it drops (each
+// line its drop table rolls, once drop tables exist); an item that doesn't stack lands as qty
+// separate items. Rare-drop announcements and audit rows come with drop tables.
+func (r *Region) loot(owner string, pos navmesh.Vec3, d *item.Def, qty int32) error {
 	if d == nil || qty < 1 {
 		return item.ErrInvalid
 	}
@@ -52,7 +53,7 @@ func (r *Region) loot(owner *entity, pos navmesh.Vec3, d *item.Def, qty int32) e
 			return err
 		}
 		r.Stats.ItemsLooted++
-		r.land(st, pos, owner.key)
+		r.land(st, pos, owner)
 	}
 	return nil
 }

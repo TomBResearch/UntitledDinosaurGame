@@ -15,6 +15,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
@@ -104,7 +105,15 @@ type Input struct {
 	// InputJoin: the player's bank, as loaded (empty for a new character or a dev player), which the
 	// region now owns. Nil: an empty bank that's never saved, leaving the database's as it is.
 	Bank *item.Bank
+	// InputJoin: the saved combat stance (attack for a new character or a dev player).
+	Stance proto.Stance
+	// InputJoin: the item ids a starting-kit top-up just added to Items (item.Catalog.TopUp), which
+	// the player is told about.
+	KitAdded []string
 }
+
+// hpFullSaved is how full HP is saved.
+const hpFullSaved = persist.HPFull
 
 // Saver takes character saves off the tick (persist.Saver). Enqueue must never block or wait for the
 // database.
@@ -174,6 +183,11 @@ type Config struct {
 	Seed uint64
 	// Ledger, if set, is told about every item the region creates or destroys (the invariant test).
 	Ledger item.Ledger
+	// Combat is the combat rules (data/combat.json). Required.
+	Combat *combat.Rules
+	// Creatures is the creature types (data/creatures/). Required if the region file has creature
+	// spawns.
+	Creatures *combat.CreatureCatalog
 
 	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
 	// devcommands.go, such as "::xp lumberjacking 500". Off by default, and never for saved
@@ -216,6 +230,8 @@ func ConfigFor(c *content.Content) Config {
 	cfg.GroundTicks = uint32(c.Progression.GroundItems.VisibleS * hz)
 	cfg.Nodes = c.Nodes
 	cfg.StandM = c.Progression.Gathering.StandM
+	cfg.Combat = c.Combat
+	cfg.Creatures = c.Creatures
 	return cfg
 }
 
@@ -246,6 +262,10 @@ type Stats struct {
 	// Gathering: gather intents naming something that isn't a node in range (invalid), players who
 	// started, attempts made, successes, and nodes used up.
 	GatherInvalid, GatherStarted, GatherAttempts, GatherSuccesses, NodesDepleted uint64
+	// Combat: attack intents naming something that isn't a creature in range (invalid), attacks
+	// started, swings made, creatures that gave up a chase at their leash, deaths, and creatures
+	// (re)spawned.
+	AttackInvalid, Attacks, Swings, Leashed, CreaturesKilled, PlayerDeaths, CreaturesSpawned uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -264,6 +284,9 @@ type Region struct {
 	spawns         []navmesh.Vec3
 	nextSpawn      int
 	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
+	respawns       []navmesh.Vec3 // where dead players reappear, on the centimetre grid
+	sites          []site         // creature spawns (creature.go)
+	dueCreatures   []due          // creatures waiting to (re)appear
 
 	rng *rand.Rand
 
@@ -277,6 +300,7 @@ type Region struct {
 	overflow []EntityID // players whose Deliver failed in this tick's flush
 	idle     []EntityID // players to log out for being idle this tick
 	expired  []EntityID // ground items that disappear this tick
+	revived  []EntityID // dead players who respawn this tick, and creature bodies that go
 	landing  []landing  // ground items to place this tick (ground.go)
 	pathBuf  []navmesh.Vec3
 	scratch  []byte // one encoded message, appended to every player who should get it
@@ -308,6 +332,17 @@ type Region struct {
 	mGatherStopped proto.GatherStopped
 	mGatherMsg     proto.GatherMessage
 
+	mHit          proto.Hit
+	mHPChanged    proto.HPChanged
+	mOwnHP        proto.OwnHP
+	mTarget       proto.CombatTarget
+	mDied         proto.Died
+	mRespawned    proto.Respawned
+	mStance       proto.StanceChanged
+	mLevelChanged proto.CombatLevel
+	mCombatMsg    proto.CombatMessage
+	mKit          proto.KitAdded
+
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer
 
@@ -333,6 +368,8 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 			rf.ID, cfg.ChatRadius, cfg.ViewRadius-cfg.CellSize*math.Sqrt2)
 	case cfg.Skills == nil:
 		return nil, fmt.Errorf("region %s: no skills", rf.ID)
+	case cfg.Combat == nil:
+		return nil, fmt.Errorf("region %s: no combat rules", rf.ID)
 	case !(cfg.Reach > 0) || cfg.GroundTicks == 0:
 		return nil, fmt.Errorf("region %s: reach and ground item time must be above 0", rf.ID)
 	case len(rf.ResourceNodes) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
@@ -373,10 +410,21 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		}
 		r.banks = append(r.banks, dequantise(quantise(loc.Pos)))
 	}
+	for _, p := range rf.RespawnPoints {
+		loc, ok := rf.Mesh.ClosestPoint(p, cfg.Paths.SnapRadius)
+		if !ok {
+			return nil, fmt.Errorf("region %s: respawn point %v is off the navmesh", rf.ID, p)
+		}
+		r.respawns = append(r.respawns, dequantise(quantise(loc.Pos)))
+	}
 	r.grid = newGrid(rf.Mesh, cfg.CellSize, cfg.ViewRadius)
 	if err := r.spawnNodes(rf); err != nil {
 		return nil, err
 	}
+	if err := r.spawnSites(rf); err != nil {
+		return nil, err
+	}
+	r.spawnCreatures()
 	r.clock.interval.Store(int64(1e9 / cfg.TickHz))
 	return r, nil
 }
@@ -396,16 +444,18 @@ func (r *Region) Tick() uint32 { return r.tick }
 // Players is how many players are in the region.
 func (r *Region) Players() int { return len(r.sessions) }
 
-// Step runs one tick: drain the inbox, start paths, advance movement, gather, run timers, update
-// interest, and send each
+// Step runs one tick: drain the inbox, start paths, advance movement, fight (creature AI and
+// attacks), gather, place new ground items and creatures, run timers, update interest, and send each
 // player at most one frame holding all of this tick's events for them.
 func (r *Region) Step() {
 	r.tick++
 	r.drainInbox()
 	r.startPaths()
 	r.advance()
+	r.fight()
 	r.gather()
 	r.placeGround()
+	r.spawnCreatures()
 	r.timers()
 	r.updateInterest()
 	r.flush()
@@ -468,16 +518,12 @@ func (r *Region) join(in Input) {
 		e.bank = &item.Bank{}
 	}
 	e.savedBank = e.bank.Version()
-	e.hp = in.HP
 	e.skills = skills.NewSet(r.cfg.Skills)
-	if in.Character == "" {
-		e.hp = persist.HPFull
-	} else {
+	if in.Character != "" {
 		e.skills.Load(in.XP)
 	}
-	// savedPos and savedHP are what the database has, so a save is only needed once something
-	// changes. A player put at a spawn point is saved at the first chance.
-	e.savedHP = e.hp
+	// savedPos and savedHP (joinCombat) are what the database has, so a save is only needed once
+	// something changes. A player put at a spawn point is saved at the first chance.
 	if loc, ok := r.startOf(in.Start); ok {
 		e.pos = loc
 		e.savedPos = quantise(loc)
@@ -497,9 +543,18 @@ func (r *Region) join(in Input) {
 	// welcome first, then your skills, then everything in view (which includes the player itself).
 	r.mWelcome = proto.Welcome{Entity: uint32(e.id), Region: r.id, ServerTick: r.tick, TickHz: uint8(r.cfg.TickHz)}
 	e.out = mustAppend(e.out, &r.mWelcome)
+	r.joinCombat(e, in) // first: it may raise Hitpoints, which skills then carries
 	r.mSkills.XP = e.skills.AppendXP(r.mSkills.XP[:0])
 	e.out = mustAppend(e.out, &r.mSkills)
 	r.joinItems(e, in.Items)
+	r.sendOwnHP(e)
+	r.mStance = proto.StanceChanged{Stance: e.stance}
+	e.out = mustAppend(e.out, &r.mStance)
+	if len(in.KitAdded) > 0 {
+		r.mKit = proto.KitAdded{Items: in.KitAdded}
+		e.out = mustAppend(e.out, &r.mKit)
+		r.mKit.Items = nil
+	}
 	r.grid.insert(r, e)
 }
 
@@ -537,12 +592,17 @@ func (r *Region) save(e *entity, release bool) {
 	if e.character == "" || r.cfg.Saver == nil {
 		return
 	}
-	pos := quantise(e.pos)
+	pos, hp := quantise(e.pos), e.savedHPValue()
+	if e.dead {
+		// Death is safe: saved dead (leaving before respawning), they come back as if respawned.
+		pos, hp = quantise(r.nearestRespawn(e.pos)), hpFullSaved
+	}
 	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
-	if !release && pos == e.savedPos && e.hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged {
+	if !release && pos == e.savedPos && hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged &&
+		e.stance == e.savedStance {
 		return
 	}
-	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: e.hp, Release: release}
+	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance), Release: release}
 	if e.xpChanged {
 		sv.XP = e.skills.Saved()
 	}
@@ -552,7 +612,8 @@ func (r *Region) save(e *entity, release bool) {
 	if bankChanged {
 		sv.Bank = e.bank.Marshal()
 	}
-	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, e.hp, false, e.items.Version(), e.bank.Version()
+	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, hp, false, e.items.Version(), e.bank.Version()
+	e.savedStance = e.stance
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }
@@ -563,6 +624,9 @@ func (r *Region) timers() {
 		e := &r.ents[i]
 		if e.id != 0 && e.kind == proto.EntityKindGroundItem && r.tick >= e.expires {
 			r.expired = append(r.expired, e.id)
+		}
+		if e.id != 0 && e.dead && r.tick >= e.deadUntil {
+			r.revived = append(r.revived, e.id)
 		}
 		if e.id == 0 || e.kind != proto.EntityKindPlayer {
 			continue
@@ -597,6 +661,16 @@ func (r *Region) timers() {
 		}
 	}
 	r.expired = r.expired[:0]
+	for _, id := range r.revived {
+		switch e := r.get(id); {
+		case e == nil:
+		case e.creature != nil:
+			r.removeCorpse(e)
+		default:
+			r.respawn(e)
+		}
+	}
+	r.revived = r.revived[:0]
 }
 
 // Stop ends the region's simulation: it handles whatever is left in the inbox (players who just
@@ -630,6 +704,14 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 	// Any intent is input: it resets the idle logout (a click, chat, and later attacks, abilities and
 	// items). The client's pings and the browser's keepalive pongs aren't intents, so they don't.
 	e.lastInput, e.idleWarned = r.tick, false
+	if e.dead {
+		// The dead can talk and change stance, and nothing else until they respawn.
+		switch msg.(type) {
+		case *proto.ChatSay, *proto.SetStance:
+		default:
+			return
+		}
+	}
 	switch m := msg.(type) {
 	case *proto.MoveTo:
 		if !e.moveTokens.take(r.cfg.MoveLimit, r.tick, r.ticksPerMinute) {
@@ -643,7 +725,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 			r.invalid(e)
 			return
 		}
-		r.stopGathering(e) // walking away stops gathering
+		r.stopGathering(e) // walking away stops gathering, and attacking
+		r.setTarget(e, 0)
 		// Clicks are coalesced: only the last one in a tick is walked.
 		if !e.pendingMove {
 			e.pendingMove = true
@@ -659,13 +742,20 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 	case *proto.ItemMove:
 		r.itemIntent(e, m)
 	case *proto.Gather:
+		r.setTarget(e, 0)
 		r.gatherIntent(e, m)
 	case *proto.BankOpen, *proto.BankWithdraw, *proto.BankDeposit, *proto.BankDepositAll:
 		r.stopGathering(e)
+		r.setTarget(e, 0)
 		r.bankIntent(e, m)
 	case *proto.GroundTake:
 		r.stopGathering(e)
+		r.setTarget(e, 0)
 		r.groundIntent(e, m)
+	case *proto.Attack:
+		r.attackIntent(e, m)
+	case *proto.SetStance:
+		r.stanceIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -763,14 +853,16 @@ func (r *Region) sendEnter(to, e *entity) {
 		return
 	}
 	r.mEnter = proto.EntityEnter{
-		Entity:   uint32(e.id),
-		Kind:     e.kind,
-		TypeID:   e.typeID,
-		Name:     e.name,
-		Position: quantise(e.pos),
-		HP:       255,
-		Look:     e.look,
-		Worn:     e.worn,
+		Entity:      uint32(e.id),
+		Kind:        e.kind,
+		TypeID:      e.typeID,
+		Name:        e.name,
+		Position:    quantise(e.pos),
+		HP:          hpFraction(e),
+		Look:        e.look,
+		Worn:        e.worn,
+		CombatLevel: uint16(e.combatLevel),
+		Dead:        e.dead,
 	}
 	if e.moving {
 		r.mEnter.Path = &e.path
@@ -784,7 +876,26 @@ func (r *Region) sendEnter(to, e *entity) {
 	case e.gathering:
 		r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode)}
 		to.out = mustAppend(to.out, &r.mGatherStarted)
+	case e.target != 0:
+		r.mTarget = proto.CombatTarget{Entity: uint32(e.id), Target: uint32(e.target)}
+		to.out = mustAppend(to.out, &r.mTarget)
 	}
+}
+
+// stanceID is how a stance is saved.
+func stanceID(s proto.Stance) string {
+	if s == proto.StanceDefend {
+		return "defend"
+	}
+	return "attack"
+}
+
+// ParseStance reads a saved stance ("" or anything unknown is attack).
+func ParseStance(id string) proto.Stance {
+	if id == "defend" {
+		return proto.StanceDefend
+	}
+	return proto.StanceAttack
 }
 
 func (r *Region) sendLeave(to, e *entity) {

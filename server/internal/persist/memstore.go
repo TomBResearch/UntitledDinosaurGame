@@ -29,6 +29,7 @@ type MemCharacter struct {
 	XP         map[string]int64
 	Items      []byte // nil until first saved
 	Bank       []byte // nil until first saved
+	Stance     string // "" until first saved
 	World      int    // 0: no lease
 	LeaseUntil time.Time
 	Lease      string
@@ -169,7 +170,7 @@ func (m *MemStore) Claim(ctx context.Context, c Claim) (Character, error) {
 	}
 	row.World, row.LeaseUntil, row.Lease = c.World, c.Until, c.Lease
 	out := Character{ID: c.CharacterID, AccountID: c.AccountID, Region: row.Region, HP: row.HP, XP: maps.Clone(row.XP),
-		Items: clone(row.Items), Bank: clone(row.Bank)}
+		Items: clone(row.Items), Bank: clone(row.Bank), Stance: row.Stance}
 	if row.Pos != nil {
 		p := *row.Pos
 		out.Pos = &p
@@ -212,6 +213,9 @@ func (m *MemStore) Write(ctx context.Context, world int, saves []Save, now, unti
 			}
 			if s.Bank != nil {
 				row.Bank = clone(s.Bank)
+			}
+			if s.Stance != "" {
+				row.Stance = s.Stance
 			}
 		}
 		if s.Release {

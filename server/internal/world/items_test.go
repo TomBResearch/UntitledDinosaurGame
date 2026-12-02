@@ -2,6 +2,7 @@ package world
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,7 +64,7 @@ func saveItemsAndBank(t *testing.T, store *persist.MemStore, items, bank string)
 func TestSavedItemsAreLoaded(t *testing.T) {
 	store := persist.NewMemStore()
 	store.AddCharacter(ticketAccount, ticketCharacter)
-	saveItems(t, store, `{"inventory":[{"slot":4,"item":"shells","qty":77},{"slot":9,"item":"pelt_loincloth","qty":1}],"equipment":[]}`)
+	saveItems(t, store, `{"inventory":[{"slot":4,"item":"shells","qty":77},{"slot":9,"item":"pelt_loincloth","qty":1}],"equipment":[],"kit":1}`)
 	w := ticketWorldWith(t, store, nil)
 	ctx := testCtx(t)
 	c := w.dial(ctx, "/w/1")
@@ -140,7 +141,8 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 	inv := readUntil[*proto.InventoryChanged](t, ctx, c)
 	// The starting kit's tools, then the shells, then the tools it doesn't have.
 	want := []proto.InventorySlot{{Slot: 0, ItemID: "flint_axe", Qty: 1}, {Slot: 1, ItemID: "antler_pick", Qty: 1},
-		{Slot: 2, ItemID: "bone_shovel", Qty: 1}, {Slot: 3, ItemID: "shells", Qty: devShells}, {Slot: 4, ItemID: "obsidian_axe", Qty: 1}}
+		{Slot: 2, ItemID: "bone_shovel", Qty: 1}, {Slot: 3, ItemID: "bone_club", Qty: 1}, {Slot: 4, ItemID: "shells", Qty: devShells},
+		{Slot: 5, ItemID: "obsidian_axe", Qty: 1}}
 	if len(inv.Slots) < len(want) {
 		t.Fatalf("dev kit %+v", inv.Slots)
 	}
@@ -151,9 +153,45 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 	}
 	readUntil[*proto.EquipmentChanged](t, ctx, c)
 	// They can use them.
-	send(t, ctx, c, &proto.ItemMove{From: 3, To: 12})
+	send(t, ctx, c, &proto.ItemMove{From: 4, To: 12})
 	inv = readUntil[*proto.InventoryChanged](t, ctx, c)
 	if len(inv.Slots) != 2 || inv.Slots[1] != (proto.InventorySlot{Slot: 12, ItemID: "shells", Qty: devShells}) {
 		t.Fatalf("after moving %+v", inv.Slots)
+	}
+}
+
+// A character saved before a starting-kit top-up gets it once, when it next joins: the Bone club
+// (top-up 1), with kit_added saying so. The kit version is saved with the items, so the next join
+// adds nothing.
+func TestAnOlderCharacterGetsTheKitTopUpOnce(t *testing.T) {
+	store := persist.NewMemStore()
+	store.AddCharacter(ticketAccount, ticketCharacter)
+	saveItems(t, store, `{"inventory":[{"slot":0,"item":"logs","qty":1}],"equipment":[]}`)
+	w := ticketWorldWith(t, store, nil)
+	ctx := testCtx(t)
+	join := func(first bool) *proto.InventoryChanged {
+		c := w.dial(ctx, "/w/1")
+		send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
+		inv := readUntil[*proto.InventoryChanged](t, ctx, c)
+		if first {
+			if kit := readUntil[*proto.KitAdded](t, ctx, c); len(kit.Items) != 1 || kit.Items[0] != "bone_club" {
+				t.Fatalf("kit_added %+v", kit)
+			}
+		}
+		readUntil[*proto.EntityEnter](t, ctx, c)
+		_ = c.Close(websocket.StatusNormalClosure, "")
+		w.waitRow(ctx, ticketCharacter, "the save on leaving", func(r persist.MemCharacter) bool { return r.World == 0 })
+		return inv
+	}
+	inv := join(true)
+	if len(inv.Slots) != 2 || inv.Slots[1] != (proto.InventorySlot{Slot: 1, ItemID: "bone_club", Qty: 1}) {
+		t.Fatalf("joined with %+v", inv.Slots)
+	}
+	row, _ := store.Get(ticketCharacter)
+	if !strings.Contains(string(row.Items), `"kit":1`) || !strings.Contains(string(row.Items), "bone_club") {
+		t.Fatalf("saved %s", row.Items)
+	}
+	if inv = join(false); len(inv.Slots) != 2 {
+		t.Fatalf("topped up again: %+v", inv.Slots)
 	}
 }

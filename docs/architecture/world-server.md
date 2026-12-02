@@ -34,17 +34,18 @@ Each `Region.Step()` runs these steps in order:
 8. **Update interest:** grid cell changes, then enter and leave events.
 9. **Flush:** for each client, encode this tick's events into **one** binary frame and pass it to the writer goroutine.
 
-**What runs now.** `Region.Step()` (`server/internal/region`) does steps 1–3, gathering from step 6, and 7–9; AI and combat slot in between movement and gathering as they arrive:
+**What runs now.** `Region.Step()` (`server/internal/region`) does every step but abilities and area attacks:
 1. **Inbox:** joins, leaves, intents and notices (the shutdown warning), in arrival order. `move_to` is rate-limited and range-checked here, and only a player's last click in the tick is kept. `chat_say` is handled here too, and its `chat` goes out in this tick's frame (see [Local chat](#local-chat)). So are `item_action` and `item_move`, with their `inventory_changed`, `equipment_changed`, `worn_changed` or `item_refused` (see [Items](#items)), and the bank intents and `ground_take`, which act at once if the player is in reach and otherwise start a walk ([Walking up to things](#walking-up-to-things)); so does `gather` ([Gathering](#gathering)).
 2. **Paths:** each kept click becomes a path from where the player is this tick (see [Pathfinding](#pathfinding)), or a stop.
 3. **Movement:** every walking entity moves to where its quantised path puts it this tick; one at or past the end stops there.
-4. **Gathering:** used-up nodes that are due come back, and due attempts are made ([Gathering](#gathering)). Players start gathering when their walk to a node ends, in step 3.
-5. **Ground items** dropped or looted this tick are placed in the world (their owner gets `ground_item`). They wait until here because making an entity can grow the entity slice, which mustn't happen while a step holds pointers into it.
-6. **Timers:** the [idle logout](#idle-logout) (a warning, then the logout), [periodic saves](#saving-characters), and [ground items](#ground-items) disappearing.
-7. **Interest:** entities that crossed a cell boundary move cells, with their enter and leave events.
-8. **Flush:** each player with anything queued gets one frame. A player whose queue is full is removed afterwards (its `entity_leave` goes out with the next tick).
+4. **Fight** ([Combat](#combat)): each creature thinks (wander, leash, go home), then everyone with a target pursues it and swings if it's due. Hits, XP, deaths and drops happen here.
+5. **Gathering:** used-up nodes that are due come back, and due attempts are made ([Gathering](#gathering)). Players start gathering when their walk to a node ends, in step 3.
+6. **Ground items** dropped or looted this tick are placed in the world (their owner gets `ground_item`), then **creatures** that are due appear. Both wait until here because making an entity can grow the entity slice, which mustn't happen while a step holds pointers into it.
+7. **Timers:** the [idle logout](#idle-logout) (a warning, then the logout), [periodic saves](#saving-characters), [ground items](#ground-items) disappearing, dead players respawning and creature bodies going.
+8. **Interest:** entities that crossed a cell boundary move cells, with their enter and leave events.
+9. **Flush:** each player with anything queued gets one frame. A player whose queue is full is removed afterwards (its `entity_leave` goes out with the next tick).
 
-Within a tick a player's frame is in event order: `chat`, `system_message` and the item events from step 1, `path_started` and `path_stopped` from steps 2–3 (with whatever a player uses when their walk ends, such as `gather_started` or `bank_opened`), the rest of the gathering events from step 4, `ground_item` from step 5, the idle warning from step 6, then `entity_enter` and `entity_leave`. `xp_gained` and `level_up` go where the grant happened (a dev command in step 1, gathering in step 4). An entity that comes into view in the same tick as it starts a path arrives as one `entity_enter` carrying that path.
+Within a tick a player's frame is in event order: `chat`, `system_message` and the item events from step 1, `path_started` and `path_stopped` from steps 2–3 (with whatever a player uses when their walk ends, such as `gather_started` or `bank_opened`), the combat events from step 4, the rest of the gathering events from step 5, `ground_item` from step 6, the idle warning, `respawned` and bodies' `entity_leave` from step 7, then `entity_enter` and `entity_leave`. `xp_gained` and `level_up` go where the grant happened (a dev command in step 1, combat in step 4, gathering in step 5). An entity that comes into view in the same tick as it starts a path arrives as one `entity_enter` carrying that path.
 
 **The loop** (`Region.Run`) steps at `1 s / tick_hz`. A tick that finishes late is followed straight away by the next, so the simulation catches up; a tick over the 10 ms budget is logged. Exporting tick time as a metric comes with `/metrics`.
 
@@ -119,7 +120,7 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
   "player_spawns": [{"pos": [x, y, z]}],
   "respawn_points": [{"pos": [x, y, z]}],
   "banks": [{"pos": [x, y, z], "yaw": 0.0}],
-  "creature_spawns": [],
+  "creature_spawns": [{"count": 3, "creature_id": "small_raptor", "pos": [x, y, z], "respawn_s": 0.0, "wander_radius": 0.0}],
   "resource_nodes": [],
   "exits": [],
   "entry_points": []
@@ -132,8 +133,8 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
   - Either winding is accepted. The loader normalises it by signed area in the XZ plane.
   - Adjacency isn't stored. Two polygons are linked only if they share both vertices of an edge (within 1 cm), so a T-junction (one long edge against two short ones) isn't linked. A normal single-pass Godot bake shouldn't produce them.
 - **Spawn and respawn points, and banks,** must be within 5 m of the navmesh. A bank's `pos` is where players stand to use it; the region snaps it onto the mesh. At most 256 (`bank_open` names one with a byte).
-- **Markers:** `creature_spawns`, `resource_nodes`, `exits` and `entry_points` are kept raw (`json.RawMessage`) for the tasks that use them. The exporter writes these shapes:
-  - creature spawn: `{"count", "creature_id", "pos", "respawn_s", "wander_radius"}`
+- **Creature spawns** are read into `navmesh.CreatureSpawn`: a creature id, `count` (1–50), and the marker's own `wander_radius` (m) and `respawn_s`, where 0 means the creature's own from `data/creatures/`. The spawn must be within 5 m of the navmesh; `dataval` checks the creature exists and that the wander radius is inside its leash.
+- **Markers:** `exits` and `entry_points` are kept raw (`json.RawMessage`) for the tasks that use them. The exporter writes these shapes (and `resource_nodes` as below):
   - resource node: `{"node_id", "pos"}`
   - exit: `{"pos", "size", "target_entry", "target_region", "yaw"}`. `pos` is the box centre and `size` its full size.
   - entry point: `{"entry_id", "pos", "yaw"}`
@@ -184,15 +185,15 @@ A whole-region "shout" may come later ([open questions](../open-questions.md), S
 
 The code: `server/internal/persist` (the saver, the store interface and an in-memory store for tests) and `server/internal/persist/pgpersist` (Postgres). How the world reaches the database, and why: [ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md).
 
-**What's saved:** the region, the position (whole centimetres, like the protocol), HP, XP, the inventory and equipment, and the bank. HP is stored as null for full; nothing changes it until combat (M3), which also defines maximum HP. XP is saved per skill in `character_skills`, only when some XP changed since the last save, and then every skill's at once ([XP and levels](#xp-and-levels)). Items are one value, `characters.items` ([Items](#items), [ADR 0018](../decisions/0018-item-module-and-saved-items.md)), saved whenever they changed. The bank is another, `characters.bank` (migration `0005_bank.sql`), saved only when it changed, in the same `UPDATE` as the items, so a deposit is never saved half done. **Items on the ground aren't saved**: a restart or a crash loses them ([Ground items](#ground-items)). Quests join the save in their milestone. Dev players (`-dev-tickets`) are never saved, and a world with no database runs fine for them.
+**What's saved:** the region, the position (whole centimetres, like the protocol), HP, the combat stance, XP, the inventory and equipment, and the bank. HP is stored as null for full ([Combat](#combat) defines maximum HP); a player who leaves while dead is saved at the nearest respawn point with full HP. The stance is `characters.stance` (migration `0006_stance.sql`), null until first saved (attack). XP is saved per skill in `character_skills`, only when some XP changed since the last save, and then every skill's at once ([XP and levels](#xp-and-levels)). Items are one value, `characters.items` ([Items](#items), [ADR 0018](../decisions/0018-item-module-and-saved-items.md)), saved whenever they changed. The bank is another, `characters.bank` (migration `0005_bank.sql`), saved only when it changed, in the same `UPDATE` as the items, so a deposit is never saved half done. **Items on the ground aren't saved**: a restart or a crash loses them ([Ground items](#ground-items)). Quests join the save in their milestone. Dev players (`-dev-tickets`) are never saved, and a world with no database runs fine for them.
 
 **Joining** with a join ticket, in the connection's goroutine (never a region's):
 1. The world takes the character's **online lease** and loads it, in one transaction that locks every row of the account. It refuses with `kick(already_online)` if any of the account's characters holds an unexpired lease, on any world, so an account has one character online even if the API issued two tickets at once. A character that isn't the ticket's account's, or is deleted, gets `kick(bad_ticket)`; a database error, `kick(unavailable)`.
 2. The player joins the region they were saved in, at their saved position snapped onto its navmesh (within 5 m). A new character, a saved region this world doesn't have, or a position off the mesh starts at a `player_spawns` point.
-3. Their items and bank are loaded (in the connection's goroutine too). A character never saved with items (new, or made before M2) gets the starting kit from `data/items.json`. A bank never saved is empty. Saved items or a bank the world can't load exactly as saved (an item no longer in the data, a slot it can't be worn in, two stacks of one item in the bank) refuse the join with `kick(unavailable)` and give the lease back, rather than lose anything; the error is logged.
+3. Their items and bank are loaded (in the connection's goroutine too). A character never saved with items (new, or made before M2) gets the starting kit from `data/items.json`, with every top-up. A saved character gets the [starting-kit top-ups](#starting-kit-top-ups) it hasn't had, if it has room. A bank never saved is empty. Saved items or a bank the world can't load exactly as saved (an item no longer in the data, a slot it can't be worn in, two stacks of one item in the bank) refuse the join with `kick(unavailable)` and give the lease back, rather than lose anything; the error is logged.
 
 **Saving:**
-- **Periodically:** each player is checked every 60 s from when they joined (`region.Config.SaveEvery`), so saves are spread out, and saved only if their position, HP, XP, items or bank changed. A new character is saved at the first check.
+- **Periodically:** each player is checked every 60 s from when they joined (`region.Config.SaveEvery`), so saves are spread out, and saved only if their position, HP, stance, XP, items or bank changed. A new character is saved at the first check.
 - **Straight away** after a bank deposit or withdrawal that moved something ([The bank](#the-bank)).
 - **On leaving the region, for any reason:** logging out, closing the tab, a dropped connection, the idle logout, a kick, too slow, and shutdown. That save is where the player stands, mid-walk included, and it releases the lease.
 - **Never on the tick:** the region hands the save to the saver (`persist.Saver.Enqueue`), which never blocks. The saver keeps the newest unsaved state of each character in memory and writes them from its own goroutine, as one transaction per batch. If the database fails, the saves stay queued (a newer save replaces an older one, and a release is never lost) and are tried again every 2 s. `TestTheTickNeverWaitsForTheDatabase` steps a region with 20 players walking and leaving while the database is stuck.
@@ -217,7 +218,8 @@ The code: `server/internal/persist` (the saver, the store interface and an in-me
   - `Stats.XPGrants` and `Stats.LevelUps` count them.
 - **On joining** the player gets `skills` (every skill's XP, in `data/skills.json` order) straight after `welcome`. The client works levels out with the same curve, for display only.
 - **Saving:** a grant marks the player's XP changed; the next periodic save (or leaving) writes every skill's XP. Saved XP for a skill no longer in `data/skills.json` stays in the database but is ignored, and saved XP over `max_xp` loads as `max_xp`.
-- **Combat level** isn't built: how it's worked out is [an open question](../open-questions.md#combat).
+- **Combat level** is the best of Strength, Ranged and Voodoo, plus Defence, plus Hitpoints ([Combat](#combat)).
+- **Hitpoints starts at level 10:** on joining, a player with less Hitpoints XP than level 10's (1,805, from `data/combat.json` `hitpoints.start_level`) is raised to it (`skills.Set.Raise`), and a saved character's XP is marked changed so the raise is saved at the first check. XP never goes down, so it happens once.
 - **Tests** (`internal/skills`, `internal/region/skills_test.go`, `internal/content/wiki_test.go`): the curve against the design table, caps, every level from 2 to 100 announced exactly once, saving only when XP changed, and the wiki table being current.
 
 ### Dev commands
@@ -227,6 +229,7 @@ For trying features before what drives them exists, `cmd/world -dev-commands` le
 | Command | Does |
 |---|---|
 | `::xp <skill id or all> <amount>` | Grants XP, for example `::xp lumberjacking 500` |
+| `::hp <amount>` | Sets your HP (1 to your maximum), for example `::hp 5` to try dying |
 
 ## Shutdown
 
@@ -284,6 +287,33 @@ The rules are in [skills.md](../design/skills.md#shared-rules-for-gathering-and-
 - **Node state isn't saved:** a restarted world starts with every node available.
 - **Tests** (`internal/gather`, `internal/region/gather_test.go`, `internal/content`): the chance at every level, attempt ticks for each tool speed, weighted picks, tool choice; through `region.Step()` on the greybox's real nodes, walking up and attempts landing exactly every `AttemptTicks`, a better tool being faster only at its level, the success rate at two levels against the data's chance, nodes running out within their yield and coming back exactly `RespawnTicks` later for everyone, a full inventory, every refusal, stopping, invalid intents, levelling up, and newcomers seeing someone gathering; and the data checks.
 
+## Combat
+
+The rules are in [combat.md](../design/combat.md) and [death.md](../design/death.md). The code: `server/internal/combat` (the rules from `data/combat.json`, the creature types from `data/creatures/`, and the formulas, with no state and no randomness of its own) and `server/internal/region/combat.go` and `creature.go`.
+
+- **Data:** `data/combat.json` is **server-only** (it isn't copied to the client, though it's in the content hash): start level and HP per Hitpoints level, melee range, bare hands, the accuracy and max hit formulas' offsets, XP per damage and the Hitpoints share, the respawn and body times. `data/creatures/<id>.json` is one creature each; the client gets only `creatures.json`, generated by `dataval -emit-client` with each creature's id, name, examine text, combat level and look ([content-pipeline.md](content-pipeline.md#content-data-data)). Weapons and bonuses are in `data/items.json`'s `equip` blocks (`weapon`: style and `attack_speed_ms`; `bonuses`: accuracy, strength and defence by class), which the client may see.
+- **HP:** every player and creature has `hp` and `maxHP`. A player's maximum is Hitpoints level × `hp_per_level`; a Hitpoints level-up raises the maximum and HP by the same amount. Everyone who can see an entity gets its HP as a 0–255 fraction (`entity_enter.hp`, `hit`, `hp_changed`); the player gets their exact HP (`own_hp`) after joining and on every change.
+- **`heal(e, amount)`** gives up to `amount` HP, never past the maximum, and returns what it gave (0 for the dead or full). Food calls it. It sends `hp_changed` and, to a player, `own_hp`.
+- **Creatures** are entities of kind `creature` made from the region file's spawns (`spawnSites`, `spawnCreatures`), each at a random point within its spawn's wander radius, at full HP. Their AI (`think`), each tick before combat:
+  - **Wandering:** standing, when its wander time comes (picked evenly between `wander.min_ms` and `max_ms`), it walks at walk speed to a random point within the wander radius of its spawn, in a straight line on the navmesh (a raycast from home, so it never paths round a river).
+  - **Fighting:** passive creatures only fight back. Hit (even for 0) while not fighting, it targets its attacker at run speed. Once it's further than `leash_m` from its spawn (3D) it gives up (`Stats.Leashed`), and so it does if its target dies, leaves or can't be reached.
+  - **Going home:** it walks back at walk speed and, standing at home, heals to full (`hp_changed`) and forgets who hurt it. Hit on the way, it fights back again.
+- **Attacking** (`attack`, rate limited with `move_to`): the target must be a creature within click range (players can't fight each other), otherwise invalid (`Stats.AttackInvalid`); a dead one gets `combat_message(already_dead)`. It replaces gathering and walking up to something. A `move_to`, `gather`, a bank intent or `ground_take` stops attacking; item actions don't.
+- **Pursuing** (`pursue`, players and creatures alike): within melee range (1.5 m, 3D) it stops and swings whenever `nextSwing` is due; otherwise it paths to the target, repathing at most every 4 ticks and only if the target moved more than 1 m. No path ends the fight (a player gets `combat_message(cant_reach)`). `nextSwing` is kept across targets, so switching doesn't swing sooner.
+- **A swing:** the attacker's style, attack ticks, level, accuracy and max hit (a player: their main-hand weapon or bare hands, their Strength, and their worn bonuses for the style's class; a creature: its data), against the defender's Defence and defence bonus for that class. `combat.HitChance` of the two rolls against the region's seeded generator, then damage evenly from 0 to the max hit. Damage never takes HP below 0. Everyone who can see the target gets `hit(target, source, amount, hp)`.
+- **XP:** each point of damage a player deals gives `xp.per_damage` (4) to Strength in the Attack stance or Defence in the Defend stance, scaled by the creature's `xp_pct`, through `grantXP`; Hitpoints gets a third on top, with the remainder carried in the player (`hpXPRemainder`) so nothing is lost to rounding. The combat level is worked out again after, and if it changed everyone who can see the player gets `combat_level`.
+- **Death:** HP 0 sends `died` to everyone who can see the entity; it stops walking, and everyone attacking it loses interest (creatures go home).
+  - A **creature** drops its loot for the player who did the most damage (by key), its body lies there for `death.corpse_ms`, then it's removed (`entity_leave`) and comes back at its spawn `respawn_ms` after it died (a new entity).
+  - A **player** stops gathering, closes their bank and drops their walk-up goal. While dead, every intent but `chat_say` and `set_stance` is ignored (not invalid). After `death.respawn_ms` they're at the nearest `RespawnPoint` (3D; the player spawn if the region has none) with full HP: `respawned(entity, tick, position)` to everyone who could see them, and `entity_enter` from interest to anyone who can see only the new place. Nothing else changes: items, equipment, XP and the bank are untouched.
+- **Stances:** `set_stance` (rate limited with the item intents) sets the stance; the player gets `stance_changed`, also straight after joining. It's saved.
+- **Tests** (`internal/combat`, `internal/region/combat_test.go`): the hit chance, rolls and max hits; seeded rolls landing at the predicted rate with damage spread evenly; the XP split with nothing lost; combat level (12, 125 and 300) and the raptor's level; through `region.Step()` on the greybox's real raptors: wandering within the radius at walk speed, killing one with the bone club (swings exactly every 48 ticks, XP for both stances, the bones drop, the body going after exactly `CorpseTicks` and the raptor back after exactly `RespawnTicks`), fighting back, leashing within a tick of the leash and healing at home, death and respawn at the respawn point after exactly `RespawnTicks` with nothing lost, leaving while dead, `heal`, invalid attacks, the stance being saved and loaded, the Hitpoints raise being saved once, and `::hp`.
+
+## Starting-kit top-ups
+
+Items added to the starting kit after characters were already being made are versioned top-ups ([items-and-bank.md](../design/items-and-bank.md#inventory)): `data/items.json` `start.top_ups`, each `{"version": N, "inventory": [...]}`, numbered from 1 with no gaps. `item.Catalog.Start()` includes every top-up, so a new character has them all and is at the latest version. A holder remembers the version it has had (`Holder.Kit()`), saved in `characters.items` as `"kit": N` (left out for 0), so no migration is needed and the version can't disagree with the items.
+
+On joining with a join ticket, after loading the items, `item.Catalog.TopUp` adds each later top-up in order, each all or nothing (reason `start`), and stops at the first that doesn't fit; that one is tried again at the next join. The region sends `kit_added` with the item ids after the player's items, and the change is saved at the first periodic check. `dataval` checks the versions, the items, and that the base kit plus every top-up fits. Tests: `TestStartingKitTopUps` (`internal/item`), `TestAnOlderCharacterGetsTheKitTopUpOnce` (`internal/world`).
+
 ## Walking up to things
 
 `server/internal/region/interact.go`. Using a bank, picking up an item or gathering from a resource node (and later NPCs and creatures) means walking up to it first, all on the server:
@@ -306,7 +336,7 @@ The rules are in [skills.md](../design/skills.md#shared-rules-for-gathering-and-
 
 `server/internal/region/ground.go`. Design: [items-and-bank.md](../design/items-and-bank.md#drops-and-ground-items).
 - **A ground item** is an entity of kind `ground_item` holding one stack (`item.Stack`), its owner's key (the character id, or a dev player's name) and the tick it disappears. It's in the interest grid like anything else, but **only its owner sees it**: `entity_enter` would carry too little, so it's sent as `ground_item` (entity id, item id, quantity, position), and removed with `entity_leave`. Logging back in, the owner sees it again.
-- **Dropping** (`item.Holder.Drop`) moves a whole inventory slot to the ground where the player stands. **Loot** (`Region.loot(owner, pos, item, qty)`) is the hook M3's creature drops call for each item a drop table rolls: it creates the stack (`item.Spawn`, a source, reason `loot`) for the player who did the most damage; an item that doesn't stack lands as separate items. Rare-drop announcements and audit rows come with M3.
+- **Dropping** (`item.Holder.Drop`) moves a whole inventory slot to the ground where the player stands. **Loot** (`Region.loot(owner, pos, item, qty)`, `owner` a player's key) is the hook a dying creature calls for each item it drops: it creates the stack (`item.Spawn`, a source, reason `loot`) for the player who did the most damage, even if they've since left; an item that doesn't stack lands as separate items. Until drop tables exist each creature drops its data's `drops.always` list. Rare-drop announcements and audit rows come with drop tables.
 - **Picking up** (`ground_take`): the item must exist and be the player's (anyone else's is invalid; one that's gone is refused with `gone`); the player walks to it and takes all of it (`item.Holder.Take`) if the inventory has room (`no_room` otherwise, and it stays).
 - **Disappearing:** after `data/progression.json` `ground_items.visible_s` (120 s) an item is removed (`item.Despawn`, a sink, reason `expired`).
 - **Not saved:** they live only in the region's memory, so a restart or crash loses them.

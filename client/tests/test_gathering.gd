@@ -5,7 +5,7 @@ extends GutTest
 
 const GAME := preload("res://screens/game/game.tscn")
 ## welcome (Grug, entity 1048577), entity_enter Grug, entity_enter Ugg (from test_net_dispatch.gd).
-const WELCOME := "40138180400c746573745f67726579626f78e90a1444130081804000000447727567af09a402f015ff0044130080808001000003556767af09a402f015ff00"
+const WELCOME := "40138180400c746573745f67726579626f78e90a1444150081804000000447727567af09a402f015ff000c0044150080808001000003556767af09a402f015ff000c00"
 const GRUG := 1048577
 const UGG := 2097152
 const TREE := 5
@@ -196,10 +196,7 @@ func test_the_game_screen_sends_gather_and_shows_examine_and_messages() -> void:
 	assert_eq(net.gathers.size(), 1, "a node that isn't in view")
 
 	g.open_node_menu(TREE, Vector2(100, 100))
-	var menu: PopupMenu = null
-	for c in g.get_node("Hud").get_children():
-		if c is PopupMenu:
-			menu = c
+	var menu: PopupMenu = g.get_node("Hud/NodeMenu")
 	assert_not_null(menu)
 	assert_eq(menu.item_count, 3)
 	assert_eq(menu.get_item_text(0), "Chop Fern tree")

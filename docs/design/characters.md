@@ -41,4 +41,4 @@ Every character starts in a **pelt loincloth**, drawn on the model. Items don't 
 
 ## Not yet
 
-- Combat level on the character list (open question C2, M3).
+- Combat level on the character list. Combat level itself is decided (C2, [combat.md](combat.md#decided-by-the-owner-2026-12-02)) and shown in the world; the API's character list doesn't carry it yet.

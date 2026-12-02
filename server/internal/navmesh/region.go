@@ -28,12 +28,26 @@ type Region struct {
 	// ResourceNodes are the trees, rocks and dig sites: a node type (data/nodes/) at a point within the
 	// snap radius of the navmesh.
 	ResourceNodes []ResourceNode
+	// CreatureSpawns are where creatures live: a creature type (data/creatures/), how many, and the
+	// spawn's own wander radius and respawn time (0: the creature's).
+	CreatureSpawns []CreatureSpawn
 	// Markers whose fields are read by the tasks that use them, so they're kept raw here. Their shapes are
 	// in docs/architecture/world-server.md.
-	CreatureSpawns []json.RawMessage
-	Exits          []json.RawMessage
-	EntryPoints    []json.RawMessage
+	Exits       []json.RawMessage
+	EntryPoints []json.RawMessage
 }
+
+// CreatureSpawn is a creature spawn marker.
+type CreatureSpawn struct {
+	CreatureID string
+	Pos        Vec3
+	Count      int
+	// WanderRadius (metres) and RespawnS (seconds) are the marker's own, or 0 for the creature's.
+	WanderRadius, RespawnS float64
+}
+
+// MaxCreaturesPerSpawn is the most creatures one spawn marker can have.
+const MaxCreaturesPerSpawn = 50
 
 type regionFileV1 struct {
 	Format     int    `json:"format"`
@@ -46,7 +60,7 @@ type regionFileV1 struct {
 	PlayerSpawns   []spawnV1         `json:"player_spawns"`
 	RespawnPoints  []spawnV1         `json:"respawn_points"`
 	Banks          []bankV1          `json:"banks"`
-	CreatureSpawns []json.RawMessage `json:"creature_spawns"`
+	CreatureSpawns []creatureSpawnV1 `json:"creature_spawns"`
 	ResourceNodes  []resourceNodeV1  `json:"resource_nodes"`
 	Exits          []json.RawMessage `json:"exits"`
 	EntryPoints    []json.RawMessage `json:"entry_points"`
@@ -59,6 +73,14 @@ type spawnV1 struct {
 type bankV1 struct {
 	Pos []float64 `json:"pos"`
 	Yaw float64   `json:"yaw"`
+}
+
+type creatureSpawnV1 struct {
+	CreatureID   string    `json:"creature_id"`
+	Pos          []float64 `json:"pos"`
+	Count        int       `json:"count"`
+	WanderRadius float64   `json:"wander_radius"`
+	RespawnS     float64   `json:"respawn_s"`
 }
 
 type resourceNodeV1 struct {
@@ -148,7 +170,7 @@ func ParseRegion(raw []byte) (*Region, error) {
 	}
 	r := &Region{
 		ID: f.RegionID, SourceHash: f.SourceHash, Mesh: mesh,
-		CreatureSpawns: f.CreatureSpawns, Exits: f.Exits, EntryPoints: f.EntryPoints,
+		Exits: f.Exits, EntryPoints: f.EntryPoints,
 	}
 	points := func(name string, in []spawnV1) []Vec3 {
 		out := make([]Vec3, 0, len(in))
@@ -182,6 +204,23 @@ func ParseRegion(raw []byte) (*Region, error) {
 		p := points(fmt.Sprintf("resource_nodes[%d]", i), []spawnV1{{Pos: n.Pos}})
 		if len(p) == 1 {
 			r.ResourceNodes = append(r.ResourceNodes, ResourceNode{NodeID: n.NodeID, Pos: p[0]})
+		}
+	}
+	for i, c := range f.CreatureSpawns {
+		switch {
+		case c.CreatureID == "":
+			bad("creature_spawns[%d] has no creature_id", i)
+		case c.Count < 1 || c.Count > MaxCreaturesPerSpawn:
+			bad("creature_spawns[%d]: count must be 1..%d, got %d", i, MaxCreaturesPerSpawn, c.Count)
+		case !(c.WanderRadius >= 0 && c.WanderRadius <= 50):
+			bad("creature_spawns[%d]: wander_radius must be 0..50, got %v", i, c.WanderRadius)
+		case !(c.RespawnS >= 0 && c.RespawnS <= 3600):
+			bad("creature_spawns[%d]: respawn_s must be 0..3600, got %v", i, c.RespawnS)
+		}
+		p := points(fmt.Sprintf("creature_spawns[%d]", i), []spawnV1{{Pos: c.Pos}})
+		if len(p) == 1 {
+			r.CreatureSpawns = append(r.CreatureSpawns, CreatureSpawn{CreatureID: c.CreatureID, Pos: p[0], Count: c.Count,
+				WanderRadius: c.WanderRadius, RespawnS: c.RespawnS})
 		}
 	}
 	if len(problems) > 0 {

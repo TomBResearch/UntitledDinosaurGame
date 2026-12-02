@@ -125,7 +125,7 @@ func run() error {
 	}
 
 	if *devCommands {
-		log.Warn("DEV COMMANDS ARE ON: dev players can grant themselves XP with \"::xp\". Saved characters can't. Development only.")
+		log.Warn("DEV COMMANDS ARE ON: dev players can grant themselves XP with \"::xp\" and set their HP with \"::hp\". Saved characters can't. Development only.")
 		if !*devTickets {
 			log.Warn("-dev-commands does nothing without -dev-tickets: only dev players can use them")
 		}

@@ -13,6 +13,9 @@ import (
 type saved struct {
 	Inventory []savedInv   `json:"inventory"`
 	Equipment []savedEquip `json:"equipment"`
+	// Kit is the starting-kit top-up version the holder has had; left out for 0 (saves from before
+	// top-ups existed).
+	Kit int `json:"kit,omitempty"`
 }
 
 type savedInv struct {
@@ -29,7 +32,7 @@ type savedEquip struct {
 
 // Marshal is the holder as saved in the database.
 func (h *Holder) Marshal() []byte {
-	s := saved{Inventory: []savedInv{}, Equipment: []savedEquip{}}
+	s := saved{Inventory: []savedInv{}, Equipment: []savedEquip{}, Kit: h.kit}
 	for i, st := range h.inv {
 		if !st.Empty() {
 			s.Inventory = append(s.Inventory, savedInv{Slot: i, Item: st.Def.ID, Qty: st.Qty})
@@ -97,5 +100,9 @@ func (c *Catalog) Load(raw []byte) (Holder, error) {
 	if main := h.equip[MainHand]; !main.Empty() && main.Def.Equip.TwoHanded && !h.equip[OffHand].Empty() {
 		return Holder{}, fmt.Errorf("item: saved items: a two-handed weapon and an off-hand item")
 	}
+	if s.Kit < 0 || s.Kit > len(c.topUps) {
+		return Holder{}, fmt.Errorf("item: saved items: kit version %d, but the data has %d", s.Kit, len(c.topUps))
+	}
+	h.kit = s.Kit
 	return h, nil
 }

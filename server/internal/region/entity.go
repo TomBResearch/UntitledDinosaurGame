@@ -99,6 +99,26 @@ type entity struct {
 	lastInput  uint32
 	idleWarned bool
 
+	// Combat (players and creatures). hp and maxHP are the entity's HP; combatLevel is shown next to
+	// its name. target is who it's attacking (0: nobody), and nextSwing the first tick it may attack
+	// again. A dead entity stays dead until deadUntil: then a player respawns and a creature's body
+	// goes. speed is how fast its paths go (cm/s). lastRepath and repathAt are when and where its
+	// target was when it last pathed to it.
+	maxHP       int32
+	combatLevel int
+	target      EntityID
+	nextSwing   uint32
+	dead        bool
+	deadUntil   uint32
+	speed       uint32
+	lastRepath  uint32
+	repathAt    navmesh.Vec3
+	// Players: their stance (and as last saved), and the Hitpoints XP not yet granted (a fraction).
+	stance, savedStance proto.Stance
+	hpXPRemainder       int64
+	// Creatures only.
+	creature *creatureState
+
 	// Ground items only: the stack lying there, its owner's key, and the tick it disappears.
 	ground  item.Stack
 	owner   string

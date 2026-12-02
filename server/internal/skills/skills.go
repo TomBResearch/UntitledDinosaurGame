@@ -165,3 +165,15 @@ func (s *Set) Grant(i int, amount int64) Gain {
 	}
 	return Gain{Skill: i, Amount: s.xp[i] - old, XP: s.xp[i], From: from, To: to}
 }
+
+// Raise lifts skill i's XP to at least xp (a starting level, such as Hitpoints 10), and reports
+// whether it changed. XP is never lowered.
+func (s *Set) Raise(i int, xp int64) bool {
+	xp = min(xp, s.cat.table.MaxXP)
+	if s.xp[i] >= xp {
+		return false
+	}
+	s.xp[i] = xp
+	s.levels[i] = uint8(s.cat.table.LevelForXP(xp))
+	return true
+}

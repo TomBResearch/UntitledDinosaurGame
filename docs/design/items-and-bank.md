@@ -7,7 +7,8 @@
 - Stackable items (coins, ammo, some resources) take one slot. Everything else takes one slot each.
 - Right-click options come from the item's data: use, eat, equip, drop, examine, and "use on" another item or a station. A left click does the first option, but never drops: an item whose first option is Drop is examined instead. (M2 has equip, drop and examine.)
 - Drag an item onto another inventory slot to move it there; it swaps with whatever is there.
-- A new character starts wearing the pelt loincloth, with a Flint axe, an Antler pick and a Bone shovel in the inventory (`data/items.json` `start`), so they can chop, mine and dig straight away. Decided by the owner on 2026-12-02. A character saved before then with items keeps what it has.
+- A new character starts wearing the pelt loincloth, with a Flint axe, an Antler pick, a Bone shovel and a Bone club in the inventory (`data/items.json` `start`), so they can chop, mine, dig and fight straight away. Decided by the owner on 2026-12-02.
+- **Starting-kit top-ups** (owner, 2026-12-02): items added to the kit after characters were already made are a numbered top-up (`start.top_ups`, versions 1, 2, …; the Bone club is version 1). A new character gets every top-up. A character made earlier gets each one it hasn't had, once, in order, when it next joins with room for all of that top-up; one that doesn't fit waits for a later join. The player is told in the chat box. Which top-up a character has had is saved with its items.
 - **Drop** puts the whole stack on the ground where you stand ([below](#drops-and-ground-items)).
 
 ## Equipment slots

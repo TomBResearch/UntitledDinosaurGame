@@ -2,7 +2,9 @@
   "banks": [
     {"pos":[-14.000,1.100,5.500],"yaw":0.000}
   ],
-  "creature_spawns": [],
+  "creature_spawns": [
+    {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000}
+  ],
   "entry_points": [],
   "exits": [],
   "format": 1,
@@ -2884,5 +2886,5 @@
   "respawn_points": [
     {"pos":[-2.000,1.188,24.000]}
   ],
-  "source_hash": "fa1fe32798db8e61ce130c33aba7d9439f55515c7ae585c954d3d487ffeb56f4"
+  "source_hash": "6dc9068bb29663ff0a1764fd0e29c9389a20e7f38a740036daee82e921f569b7"
 }

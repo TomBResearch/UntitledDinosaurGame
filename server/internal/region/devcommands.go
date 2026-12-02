@@ -3,6 +3,8 @@ package region
 import (
 	"strconv"
 	"strings"
+
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 )
 
 // Dev commands: chat lines starting with "::" from dev players, when Config.DevCommands is on
@@ -12,6 +14,7 @@ import (
 // nobody hears it. Unknown or malformed commands do nothing.
 //
 //	::xp <skill id|all> <amount>   grant XP (e.g. "::xp lumberjacking 500")
+//	::hp <amount>                  set your HP, 1 to your maximum (e.g. "::hp 5", to try dying)
 
 // devCommand runs a dev command line (without its "::"). It reports whether the line was one.
 func (r *Region) devCommand(e *entity, text []rune) bool {
@@ -31,6 +34,16 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 		} else if i, ok := r.cfg.Skills.Index(args[1]); ok {
 			r.grantXP(e, i, amount)
 		}
+	}
+	if len(args) == 2 && args[0] == "hp" && !e.dead {
+		hp, err := strconv.ParseInt(args[1], 10, 32)
+		if err != nil || hp < 1 {
+			return true
+		}
+		e.hp = int32(min(hp, int64(e.maxHP)))
+		r.mHPChanged = proto.HPChanged{Entity: uint32(e.id), HP: hpFraction(e)}
+		r.broadcast(e, &r.mHPChanged)
+		r.sendOwnHP(e)
 	}
 	return true
 }

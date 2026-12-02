@@ -253,7 +253,7 @@ func TestItemChangesAreSaved(t *testing.T) {
 	cl := &fakeClient{t: t, r: h.r}
 	h.clients[1] = cl
 	h.send(Input{Kind: InputJoin, Session: 1, Client: cl, Name: "Grug", Character: "c1", Lease: "l1", Start: &saved,
-		HP: 10, Items: &kit})
+		HP: 10, Items: &kit, XP: map[string]int64{"hitpoints": 1805}})
 	h.r.Step()
 	w, _ := first[*proto.Welcome](cl.take())
 	h.ids[1] = EntityID(w.Entity)
