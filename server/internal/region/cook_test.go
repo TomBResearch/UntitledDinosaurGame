@@ -443,16 +443,14 @@ func TestBadMakeIntentsAreInvalid(t *testing.T) {
 	}
 }
 
-func TestEatingUsesTheFoodHealsAndDelays(t *testing.T) {
+// Until the combat task's HP lands, everyone is at full HP, so food heals 0 here. Whichever PR
+// merges second extends this: damage Grug first, then check ate.healed is the food's heal (clamped to
+// max HP), and that the next swing waits for eatUntil.
+func TestEatingUsesTheFoodAndDelays(t *testing.T) {
 	c, _ := testData(t)
 	h := newHarness(t)
 	ledger := &itemLedger{}
 	h.r.cfg.Ledger = ledger
-	var healed []int
-	h.r.heal = func(_ *entity, amount int) int {
-		healed = append(healed, amount)
-		return amount - 1 // as if nearly full
-	}
 	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "lungfish", "coelacanth"))
 	e := h.entity(1)
 	lung, coel := c.Items.Get("lungfish"), c.Items.Get("coelacanth")
@@ -460,11 +458,11 @@ func TestEatingUsesTheFoodHealsAndDelays(t *testing.T) {
 	h.r.Step()
 	ate := h.r.Tick()
 	msgs := grug.take()
-	if m, ok := first[*proto.Ate](msgs); !ok || m.ItemID != "lungfish" || int(m.Healed) != lung.Food.Heal-1 {
-		t.Fatalf("want ate lungfish healing %d, got %+v", lung.Food.Heal-1, m)
+	if m, ok := first[*proto.Ate](msgs); !ok || m.ItemID != "lungfish" {
+		t.Fatalf("want ate lungfish, got %+v", m)
 	}
-	if !slices.Equal(healed, []int{lung.Food.Heal}) || e.items.Count(lung) != 0 || ledger.byItem[lung] != -1 || ledger.byReason[item.ReasonEat] != 1 {
-		t.Fatalf("heal calls %v, %d left, ledger %v", healed, e.items.Count(lung), ledger.byReason)
+	if e.items.Count(lung) != 0 || ledger.byItem[lung] != -1 || ledger.byReason[item.ReasonEat] != 1 {
+		t.Fatalf("%d left, ledger %v", e.items.Count(lung), ledger.byReason)
 	}
 	if inv, ok := first[*proto.InventoryChanged](msgs); !ok || inv.Slots[0] != (proto.InventorySlot{Slot: 0}) {
 		t.Fatal("the eaten slot wasn't sent empty")
@@ -473,8 +471,8 @@ func TestEatingUsesTheFoodHealsAndDelays(t *testing.T) {
 	if want := uint32(c.Progression.Eating.DelayMs * h.hz / 1000); delay != want || delay == 0 {
 		t.Fatalf("eat delay %d ticks, want %d", delay, want)
 	}
-	if e.attackNotBefore != ate+delay {
-		t.Fatalf("the next attack can come at %d, want %d", e.attackNotBefore, ate+delay)
+	if e.eatUntil != ate+delay {
+		t.Fatalf("can eat again at %d, want %d", e.eatUntil, ate+delay)
 	}
 	// Too soon: ignored, not invalid, nothing eaten.
 	for h.r.Tick() < ate+delay-1 {
@@ -496,7 +494,7 @@ func TestEatingUsesTheFoodHealsAndDelays(t *testing.T) {
 
 func TestEatingAtFullHPIsAllowedAndHealsNothing(t *testing.T) {
 	c, _ := testData(t)
-	h := newHarness(t) // the region's own heal: no HP yet, so everyone is at full HP
+	h := newHarness(t) // no HP yet (hp_stub.go), so everyone is at full HP
 	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "lungfish"))
 	h.itemAction(1, proto.ItemContainerInventory, 0, "lungfish", proto.ItemOptionEat)
 	h.r.Step()

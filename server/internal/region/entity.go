@@ -102,8 +102,8 @@ type entity struct {
 	making   *recipe.Recipe
 	makeLeft uint32
 	nextMake uint32
-	// Eating (food.go): the player can't eat again before eatUntil, nor attack before attackNotBefore.
-	eatUntil, attackNotBefore uint32
+	// Eating (food.go): the player can't eat again (or attack) before eatUntil.
+	eatUntil uint32
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool

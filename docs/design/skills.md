@@ -74,7 +74,7 @@ A spot gives a handful of fish (6–12 in the shallows, 4–8 in the pool), then
 | Lungfish | 1 | 30 | 21 |
 | Coelacanth | 20 | 70 | 50 |
 
-**Eating** heals: Lungfish 3, Coelacanth 6 ([combat.md](combat.md#healing)).
+**Eating** heals: Lungfish 30, Coelacanth 60 (out of 100 HP at Hitpoints 10, where everyone starts) ([combat.md](combat.md#healing)).
 
 The recipe format (`data/recipes/`) is general: several inputs and outputs, a station, and an optional fail block, so M4's Crafting and Weapon-Crafting use the same thing at workbenches.
 

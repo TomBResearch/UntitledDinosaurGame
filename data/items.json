@@ -194,7 +194,7 @@
       "stackable": false,
       "tradeable": true,
       "options": ["eat", "drop", "examine"],
-      "food": { "heal": 3 }
+      "food": { "heal": 30 }
     },
     {
       "id": "raw_coelacanth",
@@ -211,7 +211,7 @@
       "stackable": false,
       "tradeable": true,
       "options": ["eat", "drop", "examine"],
-      "food": { "heal": 6 }
+      "food": { "heal": 60 }
     },
     {
       "id": "burnt_fish",

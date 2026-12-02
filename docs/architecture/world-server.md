@@ -301,9 +301,9 @@ The rules are in [skills.md](../design/skills.md#angling-and-cooking-in-m3). The
 ## Eating
 
 `server/internal/region/food.go`. The rules are in [combat.md](../design/combat.md#healing).
-- **`item_action` with `eat`** on an inventory item with a `food` block removes one (`ReasonEat`), heals the player by up to its `heal` through `Region.heal`, and sends them **`ate`** (the item and how much it healed). Then they can't eat again for `eating.delay_ms` (`data/progression.json`, 1.8 s), and `entity.attackNotBefore` is pushed to the same tick so their next attack waits too. An eat during the delay is ignored (`Stats.EatTooSoon`): not invalid, and nothing is sent.
+- **`item_action` with `eat`** on an inventory item with a `food` block removes one (`ReasonEat`), heals the player by up to its `heal` through `heal(e, amount)`, and sends them **`ate`** (the item and how much it healed). Then they can't eat again for `eating.delay_ms` (`data/progression.json`, 1.8 s, `entity.eatUntil`), and their next attack waits until then too. An eat during the delay is ignored (`Stats.EatTooSoon`): not invalid, and nothing is sent.
 - **At full HP** eating is allowed: the food is used up and heals nothing.
-- **HP isn't built yet** (it comes with the combat task): until then `Region.heal` is `noHP`, which heals nothing, and `attackNotBefore` has no reader. Whichever of the two PRs merges second points `Region.heal` at combat's heal (clamped to max HP, broadcasting the new HP, returning how much it healed) and has the attack timer honour `attackNotBefore`.
+- **HP isn't built yet** (it comes with the combat task): until then `heal` is a stub in `hp_stub.go` that heals nothing. Whichever of the two PRs merges second deletes the stub (combat's `heal(e *entity, amount int32) int32` in `combat.go` replaces it) and sets `e.nextSwing = max(e.nextSwing, e.eatUntil)` after eating.
 
 ## Walking up to things
 

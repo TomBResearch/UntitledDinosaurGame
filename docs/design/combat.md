@@ -23,7 +23,7 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
 ## Healing
 
 Built in M3 (Angling, Cooking and eating). The numbers are first guesses, tuned in `data/`.
-- **Eat** a cooked food item (its first option, so a left click) to heal by its `food.heal` in `data/items.json` (Lungfish 3, Coelacanth 6), never above your maximum HP. The food is used up.
+- **Eat** a cooked food item (its first option, so a left click) to heal by its `food.heal` in `data/items.json` (Lungfish 30, Coelacanth 60; HP is 10 per Hitpoints level, so 100 at the starting Hitpoints 10), never above your maximum HP. The food is used up.
 - **The eat delay** is `data/progression.json` `eating.delay_ms` (1.8 s): you can't eat again until it's over, and your next attack waits until then too. Clicking food again during it does nothing.
 - **Eating at full HP is allowed** (picked in the M3 task, 2026-12-02; the owner can change it): the food is used up and heals nothing. Refusing it would need a "you're not hurt" message and stop players from eating to clear their inventory.
 - Raw and burnt food can't be eaten.

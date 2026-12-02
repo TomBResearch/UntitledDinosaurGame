@@ -38,6 +38,6 @@ You can eat even when you aren't hurt, but the food is used up all the same.
 <!-- food-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Food | Heals |
 |---|---|
-| Lungfish | 3 |
-| Coelacanth | 6 |
+| Lungfish | 30 |
+| Coelacanth | 60 |
 <!-- /food-table -->

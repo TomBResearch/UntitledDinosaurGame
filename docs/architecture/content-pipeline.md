@@ -117,7 +117,7 @@ A gathering node, in `data/nodes/<skill>.json` (one file per gathering skill, na
 
 A tool is an item with a `tool` block: `"tool": { "skill": "lumberjacking", "tier": 3, "level": 30, "speed_pct": 150 }`. If it can be wielded, its equip requirement is the same level.
 
-Food is an item with the `eat` option and a `food` block: `"food": { "heal": 3 }`. An item with the `use` option can be used on a station (raw fish on a camp fire).
+Food is an item with the `eat` option and a `food` block: `"food": { "heal": 30 }`. An item with the `use` option can be used on a station (raw fish on a camp fire).
 
 A recipe, in `data/recipes/<skill>.json` (one file per processing skill, named after it; the fields and checks are in [world-server.md](world-server.md#making-things-cooking)). Stations are listed in `data/stations.json`, in the protocol's `StationKind` order:
 

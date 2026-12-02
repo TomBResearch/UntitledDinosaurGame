@@ -279,8 +279,6 @@ type Region struct {
 	nextSpawn      int
 	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
 	fires          []navmesh.Vec3 // where each camp fire is, on the centimetre grid
-	// heal heals a player by up to amount HP and returns how much it healed (food.go).
-	heal func(e *entity, amount int) int
 
 	rng *rand.Rand
 
@@ -378,7 +376,6 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		speed:          uint32(math.Round(cfg.WalkSpeed * 100)),
 		ticksPerMinute: int64(cfg.TickHz) * 60,
 		sessions:       map[SessionID]EntityID{},
-		heal:           noHP,
 	}
 	seed := cfg.Seed
 	if seed == 0 {
