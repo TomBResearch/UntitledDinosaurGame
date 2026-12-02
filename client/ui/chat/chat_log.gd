@@ -105,6 +105,37 @@ static func gather_text(m: Proto.GatherMessage, nodes: NodeCatalog, items: ItemC
 	return "You can't do that."
 
 
+## The English text for a make_message, worded with the recipe's action and output from
+## data/recipes/ ("You cook the lungfish.").
+static func make_text(m: Proto.MakeMessage, recipes: RecipeCatalog, items: ItemCatalog) -> String:
+	var verb := recipes.action_of(m.recipe).to_lower()
+	var output := items.name_of(recipes.output_of(m.recipe)).to_lower()
+	match m.note:
+		Proto.MakeNote.MADE:
+			return "You %s the %s." % [verb, output]
+		Proto.MakeNote.FAILED:
+			if recipes.skill_of(m.recipe) == "cooking":
+				return "You accidentally burn the %s." % output
+			return "You fail to %s the %s." % [verb, output]
+		Proto.MakeNote.NOTHING_TO_MAKE:
+			return "You don't have anything you can use here."
+		Proto.MakeNote.LEVEL_TOO_LOW:
+			return "You need level %d %s to %s that." % [m.level, items.skill_name(m.skill), verb]
+		Proto.MakeNote.INVENTORY_FULL:
+			return "Your inventory is full."
+		Proto.MakeNote.CANT_REACH:
+			return "You can't reach that."
+	return "You can't do that."
+
+
+## The English text for ate: what you ate, and how much it healed if anything.
+static func ate_text(m: Proto.Ate, items: ItemCatalog) -> String:
+	var text := "You eat the %s." % items.name_of(m.item_id).to_lower()
+	if m.healed > 0:
+		text += " It heals %d hitpoint%s." % [m.healed, "" if m.healed == 1 else "s"]
+	return text
+
+
 ## "an" before a vowel, "a" otherwise.
 static func article(word: String) -> String:
 	return "an" if word != "" and "aeiou".contains(word[0].to_lower()) else "a"

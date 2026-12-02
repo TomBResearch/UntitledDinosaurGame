@@ -128,6 +128,26 @@ func test_banks_are_exported_in_tree_order_and_found_from_their_visual() -> void
 	assert_null(BankMarker.owning(root.get_node("Nav"), root))
 
 
+func test_camp_fires_are_exported_in_tree_order_and_found_from_their_click_shape() -> void:
+	var root := _region()
+	var first := (load("res://regions/markers/camp_fire.tscn") as PackedScene).instantiate() as CampFire
+	first.position = Vector3(1.0, 0.5, 2.0)
+	root.add_child(first)
+	var second := (load("res://regions/markers/camp_fire.tscn") as PackedScene).instantiate() as CampFire
+	second.position = Vector3(-4.0, 0.0, 3.0)
+	root.add_child(second)
+	var data := RegionExport.build(root, "r", "h").data
+	var fires: Array = data["camp_fires"]
+	assert_eq(fires.size(), 2)
+	_eq(fires[0] as Dictionary, "pos", [1.0, 0.5, 2.0])
+	_eq(fires[1] as Dictionary, "pos", [-4.0, 0.0, 3.0])
+	assert_eq(CampFire.all_in(root), [first, second] as Array[CampFire])
+	var click := first.get_node("Click") as StaticBody3D
+	assert_eq(click.collision_layer, 1 << (ResourceNodeView.CLICK_LAYER - 1), "fires are clicked on the node layer, not walked on")
+	assert_eq(CampFire.owning(click, root), first)
+	assert_null(CampFire.owning(root.get_node("Nav"), root))
+
+
 func test_a_region_needs_a_player_spawn_and_a_respawn_point() -> void:
 	var root := _region()
 	for n in root.find_children("*", "Marker3D", true, false):

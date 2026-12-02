@@ -196,11 +196,7 @@ func test_the_game_screen_sends_gather_and_shows_examine_and_messages() -> void:
 	assert_eq(net.gathers.size(), 1, "a node that isn't in view")
 
 	g.open_node_menu(TREE, Vector2(100, 100))
-	var menu: PopupMenu = null
-	for c in g.get_node("Hud").get_children():
-		if c is PopupMenu:
-			menu = c
-	assert_not_null(menu)
+	var menu: PopupMenu = g.get_node("Hud/NodeMenu")
 	assert_eq(menu.item_count, 3)
 	assert_eq(menu.get_item_text(0), "Chop Fern tree")
 	menu.id_pressed.emit(0)
