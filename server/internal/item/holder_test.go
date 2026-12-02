@@ -263,3 +263,24 @@ func TestLoadRefusesWhatItCantLoadExactly(t *testing.T) {
 		}
 	}
 }
+
+func TestFitsMatchesAdd(t *testing.T) {
+	c := testCatalog(t)
+	var h Holder
+	pebble, shells := c.Get("pebble"), c.Get("shells")
+	mustAdd(t, &h, shells, 5)
+	for range InventorySize - 2 {
+		mustAdd(t, &h, pebble, 1)
+	}
+	v := h.Version()
+	if !h.Fits(pebble, 1) || h.Fits(pebble, 2) || !h.Fits(shells, 1000) || h.Fits(nil, 1) || h.Fits(pebble, 0) {
+		t.Fatal("Fits with one free slot")
+	}
+	mustAdd(t, &h, pebble, 1)
+	if h.Fits(pebble, 1) || !h.Fits(shells, 1) || h.Fits(shells, MaxStack) {
+		t.Fatal("Fits when full")
+	}
+	if h.Version() != v+1 {
+		t.Fatal("Fits changed the holder")
+	}
+}

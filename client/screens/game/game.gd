@@ -1,10 +1,10 @@
 class_name GameScreen
 extends Node3D
-## The in-world screen: the region, every entity in view, your items on the ground, your camera
-## and the click marker, plus a HUD with connection status, the chat box, the inventory, equipment
-## and skills panels, the bank panel and XP drops. It sends intents (move_to, chat_say,
-## item_action, item_move, the bank's, ground_take) and draws what the server sends; nothing here
-## decides an outcome (CLAUDE.md rule 2).
+## The in-world screen: the region, every entity in view (players and resource nodes), your items
+## on the ground, your camera and the click marker, plus a HUD with connection status, the chat box,
+## the inventory, equipment and skills panels, the bank panel and XP drops. It sends intents
+## (move_to, gather, chat_say, item_action, item_move, the bank's, ground_take) and draws what the
+## server sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -27,6 +27,9 @@ const DEMO_MIN_S := 2.5
 const DEMO_MAX_S := 5.0
 const DEMO_RADIUS_M := 9.0
 const SCREENSHOT_EVERY_S := 2.0
+## A node menu entry: gather from it (what a left click does), or examine it.
+const NODE_GATHER := 0
+const NODE_EXAMINE := 1
 
 var options: LaunchOptions = null
 var net: NetClient = null
@@ -53,6 +56,9 @@ var bank := PlayerBank.new()
 ## The ground item menu: Take, Examine, Cancel (entries: [entity, item id, option]).
 var _ground_menu := PopupMenu.new()
 var _ground_entries: Array[Array] = []
+## The right-click menu for a resource node, and the node it's open for.
+var _node_menu := PopupMenu.new()
+var _menu_node: int = 0
 
 @onready var _entities: EntityManager = $Entities
 @onready var _ground: GroundItems = $GroundItems
@@ -98,6 +104,8 @@ func _ready() -> void:
 	bank.closed.connect(_on_bank_closed)
 	_ground_menu.id_pressed.connect(_on_ground_menu_id)
 	$Hud.add_child(_ground_menu)
+	_node_menu.id_pressed.connect(func(id: int) -> void: choose_node_option(_menu_node, id))
+	$Hud.add_child(_node_menu)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -125,6 +133,7 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.equipment_changed.connect(items.apply_equipment)
 	net.item_refused.connect(func(m: Proto.ItemRefused) -> void:
 		_chat.add_system(ChatLog.item_refused_text(m, ItemCatalog.shared())))
+	net.gather_message.connect(_on_gather_message)
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -340,13 +349,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	var collider: Object = hit["collider"]
 	var point: Vector3 = hit["position"]
 	var ground_item := GroundItems.from_collider(collider)
+	var node := ResourceNodeView.entity_of(collider)
 	if button.button_index == MOUSE_BUTTON_RIGHT:
 		if ground_item != null:
 			open_ground_menu(ground_item, button.position)
 			get_viewport().set_input_as_handled()
+		elif node != 0:
+			open_node_menu(node, button.position)
+			get_viewport().set_input_as_handled()
 		return
 	if ground_item != null:
 		take_ground_item(ground_item)
+	elif node != 0:
+		choose_node_option(node, NODE_GATHER)
 	elif _bank_index(collider) >= 0:
 		use_bank(_bank_index(collider), point)
 	else:
@@ -362,8 +377,10 @@ func _pick(screen_point: Vector2) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
 
 
+## The first ground point straight down a ray (props and terrain only, not node click shapes).
 func _ray(from: Vector3, to: Vector3) -> Variant:
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return null
 	var point: Vector3 = hit["position"]
@@ -430,6 +447,52 @@ func _on_ground_menu_id(id: int) -> void:
 	var v := _ground.view(entity)
 	if v != null:
 		take_ground_item(v)
+
+
+## Opens the right-click menu for a node in view: "Chop Fern tree", "Examine Fern tree", "Cancel".
+func open_node_menu(entity: int, at: Vector2) -> void:
+	var n := _entities.node_view(entity)
+	if n == null:
+		return
+	_menu_node = entity
+	_node_menu.clear()
+	var labels := NodeCatalog.shared().menu_labels(n.node_id)
+	for i in labels.size():
+		_node_menu.add_item(labels[i], i)
+	_node_menu.reset_size()
+	_node_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+## Does a node menu entry: gather sends the intent (the server walks you there and decides the
+## rest), examine shows the node's examine text without asking the server.
+func choose_node_option(entity: int, option: int) -> void:
+	var n := _entities.node_view(entity)
+	if n == null:
+		return
+	match option:
+		NODE_GATHER:
+			if net == null or net.state != NetClient.State.IN_WORLD:
+				return
+			_marker.clear()
+			var me := _entities.self_view
+			if me != null:
+				me.face_point(n.position)
+			net.send_gather(entity)
+		NODE_EXAMINE:
+			_chat.add_info(NodeCatalog.shared().examine_of(n.node_id))
+
+
+## A node running out is news, not a problem, so it's plain; anything else that stopped you is red.
+func _on_gather_message(m: Proto.GatherMessage) -> void:
+	var text := ChatLog.gather_text(m, NodeCatalog.shared(), ItemCatalog.shared())
+	if m.note == Proto.GatherNote.DEPLETED:
+		_chat.add_info(text)
+	else:
+		_chat.add_system(text)
+
+
+func entities() -> EntityManager:
+	return _entities
 
 
 ## Asks to walk to a ground point: shows the marker and turns to face it now, but only moves when

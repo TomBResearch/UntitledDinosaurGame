@@ -7,7 +7,7 @@
 - Stackable items (coins, ammo, some resources) take one slot. Everything else takes one slot each.
 - Right-click options come from the item's data: use, eat, equip, drop, examine, and "use on" another item or a station. A left click does the first option, but never drops: an item whose first option is Drop is examined instead. (M2 has equip, drop and examine.)
 - Drag an item onto another inventory slot to move it there; it swaps with whatever is there.
-- A new character starts wearing the pelt loincloth, with nothing in the inventory (`data/items.json` `start`).
+- A new character starts wearing the pelt loincloth, with a Flint axe, an Antler pick and a Bone shovel in the inventory (`data/items.json` `start`), so they can chop, mine and dig straight away. Decided by the owner on 2026-12-02. A character saved before then with items keeps what it has.
 - **Drop** puts the whole stack on the ground where you stand ([below](#drops-and-ground-items)).
 
 ## Equipment slots

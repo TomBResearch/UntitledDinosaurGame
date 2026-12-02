@@ -346,6 +346,23 @@ func samples() -> Array[Sample]:
 	var gone := Proto.ItemRefused.new()
 	gone.reason = Proto.ItemRefusal.GONE
 
+	var gather := Proto.Gather.new()
+	gather.entity = 1048577
+	var node_state := Proto.NodeState.new()
+	node_state.entity = 12
+	node_state.depleted = true
+	var g_started := Proto.GatherStarted.new()
+	g_started.entity = 3
+	g_started.node = 12
+	var g_stopped := Proto.GatherStopped.new()
+	g_stopped.entity = 3
+	var g_message := Proto.GatherMessage.new()
+	g_message.note = Proto.GatherNote.TOOL_LEVEL
+	g_message.node_id = "fern_tree"
+	g_message.skill = "lumberjacking"
+	g_message.level = 30
+	g_message.item_id = "obsidian_axe"
+
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
 	f_stopped.tick = 1300
@@ -387,6 +404,9 @@ func samples() -> Array[Sample]:
 		Sample.new("worn_changed", [worn]),
 		Sample.new("bank_intents", [b_open, b_withdraw, b_deposit, b_all, g_take]),
 		Sample.new("bank_events", [b_opened, b_changed, Proto.BankClosed.new(), g_item, gone]),
+		Sample.new("gather", [gather]),
+		Sample.new("node_state_gathering", [node_state, g_started, g_stopped]),
+		Sample.new("gather_message", [g_message]),
 		Sample.new("skills", [skills]),
 		Sample.new("skills_empty", [skills_empty]),
 		Sample.new("xp_gained_level_up", [gained, level_up]),

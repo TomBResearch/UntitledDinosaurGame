@@ -2865,9 +2865,24 @@
     {"pos":[-6.000,1.250,14.000]}
   ],
   "region_id": "test_greybox",
-  "resource_nodes": [],
+  "resource_nodes": [
+    {"node_id":"fern_tree","pos":[-22.000,0.900,6.000]},
+    {"node_id":"fern_tree","pos":[-20.000,0.936,10.000]},
+    {"node_id":"fern_tree","pos":[-14.000,1.172,14.000]},
+    {"node_id":"hardwood_tree","pos":[-26.000,0.940,2.000]},
+    {"node_id":"hardwood_tree","pos":[-24.000,0.973,-4.000]},
+    {"node_id":"rock","pos":[4.000,1.675,10.000]},
+    {"node_id":"rock","pos":[7.000,1.546,14.000]},
+    {"node_id":"rock","pos":[4.000,1.515,18.000]},
+    {"node_id":"flint_rock","pos":[10.000,1.650,2.000]},
+    {"node_id":"flint_rock","pos":[12.000,1.638,6.000]},
+    {"node_id":"obsidian_rock","pos":[8.000,1.404,-6.000]},
+    {"node_id":"bone_pit","pos":[-8.000,1.552,28.000]},
+    {"node_id":"bone_pit","pos":[-2.000,1.326,31.000]},
+    {"node_id":"fossil_bed","pos":[6.000,1.096,32.000]}
+  ],
   "respawn_points": [
     {"pos":[-2.000,1.188,24.000]}
   ],
-  "source_hash": "b40cb5fa3221f327081858b3d5af94dce7692a2e6afd8d7b277eb8d8bcba444b"
+  "source_hash": "fa1fe32798db8e61ce130c33aba7d9439f55515c7ae585c954d3d487ffeb56f4"
 }

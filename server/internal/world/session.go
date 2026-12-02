@@ -430,11 +430,17 @@ func (r *rate) take(now time.Time, n float64) bool {
 // players are never saved, so nothing they carry lasts.
 const devShells = 500
 
-// devKit is a dev player's items: the starting kit, plus some shells.
+// devKit is a dev player's items: the starting kit, plus some shells and one of every gathering
+// tool they don't already have (each tier, to try gathering).
 func devKit(cat *item.Catalog) *item.Holder {
 	h := cat.Start()
 	if shells := cat.Get("shells"); shells != nil {
 		_ = h.Add(shells, devShells, item.ReasonDev, nil) // the starting kit leaves room
+	}
+	for _, d := range cat.All() {
+		if d.Tool != nil && h.Count(d) == 0 {
+			_ = h.Add(d, 1, item.ReasonDev, nil) // no room: they go without
+		}
 	}
 	return &h
 }

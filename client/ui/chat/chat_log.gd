@@ -83,6 +83,33 @@ static func item_refused_text(m: Proto.ItemRefused, catalog: ItemCatalog) -> Str
 	return "You can't do that."
 
 
+## The English text for a gather_message, worded with the node's action and tool from data/nodes/.
+static func gather_text(m: Proto.GatherMessage, nodes: NodeCatalog, items: ItemCatalog) -> String:
+	var verb := nodes.action_of(m.node_id).to_lower()
+	var tool := nodes.tool_of(m.node_id)
+	match m.note:
+		Proto.GatherNote.INVENTORY_FULL:
+			return "Your inventory is full."
+		Proto.GatherNote.DEPLETED:
+			return "There's nothing left to %s here." % verb
+		Proto.GatherNote.LEVEL_TOO_LOW:
+			return "You need level %d %s to %s that." % [m.level, items.skill_name(m.skill), verb]
+		Proto.GatherNote.NO_TOOL:
+			return "You need %s %s to %s that." % [article(tool), tool, verb]
+		Proto.GatherNote.TOOL_LEVEL:
+			return "You need level %d %s to use your %s." % [m.level, items.skill_name(m.skill), items.name_of(m.item_id).to_lower()]
+		Proto.GatherNote.TOOL_TIER:
+			return "You need a better %s to %s that." % [tool, verb]
+		Proto.GatherNote.CANT_REACH:
+			return "You can't reach that."
+	return "You can't do that."
+
+
+## "an" before a vowel, "a" otherwise.
+static func article(word: String) -> String:
+	return "an" if word != "" and "aeiou".contains(word[0].to_lower()) else "a"
+
+
 ## The English text for a system_message key. seconds is the message's countdown, for the keys
 ## that have one.
 static func system_text(key: Proto.SystemKey, seconds: int = 0) -> String:

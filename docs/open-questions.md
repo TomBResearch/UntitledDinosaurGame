@@ -44,3 +44,4 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 | 2026-11-25 | S2: Appearance at creation | Body type, skin tone, hair style, hair colour and beard. More options later through items. |
 | 2026-11-24 | S4: Idle logout | 15 minutes without a click, key press or chat, with a 1-minute warning. Logging out saves you where you stand. Built in M1 with persistence ([architecture/networking.md](architecture/networking.md)). |
 | 2026-11-23 | P2: Platform email links | Moved to generic confirmation pages on `accounts.untitledgames.co.uk` ([architecture/accounts.md](architecture/accounts.md)) |
+| 2026-12-02 | First gathering tools | New characters start with a Flint axe, an Antler pick and a Bone shovel. Tools work held or carried; the best one you have the level for is used. The gathering names, levels and tiers were accepted as proposed ([design/skills.md](design/skills.md#gathering-in-m2)). |

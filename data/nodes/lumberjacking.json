@@ -1,0 +1,38 @@
+{
+  "about": "Lumberjacking nodes (docs/design/skills.md). Each attempt takes attempt_ms with a tool of speed_pct 100 (a faster tool divides it), and succeeds with chance base_pct at the node's level, plus per_level_pct for each level above it, up to max_pct. A success gives xp and one entry of gives, picked by weight. A node gives between yield.min and yield.max successes, then is used up for respawn_ms. model is its greybox look on the client.",
+  "skill": "lumberjacking",
+  "action": "Chop",
+  "tool": "axe",
+  "nodes": [
+    {
+      "id": "fern_tree",
+      "name": "Fern tree",
+      "examine": "A tall tree fern. The trunk splits nicely.",
+      "level": 1,
+      "xp": 25,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 45, "per_level_pct": 2, "max_pct": 95 },
+      "gives": [
+        { "item": "logs", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 3, "max": 6 },
+      "respawn_ms": 12000,
+      "model": { "shape": "tree", "colour": "#3f7d33", "depleted_colour": "#6b4a2b" }
+    },
+    {
+      "id": "hardwood_tree",
+      "name": "Hardwood tree",
+      "examine": "A gnarled old tree with wood as hard as bone.",
+      "level": 15,
+      "xp": 50,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 35, "per_level_pct": 1.5, "max_pct": 90 },
+      "gives": [
+        { "item": "hardwood_logs", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 4, "max": 8 },
+      "respawn_ms": 25000,
+      "model": { "shape": "tree", "colour": "#2c5a26", "depleted_colour": "#5a3d22" }
+    }
+  ]
+}

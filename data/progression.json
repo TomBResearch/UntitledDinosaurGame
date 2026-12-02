@@ -25,5 +25,8 @@
   },
   "ground_items": {
     "visible_s": 120
+  },
+  "gathering": {
+    "stand_m": 1.2
   }
 }

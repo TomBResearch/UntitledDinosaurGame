@@ -2,7 +2,7 @@ package item
 
 import "testing"
 
-var testSkills = map[string]bool{"strength": true, "defence": true, "ranged": true}
+var testSkills = map[string]bool{"strength": true, "defence": true, "ranged": true, "lumberjacking": true}
 
 // testFile has one of every kind of item the module handles.
 func testFile() File {
@@ -20,6 +20,11 @@ func testFile() File {
 				Equip: &EquipFile{Slot: "head", Requirements: map[string]int{"defence": 5, "strength": 3}}},
 			{ID: "darts", Name: "Darts", Examine: "x", Stackable: true, Options: []string{"equip", "examine"}, Equip: &EquipFile{Slot: "ammo"}},
 			{ID: "arrows", Name: "Arrows", Examine: "x", Stackable: true, Options: []string{"equip", "examine"}, Equip: &EquipFile{Slot: "ammo"}},
+			{ID: "stone_axe", Name: "Stone axe", Examine: "x", Options: []string{"equip", "examine"},
+				Equip: &EquipFile{Slot: "main_hand", Requirements: map[string]int{"lumberjacking": 20}},
+				Tool:  &ToolFile{Skill: "lumberjacking", Tier: 2, Level: 20, SpeedPct: 150}},
+			{ID: "twig_axe", Name: "Twig axe", Examine: "x", Options: []string{"drop", "examine"},
+				Tool: &ToolFile{Skill: "lumberjacking", Tier: 1, Level: 1, SpeedPct: 100}},
 		},
 	}
 }

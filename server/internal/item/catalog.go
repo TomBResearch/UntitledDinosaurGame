@@ -81,6 +81,8 @@ type Def struct {
 	Options []string
 	// Equip is set for items that can be worn or wielded.
 	Equip *Equip
+	// Tool is set for gathering tools (axes, picks, shovels).
+	Tool *Tool
 }
 
 // Has reports whether the item has a right-click option.
@@ -94,6 +96,27 @@ type Equip struct {
 	// Requirements are the skill levels needed to equip it, sorted by skill.
 	Requirements []Requirement
 }
+
+// Tool makes an item a gathering tool (docs/design/skills.md, "Tools"): it works on the nodes of
+// one skill, carried in the inventory or held in the main hand.
+type Tool struct {
+	// Skill is the gathering skill it's for (data/skills.json id).
+	Skill string
+	// Tier is the tool's material tier (1 is the first). A node can need a minimum tier.
+	Tier int
+	// Level is the level in Skill needed to use it. A tool that can be wielded needs the same level to
+	// equip it.
+	Level int
+	// SpeedPct is how fast it works: 100 is a node's attempt time, 150 makes each attempt take two
+	// thirds as long.
+	SpeedPct int
+}
+
+// Limits on a tool's speed, in percent of a node's attempt time.
+const (
+	MinToolSpeedPct = 50
+	MaxToolSpeedPct = 500
+)
 
 // Requirement is a skill level needed to equip an item.
 type Requirement struct {
@@ -129,6 +152,15 @@ type DefFile struct {
 	Tradeable bool       `json:"tradeable"`
 	Options   []string   `json:"options"`
 	Equip     *EquipFile `json:"equip,omitempty"`
+	Tool      *ToolFile  `json:"tool,omitempty"`
+}
+
+// ToolFile is an item's tool block.
+type ToolFile struct {
+	Skill    string `json:"skill"`
+	Tier     int    `json:"tier"`
+	Level    int    `json:"level"`
+	SpeedPct int    `json:"speed_pct"`
 }
 
 // EquipFile is an item's equip block.
@@ -198,6 +230,9 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 		if df.Equip != nil {
 			d.Equip = buildEquip(df, skills, maxLevel, bad)
 		}
+		if df.Tool != nil {
+			d.Tool = buildTool(df, skills, maxLevel, bad)
+		}
 		c.defs = append(c.defs, d)
 		c.byID[d.ID] = d
 	}
@@ -232,6 +267,39 @@ func buildEquip(df DefFile, skills map[string]bool, maxLevel int, bad func(strin
 	}
 	slices.SortFunc(e.Requirements, func(a, b Requirement) int { return cmp.Compare(a.Skill, b.Skill) })
 	return e
+}
+
+func buildTool(df DefFile, skills map[string]bool, maxLevel int, bad func(string, ...any)) *Tool {
+	t := &Tool{Skill: df.Tool.Skill, Tier: df.Tool.Tier, Level: df.Tool.Level, SpeedPct: df.Tool.SpeedPct}
+	if !skills[t.Skill] {
+		bad("%q: tool for unknown skill %q", df.ID, t.Skill)
+	}
+	if t.Tier < 1 {
+		bad("%q: tool tier must be at least 1, got %d", df.ID, t.Tier)
+	}
+	if t.Level < 1 || t.Level > maxLevel {
+		bad("%q: tool level must be 1..%d, got %d", df.ID, maxLevel, t.Level)
+	}
+	if t.SpeedPct < MinToolSpeedPct || t.SpeedPct > MaxToolSpeedPct {
+		bad("%q: tool speed_pct must be %d..%d, got %d", df.ID, MinToolSpeedPct, MaxToolSpeedPct, t.SpeedPct)
+	}
+	if df.Stackable {
+		bad("%q: a tool can't be stackable", df.ID)
+	}
+	if df.Equip != nil {
+		// A wielded tool goes in the main hand and needs the same level to hold as to use.
+		if df.Equip.Slot != MainHand.String() {
+			bad("%q: a tool is wielded in main_hand, not %s", df.ID, df.Equip.Slot)
+		}
+		need := df.Equip.Requirements[t.Skill]
+		if need == 0 {
+			need = 1
+		}
+		if need != t.Level {
+			bad("%q: equipping it must need level %d %s like using it does, not %d", df.ID, t.Level, t.Skill, need)
+		}
+	}
+	return t
 }
 
 // buildStart checks the starting kit. It must fit, and a new character must be able to wear it.

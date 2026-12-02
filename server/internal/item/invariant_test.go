@@ -72,7 +72,7 @@ func runInvariant(t *testing.T, c *Catalog, b []byte) {
 		before, bankBefore, groundBefore := h, *bank, slices.Clone(ground)
 		var err error
 		var what string
-		switch o.byte() % 14 {
+		switch o.byte() % 15 {
 		case 0:
 			what = "add"
 			err = h.Add(defs[int(o.byte())%len(defs)], o.qty(), ReasonTest, l)
@@ -139,6 +139,10 @@ func runInvariant(t *testing.T, c *Catalog, b []byte) {
 			if s, err = Spawn(defs[int(o.byte())%len(defs)], o.qty(), ReasonLoot, l); err == nil {
 				ground = append(ground, s)
 			}
+		case 14:
+			// Gathering: one success adds what the node gives (one of an item, or a stack).
+			what = "gather"
+			err = h.Add(defs[int(o.byte())%len(defs)], o.qty(), ReasonGather, l)
 		case 13:
 			what = "despawn"
 			if len(ground) > 0 {

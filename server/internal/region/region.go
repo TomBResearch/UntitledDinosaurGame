@@ -7,12 +7,16 @@
 package region
 
 import (
+	crand "crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
+	"math/rand/v2"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
@@ -160,6 +164,17 @@ type Config struct {
 
 	// Skills is the skill list and XP curve (data/skills.json, data/progression.json). Required.
 	Skills *skills.Catalog
+	// Nodes is the resource node types (data/nodes/). Required if the region file has resource nodes.
+	Nodes *gather.Catalog
+	// StandM (data/progression.json gathering.stand_m): clicking a node walks the player to this far
+	// from it, on their side. They gather once within Reach of it, like any other walk-up.
+	StandM float64
+	// Seed seeds the region's random numbers (gathering rolls, node yields). 0 picks one at random;
+	// tests set it so they're repeatable.
+	Seed uint64
+	// Ledger, if set, is told about every item the region creates or destroys (the invariant test).
+	Ledger item.Ledger
+
 	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
 	// devcommands.go, such as "::xp lumberjacking 500". Off by default, and never for saved
 	// characters whatever it's set to.
@@ -199,6 +214,8 @@ func ConfigFor(c *content.Content) Config {
 	cfg.Skills = c.SkillSet
 	cfg.Reach = c.Progression.Interact.ReachM
 	cfg.GroundTicks = uint32(c.Progression.GroundItems.VisibleS * hz)
+	cfg.Nodes = c.Nodes
+	cfg.StandM = c.Progression.Gathering.StandM
 	return cfg
 }
 
@@ -226,6 +243,9 @@ type Stats struct {
 	Saves uint64
 	// XP grants that added XP, and the level-ups they caused (one per grant that raised a level).
 	XPGrants, LevelUps uint64
+	// Gathering: gather intents naming something that isn't a node in range (invalid), players who
+	// started, attempts made, successes, and nodes used up.
+	GatherInvalid, GatherStarted, GatherAttempts, GatherSuccesses, NodesDepleted uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -245,8 +265,11 @@ type Region struct {
 	nextSpawn      int
 	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
 
-	ents     []entity // by index
-	free     []uint32 // free indices, reused last-in first-out
+	rng *rand.Rand
+
+	ents     []entity   // by index
+	nodes    []EntityID // the resource nodes, which never leave
+	free     []uint32   // free indices, reused last-in first-out
 	sessions map[SessionID]EntityID
 	grid     grid
 
@@ -280,6 +303,11 @@ type Region struct {
 	mBankSlots   []proto.BankSlot
 	bankDirty    []int
 
+	mNode          proto.NodeState
+	mGatherStarted proto.GatherStarted
+	mGatherStopped proto.GatherStopped
+	mGatherMsg     proto.GatherMessage
+
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer
 
@@ -307,6 +335,8 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, fmt.Errorf("region %s: no skills", rf.ID)
 	case !(cfg.Reach > 0) || cfg.GroundTicks == 0:
 		return nil, fmt.Errorf("region %s: reach and ground item time must be above 0", rf.ID)
+	case len(rf.ResourceNodes) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
+		return nil, fmt.Errorf("region %s: gathering needs 0 < stand < reach", rf.ID)
 	case len(rf.PlayerSpawns) == 0:
 		return nil, fmt.Errorf("region %s: no player spawns", rf.ID)
 	case cfg.IdleTicks > 0 && (cfg.IdleWarnTicks == 0 || cfg.IdleWarnTicks >= cfg.IdleTicks || cfg.IdleWarnTicks/uint32(cfg.TickHz) > math.MaxUint16):
@@ -322,6 +352,13 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		ticksPerMinute: int64(cfg.TickHz) * 60,
 		sessions:       map[SessionID]EntityID{},
 	}
+	seed := cfg.Seed
+	if seed == 0 {
+		var b [8]byte
+		_, _ = crand.Read(b[:]) // never fails (crypto/rand)
+		seed = binary.LittleEndian.Uint64(b[:])
+	}
+	r.rng = rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
 	for _, s := range rf.PlayerSpawns {
 		loc, ok := rf.Mesh.ClosestPoint(s, cfg.Paths.SnapRadius)
 		if !ok {
@@ -337,6 +374,9 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		r.banks = append(r.banks, dequantise(quantise(loc.Pos)))
 	}
 	r.grid = newGrid(rf.Mesh, cfg.CellSize, cfg.ViewRadius)
+	if err := r.spawnNodes(rf); err != nil {
+		return nil, err
+	}
 	r.clock.interval.Store(int64(1e9 / cfg.TickHz))
 	return r, nil
 }
@@ -356,13 +396,15 @@ func (r *Region) Tick() uint32 { return r.tick }
 // Players is how many players are in the region.
 func (r *Region) Players() int { return len(r.sessions) }
 
-// Step runs one tick: drain the inbox, start paths, advance movement, update interest, and send each
+// Step runs one tick: drain the inbox, start paths, advance movement, gather, run timers, update
+// interest, and send each
 // player at most one frame holding all of this tick's events for them.
 func (r *Region) Step() {
 	r.tick++
 	r.drainInbox()
 	r.startPaths()
 	r.advance()
+	r.gather()
 	r.placeGround()
 	r.timers()
 	r.updateInterest()
@@ -601,6 +643,7 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 			r.invalid(e)
 			return
 		}
+		r.stopGathering(e) // walking away stops gathering
 		// Clicks are coalesced: only the last one in a tick is walked.
 		if !e.pendingMove {
 			e.pendingMove = true
@@ -610,11 +653,18 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		e.goal = goal{} // walking somewhere else cancels walking up to something
 	case *proto.ChatSay:
 		r.chat(e, m)
-	case *proto.ItemAction, *proto.ItemMove:
+	case *proto.ItemAction:
+		r.stopGathering(e) // using an item stops gathering; rearranging the inventory doesn't
 		r.itemIntent(e, m)
+	case *proto.ItemMove:
+		r.itemIntent(e, m)
+	case *proto.Gather:
+		r.gatherIntent(e, m)
 	case *proto.BankOpen, *proto.BankWithdraw, *proto.BankDeposit, *proto.BankDepositAll:
+		r.stopGathering(e)
 		r.bankIntent(e, m)
 	case *proto.GroundTake:
+		r.stopGathering(e)
 		r.groundIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
@@ -715,6 +765,7 @@ func (r *Region) sendEnter(to, e *entity) {
 	r.mEnter = proto.EntityEnter{
 		Entity:   uint32(e.id),
 		Kind:     e.kind,
+		TypeID:   e.typeID,
 		Name:     e.name,
 		Position: quantise(e.pos),
 		HP:       255,
@@ -727,6 +778,13 @@ func (r *Region) sendEnter(to, e *entity) {
 	to.out = mustAppend(to.out, &r.mEnter)
 	r.mEnter.Path = nil
 	r.mEnter.Look = nil
+	switch {
+	case e.node != nil:
+		r.sendNodeEnter(to, e)
+	case e.gathering:
+		r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode)}
+		to.out = mustAppend(to.out, &r.mGatherStarted)
+	}
 }
 
 func (r *Region) sendLeave(to, e *entity) {

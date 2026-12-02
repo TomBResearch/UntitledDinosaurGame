@@ -56,18 +56,91 @@ func thousands(n int64) string {
 }
 
 // WikiFiles returns every generated wiki file's new contents, by path relative to wiki/, worked out
-// from the current files in wikiDir.
+// from the current files in wikiDir: the XP table, and each gathering skill's page (named after the
+// skill id: lumberjacking.md) with its nodes and tools.
 func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
-	path := filepath.Join(wikiDir, WikiXPPage)
-	old, err := os.ReadFile(path)
-	if err != nil {
+	out := map[string][]byte{}
+	gen := func(name, start, end, body string) error {
+		old, err := os.ReadFile(filepath.Join(wikiDir, name))
+		if err != nil {
+			return err
+		}
+		updated, err := replaceBetween(old, start, end, body)
+		if err != nil {
+			return fmt.Errorf("wiki/%s: %w", name, err)
+		}
+		out[name] = updated
+		return nil
+	}
+	if err := gen(WikiXPPage, xpTableStart, xpTableEnd, XPTableMarkdown(c.XP)); err != nil {
 		return nil, err
 	}
-	updated, err := replaceBetween(old, xpTableStart, xpTableEnd, XPTableMarkdown(c.XP))
-	if err != nil {
-		return nil, fmt.Errorf("wiki/%s: %w", WikiXPPage, err)
+	for _, skill := range c.gatheringSkills() {
+		start, end := gatheringMarkers(skill)
+		if err := gen(skill+".md", start, end, c.GatheringMarkdown(skill)); err != nil {
+			return nil, err
+		}
 	}
-	return map[string][]byte{WikiXPPage: updated}, nil
+	return out, nil
+}
+
+// gatheringSkills are the skills with nodes, in data/skills.json order.
+func (c *Content) gatheringSkills() []string {
+	var out []string
+	for _, s := range c.Skills {
+		for _, n := range c.Nodes.All() {
+			if n.SkillID == s.ID {
+				out = append(out, s.ID)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func gatheringMarkers(skill string) (start, end string) {
+	return "<!-- gathering-tables: generated from data/nodes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /gathering-tables -->"
+}
+
+// GatheringMarkdown is a gathering skill's tables for the wiki: where to gather (each node's level,
+// XP and finds) and the tools (level and speed).
+func (c *Content) GatheringMarkdown(skill string) string {
+	var b strings.Builder
+	b.WriteString("| Where | Level | XP | You get |\n|---|---|---|---|\n")
+	for _, n := range c.Nodes.All() {
+		if n.SkillID != skill {
+			continue
+		}
+		var gets []string
+		for _, g := range n.Gives {
+			name := g.Def.Name
+			if g.Qty > 1 {
+				name = fmt.Sprintf("%d × %s", g.Qty, name)
+			}
+			switch share := g.Weight * 100 / max(1, n.TotalWeight); {
+			case len(n.Gives) == 1:
+			case share < 5:
+				name += " (rare)"
+			case share < 25:
+				name += " (uncommon)"
+			}
+			gets = append(gets, name)
+		}
+		fmt.Fprintf(&b, "| %s | %d | %d | %s |\n", n.Name, n.Level, n.XP, strings.Join(gets, ", "))
+	}
+	b.WriteString("\n| Tool | Level | Speed |\n|---|---|---|\n")
+	for _, d := range c.Items.All() {
+		if d.Tool == nil || d.Tool.Skill != skill {
+			continue
+		}
+		speed := "Normal"
+		if p := d.Tool.SpeedPct; p != 100 {
+			speed = strconv.FormatFloat(float64(p)/100, 'f', -1, 64) + "× as fast"
+		}
+		fmt.Fprintf(&b, "| %s | %d | %s |\n", d.Name, d.Tool.Level, speed)
+	}
+	return b.String()
 }
 
 // StaleWiki lists the generated wiki files that don't match data/ (relative to wiki/).

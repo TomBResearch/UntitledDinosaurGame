@@ -37,6 +37,16 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 		"unknown skill":          func(f *File) { f.Items[6].Equip.Requirements = map[string]int{"juggling": 2} },
 		"level too high":         func(f *File) { f.Items[6].Equip.Requirements = map[string]int{"defence": 101} },
 		"level zero":             func(f *File) { f.Items[6].Equip.Requirements = map[string]int{"defence": 0} },
+		"tool: unknown skill":    func(f *File) { f.Items[10].Tool.Skill = "juggling" },
+		"tool: tier zero":        func(f *File) { f.Items[10].Tool.Tier = 0 },
+		"tool: level zero":       func(f *File) { f.Items[10].Tool.Level = 0 },
+		"tool: level too high":   func(f *File) { f.Items[10].Tool.Level = 101 },
+		"tool: too slow":         func(f *File) { f.Items[10].Tool.SpeedPct = MinToolSpeedPct - 1 },
+		"tool: too fast":         func(f *File) { f.Items[10].Tool.SpeedPct = MaxToolSpeedPct + 1 },
+		"tool: stackable":        func(f *File) { f.Items[10].Stackable = true },
+		"tool: worn on the head": func(f *File) { f.Items[9].Equip.Slot = "head" },
+		"tool: wield level":      func(f *File) { f.Items[9].Equip.Requirements = map[string]int{"lumberjacking": 19} },
+		"tool: no wield level":   func(f *File) { f.Items[9].Equip.Requirements = nil },
 		"start: unknown item":    func(f *File) { f.Start.Equipment["legs"] = "nothing" },
 		"start: wrong slot":      func(f *File) { f.Start.Equipment["head"] = "loincloth" },
 		"start: unknown slot":    func(f *File) { f.Start.Equipment["tail"] = "loincloth" },
@@ -60,7 +70,7 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 
 func TestCatalog(t *testing.T) {
 	c := testCatalog(t)
-	if len(c.All()) != 9 || c.Get("club").Name != "Club" || c.Get("nope") != nil {
+	if len(c.All()) != 11 || c.Get("club").Name != "Club" || c.Get("nope") != nil {
 		t.Fatal("lookup")
 	}
 	helm := c.Get("skull_helm").Equip
@@ -69,6 +79,12 @@ func TestCatalog(t *testing.T) {
 	}
 	if !c.Get("loincloth").Has(OptionEquip) || c.Get("shells").Has(OptionEquip) {
 		t.Fatal("Has")
+	}
+	if tool := c.Get("stone_axe").Tool; tool == nil || *tool != (Tool{Skill: "lumberjacking", Tier: 2, Level: 20, SpeedPct: 150}) {
+		t.Fatalf("tool: %+v", tool)
+	}
+	if c.Get("club").Tool != nil {
+		t.Fatal("a club is a tool")
 	}
 	start := c.Start()
 	if start.Equipped(Legs).Def != c.Get("loincloth") || start.Count(c.Get("loincloth")) != 1 || start.Version() != 0 {

@@ -18,6 +18,8 @@ const (
 	goalBank
 	// goalTake picks up the ground item goal.target.
 	goalTake
+	// goalGather starts gathering from the resource node goal.target.
+	goalGather
 )
 
 // goal is what a player is walking to, to use when they get there.
@@ -28,7 +30,8 @@ type goal struct {
 }
 
 // approach uses g now if the player is within reach of at (stopping them if they're walking), or
-// walks them to at and uses it on arrival.
+// walks them to at and uses it on arrival. A resource node is walked to StandM from it, on the
+// player's side, rather than into it.
 func (r *Region) approach(e *entity, g goal, at navmesh.Vec3) {
 	if r.inReach(e, at) {
 		e.goal, e.pendingMove = goal{}, false
@@ -45,6 +48,9 @@ func (r *Region) approach(e *entity, g goal, at navmesh.Vec3) {
 		r.pending = append(r.pending, e.id)
 	}
 	e.moveTarget = at
+	if g.kind == goalGather {
+		e.moveTarget = r.standPoint(e, at)
+	}
 }
 
 func (r *Region) inReach(e *entity, at navmesh.Vec3) bool {
@@ -61,6 +67,8 @@ func (r *Region) arrived(e *entity) {
 	e.goal = goal{}
 	at, ok := r.goalPos(e, g)
 	switch {
+	case g.kind == goalGather && !r.inReach(e, at):
+		r.endGathering(e, proto.GatherMessage{Note: proto.GatherNoteCantReach, NodeID: r.get(g.target).typeID})
 	case !ok:
 		r.refuseItem(e, proto.ItemRefused{Reason: proto.ItemRefusalGone})
 	case !r.inReach(e, at):
@@ -79,6 +87,10 @@ func (r *Region) goalPos(e *entity, g goal) (navmesh.Vec3, bool) {
 		if t := r.get(g.target); t != nil && t.kind == proto.EntityKindGroundItem && t.owner == e.key {
 			return t.pos, true
 		}
+	case goalGather:
+		if n := r.get(g.target); n != nil && n.node != nil {
+			return n.pos, true
+		}
 	}
 	return navmesh.Vec3{}, false
 }
@@ -90,5 +102,7 @@ func (r *Region) use(e *entity, g goal) {
 		r.openBank(e, g.bank)
 	case goalTake:
 		r.take(e, g.target)
+	case goalGather:
+		r.startGathering(e, r.get(g.target))
 	}
 }

@@ -1,7 +1,7 @@
 ---
 title: Untitled Dinosaur Game wiki
 status: draft
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Untitled Dinosaur Game wiki
@@ -17,6 +17,7 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Chat](chat.md): talking to players near you
 - [Logging out](logging-out.md): saving, the idle logout and world restarts
 - [Skills](skills.md): everything you can train
+- [Lumberjacking](lumberjacking.md), [Excavating](excavating.md) and [Digging](digging.md): chopping, mining and digging, and their tools
 - [Levels and XP](levels-and-xp.md): how levelling works, and the full XP table
 - [Worlds and Premium](worlds-and-premium.md): picking a world, and what Premium means
 - [Dying](dying.md): what happens when a dinosaur wins

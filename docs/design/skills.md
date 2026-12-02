@@ -28,6 +28,20 @@ That's **14 skills** in total. Defence and Hitpoints were added by the owner on 
 - **Gathering:** click a node and your character repeats the action until your inventory is full or the node runs out. Each attempt takes `attempt_ticks`, and succeeds with a chance that rises with your level above the node's requirement. Nodes run out and respawn: a tree might last several logs, and a rock might give one ore.
 - **Processing:** use an item on a station (a workbench, fire or brewing pot), or with another item. A "make X" dialogue then repeats the action. Each action takes `action_ticks`. Low-level cooking can burn food, and the chance falls as your level rises.
 - **Tools:** gathering needs a tool (axe, pick, shovel, rod). A better tool tier is faster, and each tier needs a level.
+  - **Decided by the owner on 2026-12-02:** a tool works whether it's held in the main hand or just carried in the inventory, and the best tool you have the level for is the one used. A tool needs the same level to wield as to use.
+  - **First tools (owner, 2026-12-02):** a new character starts with a Flint axe, an Antler pick and a Bone shovel in the inventory ([items-and-bank.md](items-and-bank.md#inventory)).
+
+## Gathering in M2
+
+Accepted as proposed by the owner on 2026-12-02. The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/nodes/` and `data/items.json`.
+
+| Skill | Nodes (level needed) | What they give | Tools (level, speed) |
+|---|---|---|---|
+| Lumberjacking | Fern tree (1), Hardwood tree (15) | Logs, Hardwood logs | Flint axe (1), Obsidian axe (30, 1.5×) |
+| Excavating | Rock (1), Flint rock (10), Obsidian rock (30) | Stone, Flint, Obsidian | Antler pick (1), Obsidian pick (30, 1.5×) |
+| Digging | Bone pit (1), Fossil bed (15) | Bones and sometimes a Small tooth; Fossil fragments and sometimes an Ammonite fossil | Bone shovel (1), Obsidian shovel (30, 1.5×) |
+
+The tools are tier 1 and tier 3 of the material tiers below; tier 2 (hardwood) tools can come with crafting. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
 - **XP** is given per successful action, by the amount set in `data/`.
 - **Everything lives in data files:** the level needed, the XP, the timing and the items in and out (`data/nodes/`, `data/recipes/`).
 

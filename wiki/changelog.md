@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- You can chop trees, mine rocks and dig at dig sites to train Lumberjacking, Excavating and Digging. Every character now starts with a Flint axe, an Antler pick and a Bone shovel. Click one with the right tool on you (carried or held) and you keep going until your inventory is full or it runs out; it comes back after a while. Higher levels succeed more often, and obsidian tools work half as fast again from level 30. Right-click for Examine. See [Lumberjacking](lumberjacking.md), [Excavating](excavating.md) and [Digging](digging.md).
 - You have a bank: click a Stash Cave to walk up and open it. It holds 400 kinds of item, everything stacks in it, and you can put things in or take them out 1, 5, 10, any amount or all at a time, or put in everything you carry or wear at once. It's saved as soon as you use it. See [The bank](bank.md).
 - You can drop items. Only you see what you drop, and it disappears after 2 minutes; click it to walk over and pick it up. See [The bank](bank.md#dropping-things).
 - You have an inventory (30 spaces) and equipment. Wear and take off your pelt loincloth, move items around, and examine them; everything is saved with your character. Shells, the game's money, stack in one space. See [Inventory and equipment](inventory-and-equipment.md).

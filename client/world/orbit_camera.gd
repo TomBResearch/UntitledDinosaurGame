@@ -122,7 +122,8 @@ func _place() -> void:
 	var eye := _focus + offset
 	if is_inside_tree():
 		var space := get_world_3d().direct_space_state
-		var query := PhysicsRayQueryParameters3D.create(_focus, eye)
+		# Layer 1 only: the terrain and props, not resource nodes' click shapes.
+		var query := PhysicsRayQueryParameters3D.create(_focus, eye, 1)
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty():
 			var at: Vector3 = hit["position"]

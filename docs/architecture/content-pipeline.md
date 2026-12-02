@@ -29,7 +29,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `NavigationRegion3D` (exactly one) | Baked navmesh. Agent radius 0.4 m, height 1.8 m, max climb 0.4 m, max slope 40°; cell size and height 0.2 m (the project's navigation map uses the same). Parse **static colliders** only. |
 | `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id`, count, wander radius and respawn time |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
-| `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. |
+| `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. |
 | `RegionExit` areas | Target region and entry point id. One `CollisionShape3D` child with a `BoxShape3D`, rotated about +Y only. |
 | `EntryPoint` markers | Named arrival points (`entry_id`, unique in the region) for exits and teleports. Yaw is the arrival facing. |
 | `BankMarker` markers | A bank (a Stash Cave). The marker is where a player stands to use it, on the navmesh; put the cave's visual, with a collider, under it, so a click on it finds the bank. Banks are numbered in scene-tree order, by the exporter and the client alike, and `bank_open` names one by that number. |
@@ -87,6 +87,33 @@ Flat colours, no textures. The navmesh is one connected piece. `client/regions/t
 
 **Drawing worn items:** the caveman (`client/entities/player/caveman.tscn`) has a node under `Gear` named after each item id that it can draw (only `pelt_loincloth` so far). An item with no node there is worn but not drawn.
 
+A gathering node, in `data/nodes/<skill>.json` (one file per gathering skill, named after it; the fields and checks are in [world-server.md](world-server.md#gathering)):
+
+```json
+{
+  "skill": "lumberjacking",
+  "action": "Chop",
+  "tool": "axe",
+  "nodes": [
+    {
+      "id": "fern_tree",
+      "name": "Fern tree",
+      "examine": "A tall tree fern. The trunk splits nicely.",
+      "level": 1,
+      "xp": 25,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 45, "per_level_pct": 2, "max_pct": 95 },
+      "gives": [{ "item": "logs", "qty": 1, "weight": 1 }],
+      "yield": { "min": 3, "max": 6 },
+      "respawn_ms": 12000,
+      "model": { "shape": "tree", "colour": "#3f7d33", "depleted_colour": "#6b4a2b" }
+    }
+  ]
+}
+```
+
+A tool is an item with a `tool` block: `"tool": { "skill": "lumberjacking", "tier": 3, "level": 30, "speed_pct": 150 }`. If it can be wielded, its equip requirement is the same level.
+
 A drop table:
 
 ```json
@@ -109,7 +136,7 @@ The razor-sharp tooth above has a 1/100 chance, because the weights add up to 10
 
 | Output | Made by | Committed? |
 |---|---|---|
-| `client/data/*.json` (client-safe subset) | `dataval --emit-client` | No, built in check and export |
+| `client/data/*.json` and `client/data/nodes/*.json` (client-safe subset) | `dataval --emit-client` | No, built in check and export |
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
-| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |
+| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), and the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

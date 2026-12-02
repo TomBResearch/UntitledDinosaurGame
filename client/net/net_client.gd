@@ -35,6 +35,13 @@ signal bank_changed(msg: Proto.BankChanged)
 signal bank_closed
 ## An item on the ground came into view (only your own). entity_left removes it.
 signal ground_item_entered(msg: Proto.GroundItem)
+## A resource node in view was used up or came back.
+signal node_state_changed(msg: Proto.NodeState)
+## A player in view started or stopped gathering.
+signal gather_started(msg: Proto.GatherStarted)
+signal gather_stopped(msg: Proto.GatherStopped)
+## Why your gathering didn't start or stopped.
+signal gather_message(msg: Proto.GatherMessage)
 ## The server is closing the connection for this reason. disconnected follows.
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
@@ -182,6 +189,13 @@ func send_ground_take(entity: int) -> void:
 	_send(m)
 
 
+## Asks to gather from a resource node in view (its entity id).
+func send_gather(entity: int) -> void:
+	var m := Proto.Gather.new()
+	m.entity = entity
+	_send(m)
+
+
 ## The estimated server time now, in fractional ticks.
 func server_tick_now() -> float:
 	return clock.server_tick_at(now_ms())
@@ -299,6 +313,14 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			bank_closed.emit()
 		Proto.MSG_GROUND_ITEM:
 			ground_item_entered.emit(m as Proto.GroundItem)
+		Proto.MSG_NODE_STATE:
+			node_state_changed.emit(m as Proto.NodeState)
+		Proto.MSG_GATHER_STARTED:
+			gather_started.emit(m as Proto.GatherStarted)
+		Proto.MSG_GATHER_STOPPED:
+			gather_stopped.emit(m as Proto.GatherStopped)
+		Proto.MSG_GATHER_MESSAGE:
+			gather_message.emit(m as Proto.GatherMessage)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

@@ -36,6 +36,8 @@ const (
 	ReasonLoot
 	// ReasonExpired: a ground item disappeared, unclaimed.
 	ReasonExpired
+	// ReasonGather: gathering from a resource node (a tree, rock or dig site).
+	ReasonGather
 )
 
 func (r Reason) String() string {
@@ -50,6 +52,8 @@ func (r Reason) String() string {
 		return "loot"
 	case ReasonExpired:
 		return "expired"
+	case ReasonGather:
+		return "gather"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }
@@ -307,6 +311,23 @@ func (h *Holder) Add(d *Def, qty int32, r Reason, l Ledger) error {
 		l.Record(r, d, int64(qty))
 	}
 	return nil
+}
+
+// Fits reports whether Add(d, qty) would have room, without changing anything.
+func (h *Holder) Fits(d *Def, qty int32) bool {
+	if d == nil || qty < 1 || !d.Stackable && qty > InventorySize {
+		return false
+	}
+	n := h.containers
+	if d.Stackable {
+		return n.place(Stack{Def: d, Qty: qty}, -1)
+	}
+	for range qty {
+		if !n.place(Stack{Def: d, Qty: 1}, -1) {
+			return false
+		}
+	}
+	return true
 }
 
 // Remove destroys qty of the item in inventory slot i (a sink).

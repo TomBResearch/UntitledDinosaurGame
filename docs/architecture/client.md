@@ -23,11 +23,13 @@ Rows marked *(planned)* don't exist yet.
 | `core/progression.gd`, `core/player_skills.gd` | `Progression`: the XP curve from `data/progression.json`. `PlayerSkills`: the skill list from `data/skills.json` and your XP in each, as the server sent it, with levels, progress and hover text worked out for display ([Skills](#skills)) |
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
 | `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
+| `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
 | `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, `GroundItems` (with a `GroundItemView` each), the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
-| `entities/player/` | The player view (`PlayerView`: name label, speech bubble) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures and nodes |
+| `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures |
+| `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
 | `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
@@ -142,6 +144,17 @@ The rules are the server's ([world-server.md](world-server.md#items)); the clien
 - **Examine** shows the item's examine text from the client's data in the chat box, in plain colour, without asking the server.
 - **Worn items** are drawn on the caveman: `entity_enter.worn` and `worn_changed` show the `Gear` child named after each item id (`CavemanModel.apply_worn`). The character screens' preview wears the starting kit (`ItemCatalog.starting_worn`).
 - **Tests** (`tests/test_items.gd`): the catalog, `PlayerItems`, dispatch of the item messages, both panels' slots and menus, left clicks and drags, refusal text, the HUD's tabs, and worn gear on the caveman.
+
+### Gathering
+
+The rules are the server's ([world-server.md](world-server.md#gathering)); the client draws nodes and sends `gather`.
+
+- **Nodes** arrive as `entity_enter` with kind `resource_node` and the node id as `type_id`. The `EntityManager` keeps a `ResourceNodeView` for each, built from `NodeCatalog`: a tree (trunk and canopy), a rock or a dig site in the data's colours. `node_state` switches the used-up look (a stump, a flattened rock, a dug-out pit, in the used-up colour).
+- **Clicks:** each node has a `StaticBody3D` click shape on physics layer 2 with its entity id. A left click that hits one sends `gather` (the action, "Chop"), turns you to face it and clears the click marker; a right click opens a menu: "Chop Fern tree", "Examine Fern tree", "Cancel". Examine shows the node's text in the chat box without asking the server. The camera's collision ray and the demo walk only look at layer 1, so nodes don't pull the camera in.
+- **Animation:** between `gather_started` and `gather_stopped`, a player faces the node and leans forward and back in a 0.9 s swing (`PlayerView.gather_lean`). A newcomer gets `gather_started` straight after a gathering player's `entity_enter`.
+- **Messages:** `gather_message` is worded in the chat box with the node's action and tool from the data (`ChatLog.gather_text`): "Your inventory is full.", "You need an axe to chop that.", "You need level 15 Lumberjacking to chop that.", "You need level 30 Lumberjacking to use your obsidian axe.", "You need a better pick to mine that.", "You can't reach that." in red, and "There's nothing left to chop here." in plain colour.
+- **Web export:** `data/nodes/*.json` is in each preset's include filter.
+- **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu.
 
 ### The bank and ground items
 

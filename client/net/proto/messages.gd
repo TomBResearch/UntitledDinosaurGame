@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xae76586d
+const PROTOCOL_HASH: int = 0x200ef447
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -107,6 +107,25 @@ enum ItemRefusal {
 	GONE = 4,
 }
 
+## Why gathering didn't start or stopped, sent only to the gatherer (gather_message). The client
+## words it with the node's action and tool from data/nodes/ ("You need an axe to chop that").
+enum GatherNote {
+	## Your inventory is full.
+	INVENTORY_FULL = 0,
+	## The node is used up. It comes back after a while.
+	DEPLETED = 1,
+	## You need `level` in `skill` to gather from it.
+	LEVEL_TOO_LOW = 2,
+	## You have no tool for its skill, in your inventory or main hand.
+	NO_TOOL = 3,
+	## Your only tool for it (`item_id`) needs `level` in `skill`.
+	TOOL_LEVEL = 4,
+	## Your tools are too weak for it: it needs a better tier.
+	TOOL_TIER = 5,
+	## You couldn't get close enough to it.
+	CANT_REACH = 6,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -119,6 +138,7 @@ const MSG_BANK_WITHDRAW: int = 11
 const MSG_BANK_DEPOSIT: int = 12
 const MSG_BANK_DEPOSIT_ALL: int = 13
 const MSG_GROUND_TAKE: int = 14
+const MSG_GATHER: int = 15
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -139,6 +159,10 @@ const MSG_BANK_OPENED: int = 84
 const MSG_BANK_CHANGED: int = 85
 const MSG_BANK_CLOSED: int = 86
 const MSG_GROUND_ITEM: int = 87
+const MSG_NODE_STATE: int = 90
+const MSG_GATHER_STARTED: int = 91
+const MSG_GATHER_STOPPED: int = 92
+const MSG_GATHER_MESSAGE: int = 93
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -442,6 +466,8 @@ static func new_message(id: int) -> Message:
 			return BankDepositAll.new()
 		MSG_GROUND_TAKE:
 			return GroundTake.new()
+		MSG_GATHER:
+			return Gather.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -482,6 +508,14 @@ static func new_message(id: int) -> Message:
 			return BankClosed.new()
 		MSG_GROUND_ITEM:
 			return GroundItem.new()
+		MSG_NODE_STATE:
+			return NodeState.new()
+		MSG_GATHER_STARTED:
+			return GatherStarted.new()
+		MSG_GATHER_STOPPED:
+			return GatherStopped.new()
+		MSG_GATHER_MESSAGE:
+			return GatherMessage.new()
 	return null
 
 
@@ -872,6 +906,32 @@ class GroundTake extends Message:
 
 	func message_name() -> String:
 		return "ground_take"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## Gather from a resource node (a tree, rock or dig site) in view: walk up to it, then keep
+## trying until your inventory is full, it's used up, or you do something else. Moving, clicking
+## another node and item actions stop it. Rate limited with move_to.
+class Gather extends Message:
+	## The node's entity id.
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_GATHER
+
+	func message_name() -> String:
+		return "gather"
 
 	func direction() -> Dir:
 		return Dir.FROM_CLIENT
@@ -1516,3 +1576,123 @@ class GroundItem extends Message:
 		item_id = r.utf8(48)
 		qty = r.u32()
 		position = r.vec3()
+
+
+## A resource node in view was used up or came back. Sent to everyone who can see it, and straight
+## after its entity_enter if it's used up then (it's available otherwise).
+class NodeState extends Message:
+	var entity: int = 0
+	var depleted: bool = false
+
+	func message_id() -> int:
+		return MSG_NODE_STATE
+
+	func message_name() -> String:
+		return "node_state"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 6
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if depleted:
+			f |= 1 << 0
+		w.flags(f, 1)
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		entity = r.u32()
+		depleted = (f & (1 << 0)) != 0
+
+
+## A player in view started gathering from a node (the client plays the animation). Sent to everyone
+## who can see them, them included.
+class GatherStarted extends Message:
+	var entity: int = 0
+	## The node's entity id.
+	var node: int = 0
+
+	func message_id() -> int:
+		return MSG_GATHER_STARTED
+
+	func message_name() -> String:
+		return "gather_started"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 10
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u32(node)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		node = r.u32()
+
+
+## A player in view stopped gathering. Sent to everyone who can see them, them included.
+class GatherStopped extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_GATHER_STOPPED
+
+	func message_name() -> String:
+		return "gather_stopped"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## Why your gathering didn't start or stopped. Sent only to you.
+class GatherMessage extends Message:
+	var note: GatherNote = GatherNote.INVENTORY_FULL
+	## The node type (data/nodes/), for the wording.
+	var node_id: String = ""
+	## For level_too_low and tool_level: the skill id and the level needed. Empty and 0 otherwise.
+	var skill: String = ""
+	var level: int = 0
+	## For tool_level and tool_tier: the tool. Empty otherwise.
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_GATHER_MESSAGE
+
+	func message_name() -> String:
+		return "gather_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 117
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 7)
+		w.utf8(node_id, 32)
+		w.utf8(skill, 32)
+		w.u8(level)
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(7) as GatherNote
+		node_id = r.utf8(32)
+		skill = r.utf8(32)
+		level = r.u8()
+		item_id = r.utf8(48)
