@@ -42,6 +42,26 @@ signal gather_started(msg: Proto.GatherStarted)
 signal gather_stopped(msg: Proto.GatherStopped)
 ## Why your gathering didn't start or stopped.
 signal gather_message(msg: Proto.GatherMessage)
+## Someone in view was hit (amount 0: a miss).
+signal hit(msg: Proto.Hit)
+## Someone in view's HP changed other than by a hit (healed, or full again).
+signal hp_changed(msg: Proto.HPChanged)
+## Your exact HP and maximum HP.
+signal own_hp(msg: Proto.OwnHP)
+## Someone in view started (or stopped: target 0) attacking someone.
+signal combat_target(msg: Proto.CombatTarget)
+## Someone in view died.
+signal died(msg: Proto.Died)
+## A player who died is back, at a respawn point.
+signal respawned(msg: Proto.Respawned)
+## Your combat stance (after welcome, and when it changes).
+signal stance_changed(msg: Proto.StanceChanged)
+## A player in view's combat level changed.
+signal combat_level_changed(msg: Proto.CombatLevel)
+## Why your attack didn't start or stopped.
+signal combat_message(msg: Proto.CombatMessage)
+## New starting gear was added to your inventory.
+signal kit_added(msg: Proto.KitAdded)
 ## The server is closing the connection for this reason. disconnected follows.
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
@@ -196,6 +216,20 @@ func send_gather(entity: int) -> void:
 	_send(m)
 
 
+## Asks to attack a creature in view (its entity id): the server walks you there and fights.
+func send_attack(entity: int) -> void:
+	var m := Proto.Attack.new()
+	m.entity = entity
+	_send(m)
+
+
+## Asks for a combat stance.
+func send_set_stance(stance: Proto.Stance) -> void:
+	var m := Proto.SetStance.new()
+	m.stance = stance
+	_send(m)
+
+
 ## The estimated server time now, in fractional ticks.
 func server_tick_now() -> float:
 	return clock.server_tick_at(now_ms())
@@ -321,6 +355,26 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			gather_stopped.emit(m as Proto.GatherStopped)
 		Proto.MSG_GATHER_MESSAGE:
 			gather_message.emit(m as Proto.GatherMessage)
+		Proto.MSG_HIT:
+			hit.emit(m as Proto.Hit)
+		Proto.MSG_HP_CHANGED:
+			hp_changed.emit(m as Proto.HPChanged)
+		Proto.MSG_OWN_HP:
+			own_hp.emit(m as Proto.OwnHP)
+		Proto.MSG_COMBAT_TARGET:
+			combat_target.emit(m as Proto.CombatTarget)
+		Proto.MSG_DIED:
+			died.emit(m as Proto.Died)
+		Proto.MSG_RESPAWNED:
+			respawned.emit(m as Proto.Respawned)
+		Proto.MSG_STANCE_CHANGED:
+			stance_changed.emit(m as Proto.StanceChanged)
+		Proto.MSG_COMBAT_LEVEL:
+			combat_level_changed.emit(m as Proto.CombatLevel)
+		Proto.MSG_COMBAT_MESSAGE:
+			combat_message.emit(m as Proto.CombatMessage)
+		Proto.MSG_KIT_ADDED:
+			kit_added.emit(m as Proto.KitAdded)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

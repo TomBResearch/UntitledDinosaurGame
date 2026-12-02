@@ -11,6 +11,8 @@ const LEVEL_COLOR := Color(1.0, 0.9, 0.45)
 const MAX_LEVEL_COLOR := Color(0.55, 1.0, 0.45)
 
 var skills: PlayerSkills = null
+## Your combat level, as the server says (0 until it does).
+var combat_level: int = 0
 var _cells: Array[Control] = []
 var _levels: Array[Label] = []
 var _bars: Array[ProgressBar] = []
@@ -35,7 +37,20 @@ func refresh() -> void:
 		return
 	for i in skills.count():
 		_draw_skill(i)
+	_draw_total()
+
+
+## Shows your combat level beside the total level.
+func set_combat_level(level: int) -> void:
+	combat_level = level
+	if skills != null and is_node_ready():
+		_draw_total()
+
+
+func _draw_total() -> void:
 	_total.text = "Total level: %d" % skills.total_level()
+	if combat_level > 0:
+		_total.text += "    Combat level: %d" % combat_level
 
 
 ## The text shown for a skill's level (tests).
@@ -105,4 +120,4 @@ func _on_changed(skill: int) -> void:
 		refresh()
 		return
 	_draw_skill(skill)
-	_total.text = "Total level: %d" % skills.total_level()
+	_draw_total()

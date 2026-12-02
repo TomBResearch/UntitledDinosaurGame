@@ -1,7 +1,7 @@
 class_name PlayerView
 extends Node3D
-## A player as the client draws it: the placeholder caveman (CavemanModel, in what they're wearing)
-## and a name label. It never decides where it is: its position is its MotionTrack at the tick the
+## A player as the client draws it: the placeholder caveman (CavemanModel, in what they're wearing),
+## a name label with their combat level, and an HP bar while they're hurt. It never decides where it is: its position is its MotionTrack at the tick the
 ## entity manager passes in, plus any ErrorBlend correction still running. Its height comes from
 ## the path's waypoints (the server sends y), so it follows the navmesh up slopes and steps.
 
@@ -14,6 +14,13 @@ const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
 ## The gathering animation: a lean forward and back, like a chop or a dig (cosmetic).
 const GATHER_SWING_S := 0.9
 const GATHER_LEAN_RAD := 0.35
+## Where the HP bar and hit splats go over a player (metres).
+const BAR_HEIGHT_M := 2.15
+const SPLAT_HEIGHT_M := 1.3
+## The attack swing and the fall when they die (cosmetic).
+const SWING_S := 0.4
+const SWING_LEAN_RAD := 0.5
+const FALL_S := 0.5
 
 var entity_id: int = 0
 var is_self: bool = false
@@ -26,6 +33,14 @@ var _walked_m: float = 0.0
 ## Whether the player is gathering (gather_started until gather_stopped), and for how long.
 var gathering: bool = false
 var _gather_s: float = 0.0
+var player_name: String = ""
+var combat_level: int = 0
+var dead: bool = false
+## Who they're attacking (0: nobody), to face them while standing.
+var target: int = 0
+var bar := HpBar.new()
+var _swing_s: float = -1.0
+var _fall_s: float = 0.0
 
 @onready var _model: CavemanModel = $Model
 @onready var _label: Label3D = $Name
@@ -37,6 +52,14 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, self_entity: bool) -> void:
 	entity_id = enter.entity
 	is_self = self_entity
 	name = "Player%d" % enter.entity
+	player_name = enter.name
+	combat_level = enter.combat_level
+	dead = enter.dead
+	bar.position.y = BAR_HEIGHT_M
+	add_child(bar)
+	bar.set_hp(enter.hp, false)
+	bar.set_dead(enter.dead)
+	_fall_s = FALL_S if enter.dead else 0.0
 	if enter.path != null:
 		track.add(PathPlayback.from_proto(enter.path, tick_hz))
 	else:
@@ -52,10 +75,45 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, self_entity: bool) -> void:
 		ready.connect(apply_worn.bind(enter.worn), CONNECT_ONE_SHOT)
 
 
-func _apply_label(player_name: String) -> void:
-	_label.text = player_name
+func _apply_label(_unused: String = "") -> void:
+	_label.text = label_text()
 	if is_self:
 		_label.modulate = SELF_NAME_COLOR
+
+
+## "Grug (level 12)": the name with the combat level, as the label shows it.
+func label_text() -> String:
+	if combat_level <= 0:
+		return player_name
+	return "%s (level %d)" % [player_name, combat_level]
+
+
+## Their combat level changed.
+func set_combat_level(level: int) -> void:
+	combat_level = level
+	if is_node_ready():
+		_apply_label()
+
+
+## Plays the attack swing.
+func swing() -> void:
+	_swing_s = 0.0
+
+
+## Lies down dead, or gets up (respawned).
+func set_dead(on: bool) -> void:
+	dead = on
+	bar.set_dead(on)
+	_fall_s = 0.0
+	if not on and _model != null:
+		_model.rotation.z = 0.0
+
+
+## The swing's forward lean at a time into it, in radians: forward and back.
+static func swing_lean(seconds: float) -> float:
+	if seconds < 0.0 or seconds >= SWING_S:
+		return 0.0
+	return sin(seconds / SWING_S * PI) * SWING_LEAN_RAD
 
 
 ## The look in an entity_enter as the API's JSON shape, or {} (the default look) if it has none:
@@ -99,6 +157,12 @@ func apply_path(path: PathPlayback, t: float) -> void:
 	blend.start(drawn - track.position_at(t))
 
 
+## Puts the entity on a new path with no blend from where it was drawn (a respawn: it jumps).
+func teleport(path: PathPlayback) -> void:
+	track.add(path)
+	blend.reset()
+
+
 ## The clock estimate stepped: blend from where the entity was drawn to where it is now.
 func absorb_time_jump(t: float) -> void:
 	blend.start(position - track.position_at(t))
@@ -131,12 +195,18 @@ static func gather_lean(seconds: float) -> float:
 	return sin(fposmod(seconds, GATHER_SWING_S) / GATHER_SWING_S * TAU - PI / 2.0) * GATHER_LEAN_RAD / 2.0 + GATHER_LEAN_RAD / 2.0
 
 
-## Moves the view to tick t. dt_ms is the real time since the last frame.
-func update_view(t: float, dt_ms: float) -> void:
+## Moves the view to tick t. dt_ms is the real time since the last frame. face is where their
+## target stands (or null), to turn towards while they aren't walking.
+func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 	blend.advance(dt_ms)
 	var before := position
 	position = _drawn_at(t)
 	var heading := track.heading_at(t)
+	if heading == Vector3.ZERO and face is Vector3:
+		var dir := (face as Vector3) - position
+		dir.y = 0.0
+		if dir.length_squared() > 0.0001:
+			_target_yaw = _yaw_of(dir)
 	if heading != Vector3.ZERO:
 		_target_yaw = _yaw_of(heading)
 		var moved := before.distance_to(position)
@@ -149,6 +219,16 @@ func update_view(t: float, dt_ms: float) -> void:
 	if gathering:
 		_gather_s += dt_ms / 1000.0
 		_model.rotation.x = -gather_lean(_gather_s)
+	elif _swing_s >= 0.0:
+		_swing_s += dt_ms / 1000.0
+		_model.rotation.x = -swing_lean(_swing_s)
+		if _swing_s >= SWING_S:
+			_swing_s = -1.0
+			_model.rotation.x = 0.0
+	if dead:
+		_fall_s = minf(_fall_s + dt_ms / 1000.0, FALL_S)
+		_model.rotation.z = PI / 2.0 * _fall_s / FALL_S
+	bar.advance(dt_ms / 1000.0)
 	track.prune(t)
 
 

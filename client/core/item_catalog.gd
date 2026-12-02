@@ -82,6 +82,12 @@ func examine_of(id: String) -> String:
 	return JsonRead.text(_def(id), "examine", "")
 
 
+## A weapon's style and speed from its equip block ({"style", "attack_speed_ms"}), or {} for
+## anything that isn't a weapon.
+func weapon_of(id: String) -> Dictionary:
+	return JsonRead.object(JsonRead.object(_def(id), "equip"), "weapon")
+
+
 func is_stackable(id: String) -> bool:
 	return _def(id).get("stackable", false) == true
 
