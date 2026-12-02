@@ -20,14 +20,14 @@ You can train any skill you like, in any order. Every skill goes from level 1 to
 
 ## Gathering
 
-Click a tree, rock or dig site with the right tool on you, and your character keeps at it until your inventory is full or it runs out. Better tools are faster.
+Click a tree, rock, dig site or fishing spot with the right tool on you, and your character keeps at it until your inventory is full or it runs out. Better tools are faster.
 
 | Skill | What it does |
 |---|---|
 | **[Digging](digging.md)** | Dig up fossils, teeth, bones and buried relics. |
 | **[Lumberjacking](lumberjacking.md)** | Chop trees for logs. |
 | **[Excavating](excavating.md)** | Mine rocks for flint, stone and rarer minerals. |
-| **Angling** | Catch fish from rivers, lakes and the sea. |
+| **[Angling](angling.md)** | Catch fish from rivers, lakes and the sea. |
 
 ## Processing
 
@@ -36,7 +36,7 @@ Click a tree, rock or dig site with the right tool on you, and your character ke
 | **Crafting** | Make clothing, armour, jewellery and tools. |
 | **Weapon-Crafting** | Make clubs, spears, slingshots, voodoo staffs and ammo. |
 | **Herbology** | Gather herbs and brew potions. |
-| **Cooking** | Cook food. Eating cooked food is how you heal. |
+| **[Cooking](cooking.md)** | Cook food on camp fires. Eating cooked food is how you heal. |
 
 ## Other
 

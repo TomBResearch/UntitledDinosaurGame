@@ -7,7 +7,8 @@
 - Stackable items (coins, ammo, some resources) take one slot. Everything else takes one slot each.
 - Right-click options come from the item's data: use, eat, equip, drop, examine, and "use on" another item or a station. A left click does the first option, but never drops: an item whose first option is Drop is examined instead. (M2 has equip, drop and examine.)
 - Drag an item onto another inventory slot to move it there; it swaps with whatever is there.
-- A new character starts wearing the pelt loincloth, with a Flint axe, an Antler pick and a Bone shovel in the inventory (`data/items.json` `start`), so they can chop, mine and dig straight away. Decided by the owner on 2026-12-02. A character saved before then with items keeps what it has.
+- A new character starts wearing the pelt loincloth, with a Flint axe, an Antler pick, a Bone shovel and a Bone fishing spear in the inventory (`data/items.json` `start`), so they can chop, mine, dig and fish straight away. Decided by the owner on 2026-12-02 (the spear with M3's Angling). A character saved before then with items keeps what it has; the combat task's versioned starting-kit top-up gives existing characters the kit items added since (the spear), whichever PR merges second wiring the spear into it.
+- **Use and Eat:** raw food has **Use**: pick it, then click a camp fire to cook it ([skills.md](skills.md#angling-and-cooking-in-m3)). Using an item on anything else does nothing yet ("Nothing interesting happens."). Cooked food has **Eat** as its first option, so a left click eats it ([combat.md](combat.md#healing)).
 - **Drop** puts the whole stack on the ground where you stand ([below](#drops-and-ground-items)).
 
 ## Equipment slots

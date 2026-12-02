@@ -55,6 +55,12 @@ Each milestone ends with something **playable on the test server**. Tasks inside
 
 Melee (Strength), equipment bonuses and requirements, creature AI (small raptor), HP, hit splats, safe death and respawn, drop tables (including a 1/100 rare drop), Cooking and Angling (food heals).
 
+| Task | Done when |
+|---|---|
+| Melee combat, creatures, HP and death | (in progress, a parallel task) |
+| Angling, Cooking and eating **(PR open)** | Fishing spots (Muddy shallows, Deep pool) and fishing spears, camp fires placed in the region, the make-X dialogue and recipes in `data/recipes/` (burning falls with level), food that heals with an eat delay, and the Bone fishing spear in the starting kit (answered 2026-12-02). |
+| Drop tables and the rare drop | (later) |
+
 **Acceptance:** fight raptors with a bone club, eat cooked fish to survive, get drops including the rare tooth over time, die and respawn with nothing lost.
 
 ## M4: Processing

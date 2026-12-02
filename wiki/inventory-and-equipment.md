@@ -14,6 +14,8 @@ Everything you carry is in your **inventory**, and everything you wear is in you
 - Most items take one space each. **Stackable** items, like shells, share one space however many you have.
 - **Left-click** an item to do the first thing on its menu, like wearing it.
 - **Right-click** an item to see everything you can do with it.
+- **Use** picks an item to use on something: choose it, then click what to use it on. Use a raw fish on a camp fire to [cook](cooking.md) it. Right-click anywhere to stop.
+- **Eat** eats cooked food and heals you ([Cooking](cooking.md#eating)).
 - **Drag** an item onto another space to move it there. If something's already in that space, the two swap places.
 
 ## Shells
@@ -44,7 +46,7 @@ Your equipment has a space for each part of you:
 - To take something off, left-click it in your equipment, or right-click it and pick **Remove**. It goes into your inventory, so you need a free space.
 - Other players see what you're wearing.
 
-You start out in a **pelt loincloth**, with a **Flint axe**, an **Antler pick** and a **Bone shovel** in your inventory, so you can [chop](lumberjacking.md), [mine](excavating.md) and [dig](digging.md) straight away. Take the loincloth off if you like, but it's chilly out there.
+You start out in a **pelt loincloth**, with a **Flint axe**, an **Antler pick**, a **Bone shovel** and a **Bone fishing spear** in your inventory, so you can [chop](lumberjacking.md), [mine](excavating.md), [dig](digging.md) and [fish](angling.md) straight away. Take the loincloth off if you like, but it's chilly out there.
 
 ## Examining
 
