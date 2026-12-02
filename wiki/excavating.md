@@ -15,6 +15,8 @@ Mine rocks for stone, flint and obsidian, the stuff of blades and tools. Excavat
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Excavating XP.
 4. You stop when your inventory is full, when the rock runs out, or when you walk away or use an item.
 
+**Tip:** hold your pick (right-click it and choose **Equip**). Then **Deposit inventory** at the [bank](bank.md) banks what you gathered and leaves the pick in your hand, ready to go again.
+
 A rock gives one or two lumps before it's worked out. It's back again soon after. Right-click a rock and choose **Examine** to see what it is.
 
 If you can't mine something, the chat box says why: you might need a higher level or a pick.

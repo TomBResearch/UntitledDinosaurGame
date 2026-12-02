@@ -1,9 +1,10 @@
 class_name GameScreen
 extends Node3D
-## The in-world screen: the region, every entity in view, your camera and the click marker, plus a
-## HUD with connection status, the chat box, the inventory, equipment and skills panels, and XP
-## drops. It sends intents (move_to, gather, chat_say, item_action, item_move) and draws what the server
-## sends; nothing here decides an outcome (CLAUDE.md rule 2).
+## The in-world screen: the region, every entity in view (players and resource nodes), your items
+## on the ground, your camera and the click marker, plus a HUD with connection status, the chat box,
+## the inventory, equipment and skills panels, the bank panel and XP drops. It sends intents
+## (move_to, gather, chat_say, item_action, item_move, the bank's, ground_take) and draws what the
+## server sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -50,11 +51,18 @@ var skills: PlayerSkills = null
 var _rng := RandomNumberGenerator.new()
 ## Your inventory and equipment, as the server sent them.
 var items := PlayerItems.new()
+## Your bank, while it's open.
+var bank := PlayerBank.new()
+## The ground item menu: Take, Examine, Cancel (entries: [entity, item id, option]).
+var _ground_menu := PopupMenu.new()
+var _ground_entries: Array[Array] = []
 ## The right-click menu for a resource node, and the node it's open for.
 var _node_menu := PopupMenu.new()
 var _menu_node: int = 0
 
 @onready var _entities: EntityManager = $Entities
+@onready var _ground: GroundItems = $GroundItems
+@onready var _bank_panel: BankPanel = $Hud/BankPanel
 @onready var _camera: OrbitCamera = $CameraRig
 @onready var _marker: ClickMarker = $ClickMarker
 @onready var _status: Label = $Hud/Status
@@ -87,6 +95,15 @@ func _ready() -> void:
 	_skills_tab.toggled.connect(_on_tab_toggled.bind(_skills_tab))
 	skills = PlayerSkills.load_default()
 	_skills_panel.bind(skills)
+	_bank_panel.bind(bank, catalog)
+	_bank_panel.withdraw_requested.connect(_on_withdraw)
+	_bank_panel.deposit_all_requested.connect(_on_deposit_all)
+	_bank_panel.examine_requested.connect(func(id: String) -> void: _chat.add_info(catalog.examine_of(id)))
+	_bank_panel.close_requested.connect(bank.close)
+	bank.opened.connect(_on_bank_opened)
+	bank.closed.connect(_on_bank_closed)
+	_ground_menu.id_pressed.connect(_on_ground_menu_id)
+	$Hud.add_child(_ground_menu)
 	_node_menu.id_pressed.connect(func(id: int) -> void: choose_node_option(_menu_node, id))
 	$Hud.add_child(_node_menu)
 
@@ -99,6 +116,10 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	ticket = join_ticket if join_ticket != "" else LaunchOptions.dev_ticket(opts.name)
 	net.sim_latency_ms = opts.lag_ms
 	_entities.attach(net)
+	_ground.attach(net, ItemCatalog.shared())
+	net.bank_opened.connect(bank.apply_opened)
+	net.bank_changed.connect(bank.apply_changed)
+	net.bank_closed.connect(bank.close)
 	_entities.self_spawned.connect(_on_self_spawned)
 	net.welcomed.connect(_on_welcomed)
 	net.path_stopped.connect(_on_path_stopped)
@@ -166,6 +187,7 @@ func _reconnect() -> void:
 func _on_welcomed(w: Proto.Welcome) -> void:
 	# The server sends every item straight after welcome.
 	items.clear()
+	bank.close()
 	_status.visible = false
 	_marker.clear()
 	_click_tick = -INF
@@ -247,10 +269,13 @@ func _on_chat_submitted(text: String) -> void:
 		net.send_chat(text)
 
 
-## An item panel asked for an action ("equip", "drop" or "remove"): send it. The panels redraw
-## when the server's answer arrives.
+## An item panel asked for an action ("equip", "drop" or "remove", or "deposit_5" and so on while
+## banking): send it. The panels redraw when the server's answer arrives.
 func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String, option: String) -> void:
 	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	if option.begins_with("deposit_"):
+		net.send_bank_deposit(slot, item_id, _bank_panel.amount_for(option))
 		return
 	var opt: Proto.ItemOption
 	match option:
@@ -263,6 +288,36 @@ func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String,
 		_:
 			return
 	net.send_item_action(container, slot, item_id, opt)
+
+
+func _on_withdraw(slot: int, item_id: String, amount: int) -> void:
+	if net != null and net.state == NetClient.State.IN_WORLD:
+		net.send_bank_withdraw(slot, item_id, amount)
+
+
+func _on_deposit_all(container: Proto.ItemContainer) -> void:
+	if net != null and net.state == NetClient.State.IN_WORLD:
+		net.send_bank_deposit_all(container)
+
+
+## The bank opened: show it beside the inventory, and make inventory clicks deposit.
+func _on_bank_opened() -> void:
+	_bank_panel.visible = true
+	_inventory_tab.button_pressed = true
+	_inventory.banking = _bank_panel
+
+
+func _on_bank_closed() -> void:
+	_bank_panel.visible = false
+	_inventory.banking = null
+
+
+func bank_panel() -> BankPanel:
+	return _bank_panel
+
+
+func ground_items() -> GroundItems:
+	return _ground
 
 
 func _on_item_move(from: int, to: int) -> void:
@@ -293,21 +348,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var collider: Object = hit["collider"]
 	var point: Vector3 = hit["position"]
+	var ground_item := GroundItems.from_collider(collider)
 	var node := ResourceNodeView.entity_of(collider)
 	if button.button_index == MOUSE_BUTTON_RIGHT:
-		if node != 0:
+		if ground_item != null:
+			open_ground_menu(ground_item, button.position)
+			get_viewport().set_input_as_handled()
+		elif node != 0:
 			open_node_menu(node, button.position)
 			get_viewport().set_input_as_handled()
 		return
-	if node != 0:
+	if ground_item != null:
+		take_ground_item(ground_item)
+	elif node != 0:
 		choose_node_option(node, NODE_GATHER)
+	elif _bank_index(collider) >= 0:
+		use_bank(_bank_index(collider), point)
 	else:
 		click_ground(point)
 	get_viewport().set_input_as_handled()
 
 
-## Raycasts from the camera through a screen point, against the ground and node click shapes.
-## Returns the hit (position, collider), or {}.
+## Raycasts from the camera through a screen point: the hit (position, collider), or {}.
 func _pick(screen_point: Vector2) -> Dictionary:
 	var cam := _camera.camera
 	var from := cam.project_ray_origin(screen_point)
@@ -323,6 +385,68 @@ func _ray(from: Vector3, to: Vector3) -> Variant:
 		return null
 	var point: Vector3 = hit["position"]
 	return point
+
+
+## Which bank (its number in the region, as bank_open names it) a collider belongs to, or -1.
+func _bank_index(collider: Object) -> int:
+	var node := collider as Node
+	if node == null or _region == null:
+		return -1
+	var marker := BankMarker.owning(node, _region)
+	return BankMarker.all_in(_region).find(marker) if marker != null else -1
+
+
+## Asks to use a bank: the server walks you there and opens it.
+func use_bank(index: int, point: Vector3) -> void:
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	_marker.clear()
+	var me := _entities.self_view
+	if me != null:
+		me.face_point(point)
+	net.send_bank_open(index)
+
+
+## Asks to pick up an item on the ground: the server walks you there and takes it.
+func take_ground_item(v: GroundItemView) -> void:
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	_marker.clear()
+	var me := _entities.self_view
+	if me != null:
+		me.face_point(v.position)
+	net.send_ground_take(v.entity_id)
+
+
+## The labels a ground item's menu shows (tests read this too).
+func ground_menu_labels(v: GroundItemView) -> PackedStringArray:
+	var name_text := ItemCatalog.shared().name_of(v.item_id)
+	return PackedStringArray(["Take %s" % name_text, "Examine %s" % name_text, "Cancel"])
+
+
+func open_ground_menu(v: GroundItemView, at: Vector2) -> void:
+	_ground_menu.clear()
+	_ground_entries = [[v.entity_id, v.item_id, "take"], [v.entity_id, v.item_id, "examine"], []]
+	var labels := ground_menu_labels(v)
+	for i in labels.size():
+		_ground_menu.add_item(labels[i], i)
+	_ground_menu.reset_size()
+	_ground_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+func _on_ground_menu_id(id: int) -> void:
+	if id < 0 or id >= _ground_entries.size() or _ground_entries[id].is_empty():
+		return
+	var e: Array = _ground_entries[id]
+	var entity: int = e[0]
+	var item_id: String = e[1]
+	var option: String = e[2]
+	if option == "examine":
+		_chat.add_info(ItemCatalog.shared().examine_of(item_id))
+		return
+	var v := _ground.view(entity)
+	if v != null:
+		take_ground_item(v)
 
 
 ## Opens the right-click menu for a node in view: "Chop Fern tree", "Examine Fern tree", "Cancel".
@@ -451,7 +575,9 @@ func _on_kicked(reason: Proto.KickReason) -> void:
 
 func _on_disconnected(detail: String, was_kicked: bool) -> void:
 	_entities.clear()
+	_ground.clear()
 	items.clear()
+	bank.close()
 	_marker.clear()
 	_camera.follow(null)
 	if was_kicked:

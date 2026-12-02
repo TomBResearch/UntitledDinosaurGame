@@ -56,8 +56,10 @@ func (r *Region) walkTo(e *entity, target navmesh.Vec3) {
 	}
 	if e.cum[len(e.cum)-1] < minPathCm {
 		r.stop(e, wasMoving)
+		r.arrived(e)
 		return
 	}
+	r.closeBank(e) // walking away from a bank closes it
 	e.path.StartTick = r.tick
 	e.path.Speed = r.speed
 	e.seg = 0
@@ -95,6 +97,7 @@ func (r *Region) advance() {
 		e.pos, arrived = e.positionAt(r.tick, r.cfg.TickHz)
 		if arrived {
 			r.stop(e, true)
+			r.arrived(e)
 		}
 	}
 }

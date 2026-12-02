@@ -115,7 +115,7 @@ func (g *grid) remove(r *Region, e *entity) {
 	g.take(r, e)
 	g.view(c, func(vc int32) {
 		for _, idx := range g.cells[vc] {
-			if o := &r.ents[idx]; o.kind == proto.EntityKindPlayer {
+			if o := &r.ents[idx]; o.kind == proto.EntityKindPlayer && canSee(o, e) {
 				r.sendLeave(o, e)
 			}
 		}
@@ -153,29 +153,29 @@ func (g *grid) forWatchers(r *Region, e *entity, fn func(w *entity)) {
 	}
 	g.view(e.cell, func(vc int32) {
 		for _, idx := range g.cells[vc] {
-			if o := &r.ents[idx]; o.kind == proto.EntityKindPlayer {
+			if o := &r.ents[idx]; o.kind == proto.EntityKindPlayer && canSee(o, e) {
 				fn(o)
 			}
 		}
 	})
 }
 
-// meet: a and b have come into each other's view.
+// meet: a and b have come into each other's view (a player only sees ground items they own).
 func (r *Region) meet(a, b *entity) {
-	if b.kind == proto.EntityKindPlayer {
+	if b.kind == proto.EntityKindPlayer && canSee(b, a) {
 		r.sendEnter(b, a)
 	}
-	if a.kind == proto.EntityKindPlayer {
+	if a.kind == proto.EntityKindPlayer && canSee(a, b) {
 		r.sendEnter(a, b)
 	}
 }
 
 // part: a and b have gone out of each other's view.
 func (r *Region) part(a, b *entity) {
-	if b.kind == proto.EntityKindPlayer {
+	if b.kind == proto.EntityKindPlayer && canSee(b, a) {
 		r.sendLeave(b, a)
 	}
-	if a.kind == proto.EntityKindPlayer {
+	if a.kind == proto.EntityKindPlayer && canSee(a, b) {
 		r.sendLeave(a, b)
 	}
 }

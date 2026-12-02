@@ -4,13 +4,15 @@ import (
 	"encoding/binary"
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
 // The item invariant test (world-server.md, "Item safety"; security.md, "Required tests"): random
-// sequences of every operation, valid and not, never create or destroy an item except through a
-// source or sink (Add and Remove, which tell the ledger), never leave a container in a state the
-// rules don't allow, and change nothing at all when they fail. It's driven by bytes, so it runs as a
+// sequences of every operation, valid and not, on a holder, its bank and the ground, never create or
+// destroy an item except through a source or sink (Add, Remove, Spawn and Despawn, which tell the
+// ledger), never leave a container in a state the rules don't allow, and change nothing at all when
+// they fail. It's driven by bytes, so it runs as a
 // seeded random test in the fast check and as a fuzz target (go test -fuzz FuzzItemInvariant).
 
 // ledger sums what Add and Remove report, per item.
@@ -53,9 +55,12 @@ func (o *ops) qty() int32 {
 	return int32(o.u32())
 }
 
-// runInvariant applies the operations in b to a holder, checking the invariants after each one.
+// runInvariant applies the operations in b to a holder, a bank and the ground, checking the
+// invariants after each one.
 func runInvariant(t *testing.T, c *Catalog, b []byte) {
 	h := c.Start()
+	bank := &Bank{}
+	var ground []Stack
 	l := ledger{}
 	start := map[*Def]int64{}
 	for _, d := range c.All() {
@@ -64,10 +69,10 @@ func runInvariant(t *testing.T, c *Catalog, b []byte) {
 	o := &ops{b: b}
 	defs := c.All()
 	for step := 0; len(o.b) > 0; step++ {
-		before := h
+		before, bankBefore, groundBefore := h, *bank, slices.Clone(ground)
 		var err error
 		var what string
-		switch o.byte() % 6 {
+		switch o.byte() % 15 {
 		case 0:
 			what = "add"
 			err = h.Add(defs[int(o.byte())%len(defs)], o.qty(), ReasonTest, l)
@@ -92,23 +97,82 @@ func runInvariant(t *testing.T, c *Catalog, b []byte) {
 			if loaded.containers != h.containers {
 				t.Fatalf("step %d: loaded back differently", step)
 			}
+			lb, lerr := c.LoadBank(bank.Marshal())
+			if lerr != nil {
+				t.Fatalf("step %d: a bank that can't be loaded back: %v\n%s", step, lerr, bank.Marshal())
+			}
+			if lb.bankContents != bank.bankContents {
+				t.Fatalf("step %d: bank loaded back differently", step)
+			}
+		case 6:
+			what = "deposit"
+			_, err = h.Deposit(bank, o.slot(), o.qty())
+		case 7:
+			what = "withdraw"
+			_, err = h.Withdraw(bank, int(o.byte())%(bank.n+2)-1, o.qty())
+		case 8:
+			what = "deposit inventory"
+			_, err = h.DepositInventory(bank)
+		case 9:
+			what = "deposit equipment"
+			_, err = h.DepositEquipment(bank)
+		case 10:
+			what = "drop"
+			var s Stack
+			if s, err = h.Drop(o.slot()); err == nil {
+				ground = append(ground, s)
+			}
+		case 11:
+			what = "take"
+			if len(ground) > 0 {
+				i := int(o.byte()) % len(ground)
+				if err = h.Take(&ground[i]); err == nil {
+					if !ground[i].Empty() {
+						t.Fatalf("step %d: a taken ground stack is still there", step)
+					}
+					ground = slices.Delete(ground, i, i+1)
+				}
+			}
+		case 12:
+			what = "spawn"
+			var s Stack
+			if s, err = Spawn(defs[int(o.byte())%len(defs)], o.qty(), ReasonLoot, l); err == nil {
+				ground = append(ground, s)
+			}
+		case 14:
+			// Gathering: one success adds what the node gives (one of an item, or a stack).
+			what = "gather"
+			err = h.Add(defs[int(o.byte())%len(defs)], o.qty(), ReasonGather, l)
+		case 13:
+			what = "despawn"
+			if len(ground) > 0 {
+				i := int(o.byte()) % len(ground)
+				Despawn(&ground[i], ReasonExpired, l)
+				ground = slices.Delete(ground, i, i+1)
+			}
 		}
 		if err != nil {
 			if !errors.Is(err, ErrInvalid) && !Refused(err) {
 				t.Fatalf("step %d %s: unexpected error %v", step, what, err)
 			}
-			if h != before {
-				t.Fatalf("step %d: a failed %s (%v) changed the holder", step, what, err)
+			if h != before || *bank != bankBefore || !slices.Equal(ground, groundBefore) {
+				t.Fatalf("step %d: a failed %s (%v) changed something", step, what, err)
 			}
 		}
-		checkHolder(t, c, &h, start, l, step, what)
+		checkHolder(t, c, &h, bank, ground, start, l, step, what)
 	}
 }
 
-func checkHolder(t *testing.T, c *Catalog, h *Holder, start map[*Def]int64, l ledger, step int, what string) {
+func checkHolder(t *testing.T, c *Catalog, h *Holder, bank *Bank, ground []Stack, start map[*Def]int64, l ledger, step int, what string) {
 	t.Helper()
 	for _, d := range c.All() {
-		if got, want := h.Count(d), start[d]+l[d]; got != want {
+		got := h.Count(d) + bank.Count(d)
+		for _, g := range ground {
+			if g.Def == d {
+				got += int64(g.Qty)
+			}
+		}
+		if want := start[d] + l[d]; got != want {
 			t.Fatalf("step %d %s: %d of %s, want %d: an item was made or lost outside a source or sink", step, what, got, d.ID, want)
 		}
 	}
@@ -140,6 +204,23 @@ func checkHolder(t *testing.T, c *Catalog, h *Holder, start map[*Def]int64, l le
 	if m := h.equip[MainHand]; !m.Empty() && m.Def.Equip.TwoHanded && !h.equip[OffHand].Empty() {
 		t.Fatalf("step %d %s: a two-hander and an off-hand item", step, what)
 	}
+	seen := map[*Def]bool{}
+	for i, s := range bank.slots {
+		switch {
+		case i >= bank.n && s != Stack{}:
+			t.Fatalf("step %d %s: bank slot %d past the end (%d) holds %d of %v", step, what, i, bank.n, s.Qty, s.Def)
+		case i < bank.n && (s.Empty() || s.Qty < 1):
+			t.Fatalf("step %d %s: a gap in the bank at slot %d", step, what, i)
+		case i < bank.n && seen[s.Def]:
+			t.Fatalf("step %d %s: two bank stacks of %s", step, what, s.Def.ID)
+		}
+		seen[s.Def] = true
+	}
+	for i, g := range ground {
+		if g.Empty() || g.Qty < 1 || !g.Def.Stackable && g.Qty != 1 {
+			t.Fatalf("step %d %s: ground stack %d is %d of %v", step, what, i, g.Qty, g.Def)
+		}
+	}
 }
 
 func TestItemInvariant(t *testing.T) {
@@ -157,6 +238,7 @@ func TestItemInvariant(t *testing.T) {
 func FuzzItemInvariant(f *testing.F) {
 	f.Add([]byte{0, 3, 1, 50, 3, 0, 5, 4, 4, 2, 0, 1})
 	f.Add([]byte{0, 4, 1, 1, 0, 5, 1, 1, 3, 1, 11, 3, 2, 11})
+	f.Add([]byte{0, 1, 1, 50, 6, 0, 1, 200, 8, 9, 7, 1, 3, 10, 0, 11, 0, 12, 1, 1, 9, 13, 0, 5})
 	c := testCatalog(f)
 	f.Fuzz(func(t *testing.T, b []byte) { runInvariant(t, c, b) })
 }

@@ -7,6 +7,7 @@ const RespawnPointScript := preload("res://regions/markers/respawn_point.gd")
 const ResourceNodeScript := preload("res://regions/markers/resource_node.gd")
 const EntryPointScript := preload("res://regions/markers/entry_point.gd")
 const RegionExitScript := preload("res://regions/markers/region_exit.gd")
+const BankMarkerScript := preload("res://regions/markers/bank_marker.gd")
 
 
 func test_numbers_are_millimetres_with_fixed_decimals() -> void:
@@ -99,6 +100,32 @@ func test_marker_order_follows_the_scene_tree() -> void:
 	root.add_child(second)
 	var data := RegionExport.build(root, "r", "h").data
 	_eq(data, "player_spawns", [{"pos": [1.0, 2.0, 3.0]}, {"pos": [9.0, 0.0, 9.0]}])
+
+
+func test_banks_are_exported_in_tree_order_and_found_from_their_visual() -> void:
+	var root := _region()
+	var first := _marker(BankMarkerScript, Vector3(2.0, 0.0, 6.0))
+	first.rotation.y = PI / 2.0
+	var rock := StaticBody3D.new()
+	first.add_child(rock)
+	var group := Node3D.new()
+	group.position = Vector3(0.0, 0.0, 10.0)
+	group.add_child(first)
+	root.add_child(group)
+	var second := _marker(BankMarkerScript, Vector3(-3.0, 1.0, 0.0))
+	root.add_child(second)
+	var data := RegionExport.build(root, "r", "h").data
+	var banks: Array = data["banks"]
+	assert_eq(banks.size(), 2)
+	_eq(banks[0] as Dictionary, "pos", [2.0, 0.0, 16.0])
+	assert_almost_eq(_at(banks[0] as Dictionary, "yaw") as float, PI / 2.0, 0.0001)
+	_eq(banks[1] as Dictionary, "pos", [-3.0, 1.0, 0.0])
+	# The client numbers them the same way, and finds the bank from a click on its visual.
+	var all := BankMarker.all_in(root)
+	assert_eq(all.size(), 2)
+	assert_eq(all[0], first)
+	assert_eq(BankMarker.owning(rock, root), first)
+	assert_null(BankMarker.owning(root.get_node("Nav"), root))
 
 
 func test_a_region_needs_a_player_spawn_and_a_respawn_point() -> void:

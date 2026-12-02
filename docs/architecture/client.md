@@ -22,21 +22,21 @@ Rows marked *(planned)* don't exist yet.
 | `core/json_read.gd` | `JsonRead`: typed reads from parsed JSON with fallbacks |
 | `core/progression.gd`, `core/player_skills.gd` | `Progression`: the XP curve from `data/progression.json`. `PlayerSkills`: the skill list from `data/skills.json` and your XP in each, as the server sent it, with levels, progress and hover text worked out for display ([Skills](#skills)) |
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
-| `core/player_items.gd` | `PlayerItems`: your inventory and equipment as the server last sent them |
+| `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
 | `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
-| `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
+| `world/` | `PathPlayback`, `MotionTrack`, `ErrorBlend`, the `EntityManager`, `GroundItems` (with a `GroundItemView` each), the `OrbitCamera` and the `ClickMarker`. *(planned)* chunk streaming, starting from the spike's `SpikeChunkStreamer` |
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
-| `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures and ground items |
+| `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures |
 | `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/` and `ui/skills/`: the `InventoryPanel`, `EquipmentPanel` and `SkillsPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* bank, dialogue, context menu for the world, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
 | `tools/export_region.gd` | Editor script that exports region data for the server |
 | `data/` | **Generated** from `data/` by `dataval -emit-client` (ignored by git). `content_hash.txt` goes in `hello`. |
-| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, skills, items). `tests/helpers/` has a fake game API transport. |
+| `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, skills, items, the bank and ground items). `tests/helpers/` has a fake game API transport. |
 
 ## Platform session
 
@@ -113,7 +113,8 @@ How the pieces fit, as built in the M0 client core task. The wire rules are in [
 
 ### Click to move
 
-- A left click raycasts from the camera against the physics world (the terrain's collision). The client shows the `ClickMarker`, turns your character to face the point at once and sends `move_to` with the point in whole centimetres. **It doesn't move until `path_started` arrives.**
+- A left click raycasts from the camera against the physics world (the terrain's collision, and the colliders of banks and ground items). On the ground, the client shows the `ClickMarker`, turns your character to face the point at once and sends `move_to` with the point in whole centimetres. **It doesn't move until `path_started` arrives.**
+- A left click on a Stash Cave (any collider under a `BankMarker`) sends `bank_open` with that bank's index (`BankMarker.all_in`, scene-tree order, as the exporter numbers them); on a ground item, `ground_take`. The server walks you there. A right click on a ground item opens its menu: Take, Examine, Cancel.
 - The marker clears on your own `path_stopped`, unless that stop's tick is before the tick when the click was sent (that stop is the end of an older path).
 
 ### Camera (`OrbitCamera`)
@@ -139,7 +140,7 @@ The rules are the server's ([world-server.md](world-server.md#items)); the clien
 - **Panels** (bottom right): the Inventory (30 slots, five to a row), Equipment and [Skills](#skills) panels share one tab bar (`Hud/Items/Tabs`): one panel at a time, and pressing the open one's button closes it. Each panel is its own scene.
 - **State:** `GameScreen.items` (`PlayerItems`) follows `inventory_changed` and `equipment_changed`; it's cleared on `welcome` (the server sends everything straight after) and on a disconnect. The panels redraw when it changes. There are no item icons yet: a slot shows the item's name, and a stack's quantity in the corner (`12K`, `3M` past 100,000 and 10 million).
 - **Clicks:** a left click does the item's first option from `data/items.json` (worn items: Remove), except that a left click never drops: an item whose first option is Drop is examined instead. A right click opens a menu of every option ("Equip Pelt loincloth", …, "Cancel"). Dragging an inventory item onto another inventory slot sends `item_move`. Clicks on the panels never reach the ground.
-- **Intents:** `item_action` carries the item id the slot shows, so a click on a slot that changed meanwhile does nothing. Nothing changes on screen until the server answers. `item_refused` shows in the chat box in red ("You don't have enough inventory space.", "You need level 5 Defence to wear that.", "You can't drop things yet.").
+- **Intents:** `item_action` carries the item id the slot shows, so a click on a slot that changed meanwhile does nothing. Nothing changes on screen until the server answers. `item_refused` shows in the chat box in red ("You don't have enough inventory space.", "You need level 5 Defence to wear that.", "You don't have enough room in your bank.", "You can't reach that.", "Too late, it's gone.").
 - **Examine** shows the item's examine text from the client's data in the chat box, in plain colour, without asking the server.
 - **Worn items** are drawn on the caveman: `entity_enter.worn` and `worn_changed` show the `Gear` child named after each item id (`CavemanModel.apply_worn`). The character screens' preview wears the starting kit (`ItemCatalog.starting_worn`).
 - **Tests** (`tests/test_items.gd`): the catalog, `PlayerItems`, dispatch of the item messages, both panels' slots and menus, left clicks and drags, refusal text, the HUD's tabs, and worn gear on the caveman.
@@ -154,6 +155,16 @@ The rules are the server's ([world-server.md](world-server.md#gathering)); the c
 - **Messages:** `gather_message` is worded in the chat box with the node's action and tool from the data (`ChatLog.gather_text`): "Your inventory is full.", "You need an axe to chop that.", "You need level 15 Lumberjacking to chop that.", "You need level 30 Lumberjacking to use your obsidian axe.", "You need a better pick to mine that.", "You can't reach that." in red, and "There's nothing left to chop here." in plain colour.
 - **Web export:** `data/nodes/*.json` is in each preset's include filter.
 - **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu.
+
+### The bank and ground items
+
+The rules are the server's ([world-server.md](world-server.md#the-bank)).
+
+- **Bank panel** (`BankPanel`, `Hud/BankPanel`, left of the inventory): opens on `bank_opened` and closes on `bank_closed` (you walked away) or its Close button. `GameScreen.bank` (`PlayerBank`) follows `bank_opened` and `bank_changed`. The grid scrolls, eight to a row, and shows only filled slots (the bank has no gaps), with the count used out of 400.
+- **Amounts:** buttons 1, 5, 10, X (type an amount; it's remembered) and All, shared by withdrawing and depositing. A left click on a bank item sends `bank_withdraw` with that amount; a right click offers Withdraw-1, -5, -10, -X (once typed), -All and Examine. "All" is 2,147,483,647: the server takes what there is.
+- **Depositing:** while the bank is open, the inventory panel's `banking` is set: a left click on an inventory item sends `bank_deposit` with the chosen amount, and its menu offers every amount instead of the item's own options. The inventory tab opens with the bank. Deposit inventory and Deposit worn items send `bank_deposit_all`.
+- **Ground items** (`GroundItems`): each `ground_item` becomes a `GroundItemView` (a small bundle with the item's name, and a stack's amount, over it, and a collider to click), removed on `entity_leave`, `welcome` or a disconnect. There are no item models yet.
+- **Tests** (`tests/test_bank.gd`, `tests/test_region_export.gd`): `PlayerBank`, the panel's grid, amounts, menus and buttons, depositing from the inventory, ground items coming and going, the game screen opening and closing the bank, dispatch of the new messages, and banks numbered the same way by the exporter and the client.
 
 ### Skills
 

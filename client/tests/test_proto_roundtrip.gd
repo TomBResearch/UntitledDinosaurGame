@@ -310,6 +310,42 @@ func samples() -> Array[Sample]:
 	worn.entity = 9
 	worn.worn = ["pelt_loincloth"]
 
+	var b_open := Proto.BankOpen.new()
+	b_open.bank = 3
+	var b_withdraw := Proto.BankWithdraw.new()
+	b_withdraw.slot = 399
+	b_withdraw.item_id = "shells"
+	b_withdraw.qty = 2147483647
+	var b_deposit := Proto.BankDeposit.new()
+	b_deposit.slot = 29
+	b_deposit.item_id = "flint"
+	b_deposit.qty = 5
+	var b_all := Proto.BankDepositAll.new()
+	b_all.container = Proto.ItemContainer.EQUIPMENT
+	var g_take := Proto.GroundTake.new()
+	g_take.entity = 1048577
+	var b_opened := Proto.BankOpened.new()
+	var bs_a := Proto.BankSlot.new()
+	bs_a.slot = 0
+	bs_a.item_id = "shells"
+	bs_a.qty = 250
+	var bs_b := Proto.BankSlot.new()
+	bs_b.slot = 1
+	bs_b.item_id = "flint"
+	bs_b.qty = 1
+	b_opened.slots = [bs_a, bs_b]
+	var b_changed := Proto.BankChanged.new()
+	var bs_c := Proto.BankSlot.new()
+	bs_c.slot = 1
+	b_changed.slots = [bs_c]
+	var g_item := Proto.GroundItem.new()
+	g_item.entity = 5
+	g_item.item_id = "shells"
+	g_item.qty = 100
+	g_item.position = Vector3i(-600, 125, 1400)
+	var gone := Proto.ItemRefused.new()
+	gone.reason = Proto.ItemRefusal.GONE
+
 	var gather := Proto.Gather.new()
 	gather.entity = 1048577
 	var node_state := Proto.NodeState.new()
@@ -366,6 +402,8 @@ func samples() -> Array[Sample]:
 		Sample.new("equipment_changed", [equip]),
 		Sample.new("item_refused", [refused]),
 		Sample.new("worn_changed", [worn]),
+		Sample.new("bank_intents", [b_open, b_withdraw, b_deposit, b_all, g_take]),
+		Sample.new("bank_events", [b_opened, b_changed, Proto.BankClosed.new(), g_item, gone]),
 		Sample.new("gather", [gather]),
 		Sample.new("node_state_gathering", [node_state, g_started, g_stopped]),
 		Sample.new("gather_message", [g_message]),

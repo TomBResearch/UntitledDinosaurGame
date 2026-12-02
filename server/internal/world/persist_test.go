@@ -49,7 +49,7 @@ func (w *testWorld) waitRow(ctx context.Context, id, what string, cond func(pers
 func TestTicketPlayerStartsWhereSavedAndIsSavedOnLeave(t *testing.T) {
 	store := persist.NewMemStore()
 	store.AddCharacter(ticketAccount, ticketCharacter)
-	saved := proto.Pos{X: 2000, Y: 100, Z: 1000}
+	saved := proto.Pos{X: 2000, Y: 130, Z: 1001} // exactly on the navmesh
 	saveAt(t, store, ticketAccount, ticketCharacter, saved, 33)
 	store.SetXP(ticketCharacter, "digging", 1805)
 	w := ticketWorldWith(t, store, nil)

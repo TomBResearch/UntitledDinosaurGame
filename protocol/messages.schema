@@ -96,8 +96,8 @@ enum ItemOption {
   equip = 0
   # Take off a worn item, into the inventory.
   remove = 1
-  # Drop an inventory item. Only for items whose data lists the drop option. Refused for now
-  # (item_refused(cant_drop_yet)): ground items come later.
+  # Drop an inventory item (the whole stack) on the ground where you stand. Only for items whose
+  # data lists the drop option. Only you see it, for 120 s; then it's gone.
   drop = 2
 }
 
@@ -107,8 +107,12 @@ enum ItemRefusal {
   no_room = 0
   # You need `level` in `skill` to wear that.
   level_too_low = 1
-  # Dropping items isn't possible yet.
-  cant_drop_yet = 2
+  # There isn't enough room in your bank. Sent also when a deposit put in only some of what was asked.
+  bank_full = 2
+  # You can't reach that: the walk there ended too far from it.
+  cant_reach = 3
+  # The item on the ground has gone (it disappeared before you got to it).
+  gone = 4
 }
 
 # Why gathering didn't start or stopped, sent only to the gatherer (gather_message). The client
@@ -157,6 +161,15 @@ struct InventorySlot {
   # 0-29: row by row, five to a row.
   slot: u8
   # Item id from data/items.json.
+  item_id: string<48>
+  qty: u32
+}
+
+# One bank slot. An empty item_id means the slot is empty (qty 0). The bank has no gaps: slots 0 to
+# n-1 are filled, and taking the last of an item moves the ones after it down a slot.
+struct BankSlot {
+  # 0-399.
+  slot: u16
   item_id: string<48>
   qty: u32
 }
@@ -213,6 +226,40 @@ message item_action = 8 client {
 message item_move = 9 client {
   from: u8
   to: u8
+}
+
+# Use a bank (a Stash Cave): `bank` is its index among the region's banks, in the order the region
+# scene lists them. The server walks you there, and opens it (bank_opened) once you're in reach.
+# Clicking to walk anywhere else cancels it. Bank intents share item_action's rate limit.
+message bank_open = 10 client {
+  bank: u8
+}
+
+# Take up to qty of the item in a bank slot into your inventory (as many as fit). The bank must be
+# open, and item_id must be what the client shows in that slot. "All" is qty 2147483647.
+message bank_withdraw = 11 client {
+  slot: u16
+  item_id: string<48>
+  qty: u32
+}
+
+# Put up to qty of the item in an inventory slot into your bank: that slot first, then other slots
+# holding the same item. The bank must be open. "All" is qty 2147483647.
+message bank_deposit = 12 client {
+  slot: u8
+  item_id: string<48>
+  qty: u32
+}
+
+# Put everything in your inventory, or everything you're wearing, into your bank (as much as fits).
+message bank_deposit_all = 13 client {
+  container: ItemContainer
+}
+
+# Pick up an item on the ground (one you can see). The server walks you there, and takes it once
+# you're in reach if your inventory has room. Clicking to walk anywhere else cancels it.
+message ground_take = 14 client {
+  entity: u32
 }
 
 # Gather from a resource node (a tree, rock or dig site) in view: walk up to it, then keep
@@ -352,6 +399,30 @@ message worn_changed = 83 server {
   entity: u32
   # Every item id they're wearing now.
   worn: list<string<48>, 11>
+}
+
+# Your bank is open: every filled slot, from 0. The client shows the bank panel.
+message bank_opened = 84 server {
+  slots: list<BankSlot, 400>
+}
+
+# Bank slots that changed while it's open (an emptied slot has an empty item_id).
+message bank_changed = 85 server {
+  slots: list<BankSlot, 400>
+}
+
+# Your bank closed (you walked away from it). The client hides the bank panel.
+message bank_closed = 86 server {
+}
+
+# An item on the ground came into view. Only its owner sees it (for now: the player who dropped it,
+# or who did the most damage to the creature that dropped it). entity_leave removes it, when it's
+# picked up, disappears, or goes out of view.
+message ground_item = 87 server {
+  entity: u32
+  item_id: string<48>
+  qty: u32
+  position: pos
 }
 
 # A resource node in view was used up or came back. Sent to everyone who can see it, and straight

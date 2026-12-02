@@ -1,0 +1,119 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/bank/bank_panel.gd" id="1_panel"]
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+bg_color = Color(0.08, 0.06, 0.04, 0.88)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+
+[sub_resource type="LabelSettings" id="TitleText"]
+font_size = 14
+outline_size = 4
+outline_color = Color(0, 0, 0, 0.8)
+
+[node name="BankPanel" type="PanelContainer"]
+theme_override_styles/panel = SubResource("PanelStyle")
+script = ExtResource("1_panel")
+
+[node name="Box" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Header" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Stash Cave"
+label_settings = SubResource("TitleText")
+
+[node name="Used" type="Label" parent="Box/Header"]
+layout_mode = 2
+tooltip_text = "Slots used"
+mouse_filter = 1
+text = "0 / 400"
+label_settings = SubResource("TitleText")
+
+[node name="Close" type="Button" parent="Box/Header"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Close"
+text = "Close"
+
+[node name="Scroll" type="ScrollContainer" parent="Box"]
+custom_minimum_size = Vector2(500, 300)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="Box/Scroll"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 8
+
+[node name="Amounts" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Box/Amounts"]
+layout_mode = 2
+text = "Amount"
+
+[node name="Amount_1" type="Button" parent="Box/Amounts"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "1"
+
+[node name="Amount_5" type="Button" parent="Box/Amounts"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "5"
+
+[node name="Amount_10" type="Button" parent="Box/Amounts"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "10"
+
+[node name="Amount_x" type="Button" parent="Box/Amounts"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+tooltip_text = "Choose an amount"
+text = "X"
+
+[node name="Amount_all" type="Button" parent="Box/Amounts"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "All"
+
+[node name="XEdit" type="LineEdit" parent="Box/Amounts"]
+visible = false
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+placeholder_text = "How many?"
+max_length = 10
+
+[node name="Deposit" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+alignment = 2
+
+[node name="Inventory" type="Button" parent="Box/Deposit"]
+layout_mode = 2
+focus_mode = 0
+text = "Deposit inventory"
+
+[node name="Worn" type="Button" parent="Box/Deposit"]
+layout_mode = 2
+focus_mode = 0
+text = "Deposit worn items"

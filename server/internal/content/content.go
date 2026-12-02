@@ -49,11 +49,17 @@ type Progression struct {
 	Server struct {
 		TickHz int `json:"tick_hz"`
 	} `json:"server"`
-	Gathering struct {
-		// ReachM: a player gathers from a node within this distance of it (horizontally, and as much
-		// vertically).
+	Interact struct {
+		// ReachM: how close (metres, 3D) a player must be to use a bank or pick up a ground item.
 		ReachM float64 `json:"reach_m"`
-		// StandM: clicking a node walks you to this far from it, on your side.
+	} `json:"interact"`
+	GroundItems struct {
+		// VisibleS: how long an item on the ground lasts, seen only by its owner, before it disappears.
+		VisibleS int `json:"visible_s"`
+	} `json:"ground_items"`
+	Gathering struct {
+		// StandM: clicking a node walks you to this far from it, on your side. You gather from it once
+		// within interact.reach_m, like using anything else.
 		StandM float64 `json:"stand_m"`
 	} `json:"gathering"`
 }
@@ -160,13 +166,19 @@ func Load(dir string) (*Content, error) {
 	if n := p.Chat.MaxChars; n < 1 || n > MaxChatChars {
 		problems = append(problems, fmt.Errorf("progression.json: chat.max_chars must be 1..%d, got %d", MaxChatChars, n))
 	}
+	if r := p.Interact.ReachM; !(r >= 0.5 && r <= 5) {
+		problems = append(problems, fmt.Errorf("progression.json: interact.reach_m must be 0.5..5, got %v", r))
+	}
+	if v := p.GroundItems.VisibleS; v < 10 || v > 3600 {
+		problems = append(problems, fmt.Errorf("progression.json: ground_items.visible_s must be 10..3600, got %d", v))
+	}
 	if s := p.Session; s.IdleLogoutS < 60 || s.IdleLogoutS > 4*3600 {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_logout_s must be 60..14400, got %d", s.IdleLogoutS))
 	} else if s.IdleWarningS < 1 || s.IdleWarningS >= s.IdleLogoutS || s.IdleWarningS > 65535 {
 		problems = append(problems, fmt.Errorf("progression.json: session.idle_warning_s must be 1..idle_logout_s-1, got %d", s.IdleWarningS))
 	}
-	if g := p.Gathering; !(g.ReachM >= 1 && g.ReachM <= 5) || !(g.StandM >= 0.5 && g.StandM < g.ReachM) {
-		problems = append(problems, fmt.Errorf("progression.json: gathering needs 1 <= reach_m <= 5 and 0.5 <= stand_m < reach_m"))
+	if g := p.Gathering; !(g.StandM >= 0.5 && g.StandM < p.Interact.ReachM) {
+		problems = append(problems, fmt.Errorf("progression.json: gathering.stand_m must be at least 0.5 and less than interact.reach_m"))
 	}
 	if f, err := chat.NewFilter(filter.Words, filter.Substitutions); err != nil {
 		problems = append(problems, fmt.Errorf("chat_filter.json: %w", err))

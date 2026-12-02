@@ -15,9 +15,10 @@ import (
 //
 // Resource nodes are entities of kind resource_node, made from the region file's markers when the
 // region starts. Each has its type from data/nodes/, how many more successes it gives, and the tick
-// it comes back if it's used up. A player who sends gather walks to the node (gatherNode set,
-// gathering false), then attempts every AttemptTicks once in reach (gathering true), until their
-// inventory is full, the node is used up, or they move, gather elsewhere or use an item.
+// it comes back if it's used up. A player who sends gather walks up to the node like to anything
+// else they use (approach, with goalGather, in interact.go), then attempts every AttemptTicks
+// (gatherNode set, gathering true) until their inventory is full, the node is used up, or they move,
+// gather elsewhere, or use an item, a bank or an item on the ground.
 
 // nodeState is a resource node's part of an entity.
 type nodeState struct {
@@ -67,32 +68,21 @@ func (r *Region) gatherIntent(e *entity, m *proto.Gather) {
 		return
 	}
 	r.stopGathering(e)
-	e.gatherNode = n.id
-	if !e.moving && r.inReach(e, n) {
-		e.pendingMove = false
-		return // gather() starts it this tick
-	}
-	// Walk to a point StandM from the node, on the player's side of it.
-	dx, dz := e.pos.X-n.pos.X, e.pos.Z-n.pos.Z
+	r.approach(e, goal{kind: goalGather, target: n.id}, n.pos)
+}
+
+// standPoint is where a player walks to gather from a node at: StandM from it, on their side.
+func (r *Region) standPoint(e *entity, at navmesh.Vec3) navmesh.Vec3 {
+	dx, dz := e.pos.X-at.X, e.pos.Z-at.Z
 	d := math.Hypot(dx, dz)
 	if d < 1e-6 {
 		dx, dz, d = 0, 1, 1
 	}
-	target := navmesh.Vec3{X: n.pos.X + dx/d*r.cfg.StandM, Y: n.pos.Y, Z: n.pos.Z + dz/d*r.cfg.StandM}
-	if !e.pendingMove {
-		e.pendingMove = true
-		r.pending = append(r.pending, e.id)
-	}
-	e.moveTarget = target
+	return navmesh.Vec3{X: at.X + dx/d*r.cfg.StandM, Y: at.Y, Z: at.Z + dz/d*r.cfg.StandM}
 }
 
-// inReach: the player is close enough to gather from node n.
-func (r *Region) inReach(e, n *entity) bool {
-	return math.Hypot(e.pos.X-n.pos.X, e.pos.Z-n.pos.Z) <= r.cfg.ReachM && math.Abs(e.pos.Y-n.pos.Y) <= r.cfg.ReachM
-}
-
-// gather runs after movement each tick: used-up nodes that are due come back, players who arrived
-// start, and players whose attempt is due make it.
+// gather runs after movement each tick: used-up nodes that are due come back, and players whose
+// attempt is due make it. (Players start when their walk ends, in arrived.)
 func (r *Region) gather() {
 	for _, id := range r.nodes {
 		n := r.get(id)
@@ -104,36 +94,21 @@ func (r *Region) gather() {
 	}
 	for i := range r.ents {
 		e := &r.ents[i]
-		if e.id == 0 || e.gatherNode == 0 {
+		if e.id == 0 || !e.gathering || r.tick < e.nextAttempt {
 			continue
 		}
-		n := r.get(e.gatherNode)
-		switch {
-		case n == nil:
-			r.stopGathering(e)
-		case !e.gathering:
-			if e.moving || e.pendingMove {
-				continue // still walking there
-			}
-			r.startGathering(e, n)
-		case r.tick >= e.nextAttempt:
-			r.attempt(e, n)
-		}
+		r.attempt(e, r.get(e.gatherNode))
 	}
 }
 
-// startGathering: the player has stopped walking. If they're in reach and everything is in order,
-// they start, and their first attempt comes AttemptTicks later.
+// startGathering: the player is in reach of node n. If everything is in order they start, and their
+// first attempt comes AttemptTicks later.
 func (r *Region) startGathering(e, n *entity) {
-	if !r.inReach(e, n) {
-		r.endGathering(e, proto.GatherMessage{Note: proto.GatherNoteCantReach, NodeID: n.typeID})
-		return
-	}
 	tool, ok := r.canGather(e, n)
 	if !ok {
 		return
 	}
-	e.gathering = true
+	e.gatherNode, e.gathering = n.id, true
 	e.nextAttempt = r.tick + n.node.def.AttemptTicks(tool.Tool.SpeedPct, r.cfg.TickHz)
 	r.Stats.GatherStarted++
 	r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(n.id)}
@@ -211,7 +186,7 @@ func (r *Region) deplete(n *entity) {
 	r.mNode = proto.NodeState{Entity: uint32(n.id), Depleted: true}
 	r.broadcast(n, &r.mNode)
 	for i := range r.ents {
-		if e := &r.ents[i]; e.id != 0 && e.gatherNode == n.id && e.gathering {
+		if e := &r.ents[i]; e.id != 0 && e.gathering && e.gatherNode == n.id {
 			r.endGathering(e, proto.GatherMessage{Note: proto.GatherNoteDepleted, NodeID: n.typeID})
 		}
 	}
@@ -230,6 +205,9 @@ func (r *Region) stopGathering(e *entity) {
 	if e.gathering {
 		r.mGatherStopped = proto.GatherStopped{Entity: uint32(e.id)}
 		r.broadcast(e, &r.mGatherStopped)
+	}
+	if e.goal.kind == goalGather {
+		e.goal = goal{}
 	}
 	e.gatherNode, e.gathering, e.nextAttempt = 0, false, 0
 }

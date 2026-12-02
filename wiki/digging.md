@@ -15,6 +15,8 @@ Dig up bones, teeth and fossils from dig sites. Digging is a [gathering skill](s
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Digging XP.
 4. You stop when your inventory is full, when the dig site runs out, or when you walk away or use an item.
 
+**Tip:** hold your shovel (right-click it and choose **Equip**). Then **Deposit inventory** at the [bank](bank.md) banks what you gathered and leaves the shovel in your hand, ready to go again.
+
 A dig site gives a few finds, then it's dug out for a while before there's more to find. Some finds are rarer than others. Right-click a dig site and choose **Examine** to see what it is.
 
 If you can't dig something, the chat box says why: you might need a higher level or a shovel.

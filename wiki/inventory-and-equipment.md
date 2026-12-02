@@ -52,6 +52,10 @@ Pick **Examine** on an item's menu to read a little about it in the chat box. Le
 
 ## Dropping
 
-You can't drop things yet. When you can, anything you drop will be visible only to you.
+Right-click an item and pick **Drop** to put it on the ground where you stand. Only you can see it, and it disappears after 2 minutes unless you pick it up again. See [The bank](bank.md#dropping-things).
+
+## Storing things
+
+When your inventory fills up, keep things in your bank at a Stash Cave. See [The bank](bank.md).
 
 Your inventory and equipment are saved with your character, so they're there next time you log in. See [Logging out](logging-out.md).

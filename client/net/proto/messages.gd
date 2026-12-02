@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xeda96261
+const PROTOCOL_HASH: int = 0x200ef447
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -88,8 +88,8 @@ enum ItemOption {
 	EQUIP = 0,
 	## Take off a worn item, into the inventory.
 	REMOVE = 1,
-	## Drop an inventory item. Only for items whose data lists the drop option. Refused for now
-	## (item_refused(cant_drop_yet)): ground items come later.
+	## Drop an inventory item (the whole stack) on the ground where you stand. Only for items whose
+	## data lists the drop option. Only you see it, for 120 s; then it's gone.
 	DROP = 2,
 }
 
@@ -99,8 +99,12 @@ enum ItemRefusal {
 	NO_ROOM = 0,
 	## You need `level` in `skill` to wear that.
 	LEVEL_TOO_LOW = 1,
-	## Dropping items isn't possible yet.
-	CANT_DROP_YET = 2,
+	## There isn't enough room in your bank. Sent also when a deposit put in only some of what was asked.
+	BANK_FULL = 2,
+	## You can't reach that: the walk there ended too far from it.
+	CANT_REACH = 3,
+	## The item on the ground has gone (it disappeared before you got to it).
+	GONE = 4,
 }
 
 ## Why gathering didn't start or stopped, sent only to the gatherer (gather_message). The client
@@ -129,6 +133,11 @@ const MSG_MOVE_TO: int = 3
 const MSG_CHAT_SAY: int = 4
 const MSG_ITEM_ACTION: int = 8
 const MSG_ITEM_MOVE: int = 9
+const MSG_BANK_OPEN: int = 10
+const MSG_BANK_WITHDRAW: int = 11
+const MSG_BANK_DEPOSIT: int = 12
+const MSG_BANK_DEPOSIT_ALL: int = 13
+const MSG_GROUND_TAKE: int = 14
 const MSG_GATHER: int = 15
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
@@ -146,6 +155,10 @@ const MSG_INVENTORY_CHANGED: int = 80
 const MSG_EQUIPMENT_CHANGED: int = 81
 const MSG_ITEM_REFUSED: int = 82
 const MSG_WORN_CHANGED: int = 83
+const MSG_BANK_OPENED: int = 84
+const MSG_BANK_CHANGED: int = 85
+const MSG_BANK_CLOSED: int = 86
+const MSG_GROUND_ITEM: int = 87
 const MSG_NODE_STATE: int = 90
 const MSG_GATHER_STARTED: int = 91
 const MSG_GATHER_STOPPED: int = 92
@@ -443,6 +456,16 @@ static func new_message(id: int) -> Message:
 			return ItemAction.new()
 		MSG_ITEM_MOVE:
 			return ItemMove.new()
+		MSG_BANK_OPEN:
+			return BankOpen.new()
+		MSG_BANK_WITHDRAW:
+			return BankWithdraw.new()
+		MSG_BANK_DEPOSIT:
+			return BankDeposit.new()
+		MSG_BANK_DEPOSIT_ALL:
+			return BankDepositAll.new()
+		MSG_GROUND_TAKE:
+			return GroundTake.new()
 		MSG_GATHER:
 			return Gather.new()
 		MSG_WELCOME:
@@ -477,6 +500,14 @@ static func new_message(id: int) -> Message:
 			return ItemRefused.new()
 		MSG_WORN_CHANGED:
 			return WornChanged.new()
+		MSG_BANK_OPENED:
+			return BankOpened.new()
+		MSG_BANK_CHANGED:
+			return BankChanged.new()
+		MSG_BANK_CLOSED:
+			return BankClosed.new()
+		MSG_GROUND_ITEM:
+			return GroundItem.new()
 		MSG_NODE_STATE:
 			return NodeState.new()
 		MSG_GATHER_STARTED:
@@ -550,6 +581,25 @@ class InventorySlot extends RefCounted:
 
 	func decode_body(r: Reader) -> void:
 		slot = r.u8()
+		item_id = r.utf8(48)
+		qty = r.u32()
+
+
+## One bank slot. An empty item_id means the slot is empty (qty 0). The bank has no gaps: slots 0 to
+## n-1 are filled, and taking the last of an item moves the ones after it down a slot.
+class BankSlot extends RefCounted:
+	## 0-399.
+	var slot: int = 0
+	var item_id: String = ""
+	var qty: int = 0
+
+	func encode_body(w: Writer) -> void:
+		w.u16(slot)
+		w.utf8(item_id, 48)
+		w.u32(qty)
+
+	func decode_body(r: Reader) -> void:
+		slot = r.u16()
 		item_id = r.utf8(48)
 		qty = r.u32()
 
@@ -736,6 +786,138 @@ class ItemMove extends Message:
 	func decode_body(r: Reader) -> void:
 		from = r.u8()
 		to = r.u8()
+
+
+## Use a bank (a Stash Cave): `bank` is its index among the region's banks, in the order the region
+## scene lists them. The server walks you there, and opens it (bank_opened) once you're in reach.
+## Clicking to walk anywhere else cancels it. Bank intents share item_action's rate limit.
+class BankOpen extends Message:
+	var bank: int = 0
+
+	func message_id() -> int:
+		return MSG_BANK_OPEN
+
+	func message_name() -> String:
+		return "bank_open"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.u8(bank)
+
+	func decode_body(r: Reader) -> void:
+		bank = r.u8()
+
+
+## Take up to qty of the item in a bank slot into your inventory (as many as fit). The bank must be
+## open, and item_id must be what the client shows in that slot. "All" is qty 2147483647.
+class BankWithdraw extends Message:
+	var slot: int = 0
+	var item_id: String = ""
+	var qty: int = 0
+
+	func message_id() -> int:
+		return MSG_BANK_WITHDRAW
+
+	func message_name() -> String:
+		return "bank_withdraw"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 56
+
+	func encode_body(w: Writer) -> void:
+		w.u16(slot)
+		w.utf8(item_id, 48)
+		w.u32(qty)
+
+	func decode_body(r: Reader) -> void:
+		slot = r.u16()
+		item_id = r.utf8(48)
+		qty = r.u32()
+
+
+## Put up to qty of the item in an inventory slot into your bank: that slot first, then other slots
+## holding the same item. The bank must be open. "All" is qty 2147483647.
+class BankDeposit extends Message:
+	var slot: int = 0
+	var item_id: String = ""
+	var qty: int = 0
+
+	func message_id() -> int:
+		return MSG_BANK_DEPOSIT
+
+	func message_name() -> String:
+		return "bank_deposit"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 55
+
+	func encode_body(w: Writer) -> void:
+		w.u8(slot)
+		w.utf8(item_id, 48)
+		w.u32(qty)
+
+	func decode_body(r: Reader) -> void:
+		slot = r.u8()
+		item_id = r.utf8(48)
+		qty = r.u32()
+
+
+## Put everything in your inventory, or everything you're wearing, into your bank (as much as fits).
+class BankDepositAll extends Message:
+	var container: ItemContainer = ItemContainer.INVENTORY
+
+	func message_id() -> int:
+		return MSG_BANK_DEPOSIT_ALL
+
+	func message_name() -> String:
+		return "bank_deposit_all"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(container, 2)
+
+	func decode_body(r: Reader) -> void:
+		container = r.enum8(2) as ItemContainer
+
+
+## Pick up an item on the ground (one you can see). The server walks you there, and takes it once
+## you're in reach if your inventory has room. Clicking to walk anywhere else cancels it.
+class GroundTake extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_GROUND_TAKE
+
+	func message_name() -> String:
+		return "ground_take"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
 
 
 ## Gather from a resource node (a tree, rock or dig site) in view: walk up to it, then keep
@@ -1239,12 +1421,12 @@ class ItemRefused extends Message:
 		return 35
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(reason, 3)
+		w.enum8(reason, 5)
 		w.utf8(skill, 32)
 		w.u8(level)
 
 	func decode_body(r: Reader) -> void:
-		reason = r.enum8(3) as ItemRefusal
+		reason = r.enum8(5) as ItemRefusal
 		skill = r.utf8(32)
 		level = r.u8()
 
@@ -1277,6 +1459,123 @@ class WornChanged extends Message:
 		entity = r.u32()
 		for _i in range(r.list_len(11)):
 			worn.append(r.utf8(48))
+
+
+## Your bank is open: every filled slot, from 0. The client shows the bank panel.
+class BankOpened extends Message:
+	var slots: Array[BankSlot] = []
+
+	func message_id() -> int:
+		return MSG_BANK_OPENED
+
+	func message_name() -> String:
+		return "bank_opened"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 22402
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(slots.size(), 400):
+			for item in slots:
+				if item == null:
+					w.fail("slots has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(400)):
+			var item := BankSlot.new()
+			item.decode_body(r)
+			slots.append(item)
+
+
+## Bank slots that changed while it's open (an emptied slot has an empty item_id).
+class BankChanged extends Message:
+	var slots: Array[BankSlot] = []
+
+	func message_id() -> int:
+		return MSG_BANK_CHANGED
+
+	func message_name() -> String:
+		return "bank_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 22402
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(slots.size(), 400):
+			for item in slots:
+				if item == null:
+					w.fail("slots has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(400)):
+			var item := BankSlot.new()
+			item.decode_body(r)
+			slots.append(item)
+
+
+## Your bank closed (you walked away from it). The client hides the bank panel.
+class BankClosed extends Message:
+	func message_id() -> int:
+		return MSG_BANK_CLOSED
+
+	func message_name() -> String:
+		return "bank_closed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 0
+
+	func encode_body(_w: Writer) -> void:
+		pass
+
+	func decode_body(_r: Reader) -> void:
+		pass
+
+
+## An item on the ground came into view. Only its owner sees it (for now: the player who dropped it,
+## or who did the most damage to the creature that dropped it). entity_leave removes it, when it's
+## picked up, disappears, or goes out of view.
+class GroundItem extends Message:
+	var entity: int = 0
+	var item_id: String = ""
+	var qty: int = 0
+	var position: Vector3i = Vector3i.ZERO
+
+	func message_id() -> int:
+		return MSG_GROUND_ITEM
+
+	func message_name() -> String:
+		return "ground_item"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 74
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.utf8(item_id, 48)
+		w.u32(qty)
+		w.vec3(position)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		item_id = r.utf8(48)
+		qty = r.u32()
+		position = r.vec3()
 
 
 ## A resource node in view was used up or came back. Sent to everyone who can see it, and straight

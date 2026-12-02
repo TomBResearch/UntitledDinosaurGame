@@ -79,7 +79,7 @@ Checked by the server per player; a message over its limit is dropped and counte
 |---|---|---|
 | `move_to` | 10 a second, burst 10 | region, counted in ticks so tests are exact |
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
-| `item_action` and `item_move` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
+| `item_action`, `item_move`, the bank intents and `ground_take` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
 | Upload | 4 KB/s, burst 16 KB; over it disconnects | session |
 | `move_to` further than 150 m from you | invalid | region |
@@ -122,8 +122,11 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `ability` | slot (1–4), direction or target | 4/s |
 | `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`; later use, eat, use-on and a target) | 10/s with `item_move` |
 | `item_move` **(M2)** | from and to inventory slot (swaps) | 10/s with `item_action` |
+| `bank_open` **(M2)** | which bank (its index in the region, in scene-tree order). The server walks you there and sends `bank_opened` once you're in reach. | 10/s with the item intents |
+| `bank_withdraw` / `bank_deposit` **(M2)** | bank slot (0–399) or inventory slot (0–29), the item id shown there, amount (2,147,483,647 for all) | 10/s with the item intents |
+| `bank_deposit_all` **(M2)** | container: the inventory or everything worn | 10/s with the item intents |
+| `ground_take` **(M2)** | the ground item's entity id. The server walks you there and picks it up. | 10/s with the item intents |
 | `gather` **(M2)** | a resource node's entity id: walk up to it and gather until done ([world-server.md](world-server.md#gathering)) | 10/s with `move_to` |
-| `bank_action` | deposit, withdraw or deposit all, with slot and amount | 10/s |
 | `chat_say` **(M0)** | text (up to 120 characters, counted in code points after cleaning) | 1/s, burst 3 |
 | `dialogue_choice` | dialogue id, option | 5/s |
 | `logout` | – | – |
@@ -142,9 +145,10 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `hp_changed` | entity, HP fraction (others), exact HP (you only) |
 | `died` / `respawned` | entity, position |
 | `telegraph` | id, shape (circle, cone, line, ring) with parameters, lands-at tick |
-| `ground_item` / `ground_item_gone` | id, item, quantity, position |
-| `inventory_changed` / `equipment_changed` **(M2)** / `bank_changed` | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |
-| `item_refused` **(M2)** | why an item action was refused: `no_room`, `level_too_low` (with the skill and level), `cant_drop_yet` |
+| `ground_item` **(M2)** | entity id, item id, quantity, position: an item on the ground came into view. Only its owner gets it. `entity_leave` removes it (picked up, disappeared, or out of view). |
+| `inventory_changed` / `equipment_changed` **(M2)** | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |
+| `bank_opened` / `bank_changed` / `bank_closed` **(M2)** | your bank opened (every filled slot, from 0), the slots that changed while it's open (same slot format), or it closed because you walked away. `bank_opened` is the largest server message (about 22 KB with 400 slots of the longest ids). |
+| `item_refused` **(M2)** | why an item action was refused: `no_room`, `level_too_low` (with the skill and level), `bank_full`, `cant_reach`, `gone` |
 | `worn_changed` **(M2)** | entity, the item ids it's wearing now. Sent to everyone who can see it. |
 | `skills` **(M2)** | your XP in every skill, in `data/skills.json` order. Sent once, straight after `welcome`. |
 | `xp_gained` **(M2)** | skill (its index in `data/skills.json`), XP added, new total XP. Only to you. |

@@ -147,6 +147,28 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		}
 	})
 
+	t.Run("the bank is saved with the items, kept by saves without it, and loaded next time", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		c, lease := mustClaim(t, acc, id, world1, T0)
+		if c.Bank != nil {
+			t.Fatalf("a new character has a bank: %s", c.Bank)
+		}
+		items := []byte(`{"inventory":[],"equipment":[]}`)
+		bank := []byte(`{"slots":[{"item":"shells","qty":250},{"item":"pelt_loincloth","qty":3}]}`)
+		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Items: items, Bank: bank})
+		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull,
+			Items: items, Release: true})
+		c, lease = mustClaim(t, acc, id, world1, T0.Add(2*time.Second))
+		if !jsonEqual(t, c.Bank, bank) || !jsonEqual(t, c.Items, items) {
+			t.Fatalf("loaded bank %s and items %s, want %s and %s", c.Bank, c.Items, bank, items)
+		}
+		write(t, world1, T0.Add(3*time.Second), persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(4*time.Second)); !jsonEqual(t, c.Bank, bank) {
+			t.Fatalf("a lease-only release changed the bank to %s", c.Bank)
+		}
+	})
+
 	t.Run("a lease-only release keeps the saved state", func(t *testing.T) {
 		acc := h.NewAccount(t)
 		id := h.AddCharacter(t, acc)

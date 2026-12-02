@@ -3,6 +3,7 @@ package proto
 import (
 	"bufio"
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -65,6 +66,13 @@ func samples() []sample {
 			{Slot: EquipSlotLegs, ItemID: "pelt_loincloth", Qty: 1}, {Slot: EquipSlotAmmo}}}}},
 		{"item_refused", []Message{&ItemRefused{Reason: ItemRefusalLevelTooLow, Skill: "strength", Level: 100}}},
 		{"worn_changed", []Message{&WornChanged{Entity: 9, Worn: []string{"pelt_loincloth"}}}},
+		{"bank_intents", []Message{&BankOpen{Bank: 3}, &BankWithdraw{Slot: 399, ItemID: "shells", Qty: 2147483647},
+			&BankDeposit{Slot: 29, ItemID: "flint", Qty: 5}, &BankDepositAll{Container: ItemContainerEquipment},
+			&GroundTake{Entity: 1048577}}},
+		{"bank_events", []Message{&BankOpened{Slots: []BankSlot{{Slot: 0, ItemID: "shells", Qty: 250}, {Slot: 1, ItemID: "flint", Qty: 1}}},
+			&BankChanged{Slots: []BankSlot{{Slot: 1}}}, &BankClosed{},
+			&GroundItem{Entity: 5, ItemID: "shells", Qty: 100, Position: Pos{-600, 125, 1400}},
+			&ItemRefused{Reason: ItemRefusalGone}}},
 		{"gather", []Message{&Gather{Entity: 1048577}}},
 		{"node_state_gathering", []Message{&NodeState{Entity: 12, Depleted: true}, &GatherStarted{Entity: 3, Node: 12},
 			&GatherStopped{Entity: 3}}},
@@ -297,10 +305,18 @@ func TestMaximalMessagesFitTheLimits(t *testing.T) {
 	for range 11 {
 		enter.Worn = append(enter.Worn, strings.Repeat("w", 48))
 	}
+	bank := &BankOpened{}
+	for i := range 400 {
+		bank.Slots = append(bank.Slots, BankSlot{Slot: uint16(i), ItemID: strings.Repeat("i", 48), Qty: 1<<32 - 1})
+	}
+	frame := func(id MsgID) int {
+		_, body, _ := id.info()
+		return 1 + len(binary.AppendUvarint(nil, uint64(body))) + body
+	}
 	for _, c := range []struct {
 		m    Message
 		want int
-	}{{hello, MaxClientMessageSize}, {enter, MaxServerMessageSize}} {
+	}{{hello, MaxClientMessageSize}, {bank, MaxServerMessageSize}, {enter, frame(MsgEntityEnter)}} {
 		b := encodeAll(t, []Message{c.m})
 		if len(b) != c.want {
 			t.Errorf("maximal %v is %d bytes, limit says %d", c.m.MessageID(), len(b), c.want)

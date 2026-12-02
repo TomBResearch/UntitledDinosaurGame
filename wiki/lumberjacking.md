@@ -15,6 +15,8 @@ Chop trees for logs. Logs will be used for crafting, weapons and fires. Lumberja
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Lumberjacking XP.
 4. You stop when your inventory is full, when the tree runs out, or when you walk away or use an item.
 
+**Tip:** hold your axe (right-click it and choose **Equip**). Then **Deposit inventory** at the [bank](bank.md) banks what you gathered and leaves the axe in your hand, ready to go again.
+
 A tree gives a few logs, then falls, leaving a stump. It grows back after a little while. Right-click a tree and choose **Examine** to see what it is.
 
 If you can't chop something, the chat box says why: you might need a higher level or an axe.

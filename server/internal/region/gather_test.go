@@ -109,7 +109,7 @@ func TestGatheringWalksUpThenAttemptsOnTime(t *testing.T) {
 		return false
 	})
 	e := h.entity(1)
-	if !h.r.inReach(e, tree) || e.moving {
+	if !h.r.inReach(e, tree.pos) || e.moving {
 		t.Fatalf("started gathering at %v, not standing in reach of %v", e.pos, tree.pos)
 	}
 	ticks := def.AttemptTicks(c.Items.Get("flint_axe").Tool.SpeedPct, h.hz)
@@ -354,7 +354,7 @@ func TestANodeOutOfReachCantBeGathered(t *testing.T) {
 	h := newNodesHarness(t)
 	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
 	tree := h.node("fern_tree")
-	tree.pos.Y += 3 * h.r.cfg.ReachM // up in the air: the path ends below it
+	tree.pos.Y += 3 * h.r.cfg.Reach // up in the air: the path ends below it
 	h.gatherFrom(1, tree)
 	h.stepUntil(30*h.hz, "a message", func() bool { return len(grug.frames) > grug.seen && h.entity(1).gatherNode == 0 })
 	msgs := grug.take()
@@ -517,5 +517,82 @@ func TestTheStartingKitGathersEverything(t *testing.T) {
 			h.gatherFrom(1, n)
 			h.stepUntil(100*h.hz, "a success", func() bool { return h.r.Stats.GatherSuccesses > 0 })
 		})
+	}
+}
+
+// Gathering and the bank together (M2's acceptance): chop until the inventory is full, walk to the
+// bank and deposit everything, then chop again. An axe in the hand stays out of the bank; one in the
+// inventory goes in with the logs, and then there's nothing to chop with.
+func TestChopUntilFullBankItAllAndChopAgain(t *testing.T) {
+	c, _ := testData(t)
+	for _, wield := range []bool{true, false} {
+		h := newNodesHarness(t)
+		h.r.cfg.IdleTicks = 0
+		if len(h.r.banks) == 0 {
+			t.Fatal("the greybox has no bank")
+		}
+		items := c.Items.Start() // the three tools in slots 0-2
+		for range item.InventorySize - 4 {
+			if err := items.Add(c.Items.Get("stone"), 1, item.ReasonTest, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		grug := h.joinBanker(1, "char-1", items, &item.Bank{})
+		h.setLevel(c, 1, "lumberjacking", 50)
+		e := h.entity(1)
+		if wield {
+			h.itemAction(1, proto.ItemContainerInventory, 0, "flint_axe", proto.ItemOptionEquip)
+			h.r.Step()
+		}
+		// The fern tree nearest the bank.
+		var tree *entity
+		for _, id := range h.r.nodes {
+			if n := h.r.get(id); n.typeID == "fern_tree" && (tree == nil || n.pos.Dist(h.r.banks[0]) < tree.pos.Dist(h.r.banks[0])) {
+				tree = n
+			}
+		}
+		tree.node.left = 1 << 20
+		logs := c.Items.Get("logs")
+		chop := func(want int64) {
+			t.Helper()
+			h.gatherFrom(1, tree)
+			h.stepUntil(60*h.hz, "the inventory filling", func() bool { return e.items.Count(logs) == want })
+			h.r.Step()
+			if m, ok := first[*proto.GatherMessage](grug.take()); !ok || m.Note != proto.GatherNoteInventoryFull {
+				t.Fatalf("wield %v: no inventory full message", wield)
+			}
+		}
+		free := int64(1)
+		if wield {
+			free = 2 // equipping freed the axe's slot
+		}
+		chop(free)
+
+		// Walk to the bank, which stops nothing (gathering already stopped) and opens it.
+		h.openBank(1)
+		h.bankIntent(1, &proto.BankDepositAll{Container: proto.ItemContainerInventory})
+		h.r.Step()
+		for i := range item.InventorySize {
+			if !e.items.Inventory(i).Empty() {
+				t.Fatalf("wield %v: slot %d still holds %v after depositing everything", wield, i, e.items.Inventory(i).Def.ID)
+			}
+		}
+		if got := e.bank.Count(logs); got != free {
+			t.Fatalf("wield %v: %d logs in the bank, want %d", wield, got, free)
+		}
+		grug.take()
+
+		h.gatherFrom(1, tree)
+		if !wield {
+			h.stepUntil(60*h.hz, "a message", func() bool { return e.goal.kind == goalNone && !e.gathering })
+			if m, ok := first[*proto.GatherMessage](grug.take()); !ok || m.Note != proto.GatherNoteNoTool {
+				t.Fatalf("with the axe banked: want no_tool, got %v", m)
+			}
+			continue
+		}
+		h.stepUntil(60*h.hz, "chopping again", func() bool { return e.items.Count(logs) > 0 })
+		if e.items.Equipped(item.MainHand).Def != c.Items.Get("flint_axe") {
+			t.Fatal("the wielded axe moved")
+		}
 	}
 }
