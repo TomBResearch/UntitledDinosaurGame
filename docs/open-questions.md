@@ -7,8 +7,6 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 | # | Question | Proposal | Blocks |
 |---|---|---|---|
 | C4 | What does **Voodoo** use up when casting? | Craftable "fetishes" or charm stones, made with Crafting or Herbology | M5 |
-| C5 | Should **HP regenerate** on its own? | Yes, slowly out of combat (for example 1 HP every 6 s, 10 s after your last hit), so food matters in a fight but not for walking around. Today only food, respawning and a creature going home heal. | M3 balance |
-| C6 | Should players **auto-retaliate** when attacked? | Yes, on by default with a toggle in the combat panel. Today you only fight back by clicking. | M3 polish |
 
 ## Platform and operations
 
@@ -53,3 +51,9 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 | 2026-12-02 | Starting Hitpoints | Level 10 (1,805 XP) for new characters; existing characters with less are raised to it once. 10 HP per level ([design/combat.md](design/combat.md)). |
 | 2026-12-02 | Bone club and kit top-ups | New characters also get a Bone club; existing characters get later kit additions once each, when they have room ([design/items-and-bank.md](design/items-and-bank.md#inventory)). |
 | 2026-12-02 | Small raptor behaviour | Passive: wanders near its spawn, fights back only when attacked, chases to its leash, then goes home and heals fully ([design/combat.md](design/combat.md)). |
+| 2026-12-02 | Angling's first tool | New characters also start with a Bone fishing spear. Existing characters get it through the combat task's versioned starting-kit top-up ([items-and-bank.md](design/items-and-bank.md#inventory)). |
+| 2026-12-02 | Where cooking happens | At fixed camp fires placed in the region. Lighting your own fire from logs comes later ([skills.md](design/skills.md#angling-and-cooking-in-m3)). |
+| 2026-12-02 | Angling and Cooking names and levels | Accepted as proposed: Muddy shallows (level 1) and Deep pool (level 20); Raw lungfish and Lungfish; Raw coelacanth and Coelacanth (Cooking 20); one Burnt fish for every fish; the Obsidian fishing spear (level 30) ([skills.md](design/skills.md#angling-and-cooking-in-m3)). |
+| 2026-12-02 | Eating at full HP | Allowed: the food is used up and heals nothing ([combat.md](design/combat.md#healing)). |
+| 2026-12-02 | C5: HP regeneration | Yes, slowly out of combat: 1 HP every 6 s, from 10 s after your last attack or the last attack on you, in `data/combat.json` ([design/combat.md](design/combat.md#regeneration-and-auto-retaliate-owner-2026-12-02)) |
+| 2026-12-02 | C6: Auto-retaliate | On by default, with a toggle in the combat panel: an idle player who's attacked attacks back ([design/combat.md](design/combat.md#regeneration-and-auto-retaliate-owner-2026-12-02)) |

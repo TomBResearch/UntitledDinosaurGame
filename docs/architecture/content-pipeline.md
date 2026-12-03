@@ -29,7 +29,8 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `NavigationRegion3D` (exactly one) | Baked navmesh. Agent radius 0.4 m, height 1.8 m, max climb 0.4 m, max slope 40°; cell size and height 0.2 m (the project's navigation map uses the same). Parse **static colliders** only. |
 | `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40). |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
-| `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. |
+| `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. A fishing spot goes on the water just off the bank (about 0.8 m from the water's edge, at the water's height): players walk to the nearest bank and fish from within 2 m. |
+| `CampFire` markers | A cooking station. Instance `client/regions/markers/camp_fire.tscn` (the greybox fire, a light and a click shape on the node click layer) on the ground, under `Markers`, not under `NavigationRegion3D`: it doesn't block walking. Players walk to 1.2 m from it to cook. Exported as `camp_fires`, numbered in scene-tree order; `station_use` names one by that number. Put them where players rest: the combat task puts respawn points near them. |
 | `RegionExit` areas | Target region and entry point id. One `CollisionShape3D` child with a `BoxShape3D`, rotated about +Y only. |
 | `EntryPoint` markers | Named arrival points (`entry_id`, unique in the region) for exits and teleports. Yaw is the arrival facing. |
 | `BankMarker` markers | A bank (a Stash Cave). The marker is where a player stands to use it, on the navmesh; put the cave's visual, with a collider, under it, so a click on it finds the bank. Banks are numbered in scene-tree order, by the exporter and the client alike, and `bank_open` names one by that number. |
@@ -60,6 +61,8 @@ The M0 greybox is 200 m × 200 m with:
 - a cave mouth in the cliff: a 5 m wide, 10 m deep alcove, the future exit to a cave region
 - a river running north to south, with one ford near the middle
 - 32 boulders
+- M2's trees, rocks and dig sites, and a Stash Cave near the spawn
+- M3's fishing spots (two Muddy shallows on the west bank east of the spawn, a Deep pool downstream of the ford) and two camp fires (one beside the spawn, one by the shallows)
 
 Flat colours, no textures. The navmesh is one connected piece. `client/regions/test_greybox/build_greybox.gd` generated the scene and *overwrites* it when run, so once someone edits the region by hand, the scene is the only source. The terrain is a `HeightMapShape3D`; `heightmap_terrain.gd` draws it at load time, so the heights are stored once.
 
@@ -126,6 +129,36 @@ A gathering node, in `data/nodes/<skill>.json` (one file per gathering skill, na
 
 A tool is an item with a `tool` block: `"tool": { "skill": "lumberjacking", "tier": 3, "level": 30, "speed_pct": 150 }`. If it can be wielded, its equip requirement is the same level.
 
+Food is an item with the `eat` option and a `food` block: `"food": { "heal": 30 }`. An item with the `use` option can be used on a station (raw fish on a camp fire).
+
+A recipe, in `data/recipes/<skill>.json` (one file per processing skill, named after it; the fields and checks are in [world-server.md](world-server.md#making-things-cooking)). Stations are listed in `data/stations.json`, in the protocol's `StationKind` order:
+
+```json
+{
+  "skill": "cooking",
+  "action": "Cook",
+  "recipes": [
+    {
+      "id": "lungfish",
+      "station": "camp_fire",
+      "level": 1,
+      "xp": 30,
+      "action_ms": 2400,
+      "inputs": [{ "item": "raw_lungfish", "qty": 1 }],
+      "outputs": [{ "item": "lungfish", "qty": 1 }],
+      "fail": {
+        "chance": { "base_pct": 50, "per_level_pct": 2.5, "min_pct": 0 },
+        "outputs": [{ "item": "burnt_fish", "qty": 1 }]
+      }
+    }
+  ]
+}
+```
+
+The format is meant for M4's Crafting and Weapon-Crafting too: several inputs and outputs (up to 8 each), a workbench station, and no `fail` block (it never fails). Tools a recipe needs but doesn't use up (a knife) can be added as a `tools` list when the first recipe needs one.
+
+A drop table:
+
 A creature, `data/creatures/<id>.json` (one per file, named after its id; the fields and checks are in `server/internal/combat/creature.go`, the behaviour in [world-server.md](world-server.md#combat)). Only its id, name, examine text, combat level and `model` reach the client, through the generated `creatures.json`; its stats stay on the server:
 
 ```json
@@ -179,7 +212,7 @@ A drop table, `data/drops/<id>.json` (one per file, named after its id; server-o
 
 | Output | Made by | Committed? |
 |---|---|---|
-| `client/data/*.json` and `client/data/nodes/*.json` (client-safe subset), and `client/data/creatures.json` (each creature's id, name, examine text, combat level and look) | `dataval --emit-client` | No, built in check and export |
+| `client/data/*.json`, `client/data/nodes/*.json` and `client/data/recipes/*.json` (client-safe subset), and `client/data/creatures.json` (each creature's id, name, examine text, combat level and look) | `dataval --emit-client` | No, built in check and export |
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
-| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), and the drop table on each creature's page (`wiki/<creature id with hyphens>.md`, between its `drop-table` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |
+| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), the recipe table on each processing skill's page (`recipe-table`), the food table in `wiki/cooking.md` (`food-table`), and the drop table on each creature's page (`wiki/<creature id with hyphens>.md`, between its `drop-table` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

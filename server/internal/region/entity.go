@@ -6,6 +6,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
@@ -98,6 +99,14 @@ type entity struct {
 	gatherNode  EntityID
 	gathering   bool
 	nextAttempt uint32
+	// Making (make.go): the station whose make menu is open, the recipe being made (nil: none), how
+	// many more to make, and the tick of the next action.
+	menu     stationRef
+	making   *recipe.Recipe
+	makeLeft uint32
+	nextMake uint32
+	// Eating (food.go): the player can't eat again (or attack) before eatUntil.
+	eatUntil uint32
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool
@@ -119,6 +128,11 @@ type entity struct {
 	// Players: their stance (and as last saved), and the Hitpoints XP not yet granted (a fraction).
 	stance, savedStance proto.Stance
 	hpXPRemainder       int64
+	// Players: whether they fight back on their own when attacked while idle (and as last saved).
+	retaliate, savedRetaliate bool
+	// Players: the tick of their next HP regeneration (combat.go, regen). Attacking or being
+	// attacked pushes it back.
+	regenAt uint32
 	// Creatures only.
 	creature *creatureState
 

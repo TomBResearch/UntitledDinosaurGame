@@ -1,0 +1,33 @@
+{
+  "about": "Cooking recipes (docs/design/skills.md, \"Processing\"). A recipe is made at a station (data/stations.json) by a player with at least level in the file's skill. Each action takes action_ms and uses up inputs. It gives outputs and xp, unless it fails: the fail chance is base_pct at the recipe's level, less per_level_pct for each level above it, never below min_pct, and a failure gives fail.outputs and no XP. A recipe without fail never fails.",
+  "skill": "cooking",
+  "action": "Cook",
+  "recipes": [
+    {
+      "id": "lungfish",
+      "station": "camp_fire",
+      "level": 1,
+      "xp": 30,
+      "action_ms": 2400,
+      "inputs": [{ "item": "raw_lungfish", "qty": 1 }],
+      "outputs": [{ "item": "lungfish", "qty": 1 }],
+      "fail": {
+        "chance": { "base_pct": 50, "per_level_pct": 2.5, "min_pct": 0 },
+        "outputs": [{ "item": "burnt_fish", "qty": 1 }]
+      }
+    },
+    {
+      "id": "coelacanth",
+      "station": "camp_fire",
+      "level": 20,
+      "xp": 70,
+      "action_ms": 2400,
+      "inputs": [{ "item": "raw_coelacanth", "qty": 1 }],
+      "outputs": [{ "item": "coelacanth", "qty": 1 }],
+      "fail": {
+        "chance": { "base_pct": 45, "per_level_pct": 1.5, "min_pct": 0 },
+        "outputs": [{ "item": "burnt_fish", "qty": 1 }]
+      }
+    }
+  ]
+}

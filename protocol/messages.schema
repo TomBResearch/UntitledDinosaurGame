@@ -99,6 +99,10 @@ enum ItemOption {
   # Drop an inventory item (the whole stack) on the ground where you stand. Only for items whose
   # data lists the drop option. Only you see it, for 120 s; then it's gone.
   drop = 2
+  # Eat an inventory item (one; it's used up). Only for items whose data lists the eat option. Just
+  # after eating you can't eat again (data/progression.json eating.delay_ms): an eat in that time is
+  # ignored. Allowed at full HP.
+  eat = 3
 }
 
 # Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
@@ -132,6 +136,30 @@ enum GatherNote {
   tool_tier = 5
   # You couldn't get close enough to it.
   cant_reach = 6
+}
+
+# A kind of station you make things at (data/stations.json, in file order). Each region numbers its
+# stations of one kind in scene-tree order.
+enum StationKind {
+  camp_fire = 0
+}
+
+# How making went, or why it didn't start or stopped, sent only to the maker (make_message). The
+# client words it with the recipe's skill action and output from data/recipes/ ("You cook the
+# Lungfish.").
+enum MakeNote {
+  # You made one: the recipe's outputs are in your inventory.
+  made = 0
+  # It failed (the food burnt): you got the recipe's fail outputs instead, and no XP.
+  failed = 1
+  # You have nothing to make at that station (or nothing that uses the item you used on it).
+  nothing_to_make = 2
+  # You need `level` in `skill` to make it.
+  level_too_low = 3
+  # Your inventory is full.
+  inventory_full = 4
+  # You couldn't get close enough to the station, or you're no longer at it.
+  cant_reach = 5
 }
 
 # A combat stance (docs/design/combat.md). Hitpoints always gets a share of combat XP on top.
@@ -286,6 +314,28 @@ message gather = 15 client {
   entity: u32
 }
 
+# Use a station (a camp fire): `index` is its place among the region's stations of that kind, in the
+# order the region scene lists them. The server walks you there and, once you're in reach, sends
+# make_menu with what you could make. With slot and item_id set, it's using that inventory item on the
+# station (item_id must be what the client shows in the slot), and the menu only lists recipes that use
+# it; item_id empty is just clicking the station (slot is then ignored). Clicking to walk anywhere else
+# cancels it. Shares item_action's rate limit.
+message station_use = 30 client {
+  station: StationKind
+  index: u8
+  slot: u8
+  item_id: string<48>
+}
+
+# Make up to `count` of a recipe (data/recipes/) at the station whose make_menu you were sent: one
+# action every action_ms until that many are made, the inputs run out, or you do something else.
+# Moving, gathering, using a station or an item, banking and picking things up stop it. "All" is
+# count 2147483647. Shares item_action's rate limit.
+message make = 31 client {
+  recipe: string<48>
+  count: u32
+}
+
 # Attack a creature in view: walk into range, then keep attacking until it dies, you click
 # elsewhere, or you do something else (gathering, a bank, picking up an item). Rate limited with
 # move_to.
@@ -297,6 +347,12 @@ message attack = 20 client {
 # Choose your combat stance. Kept with your character.
 message set_stance = 21 client {
   stance: Stance
+}
+
+# Turn auto-retaliate on or off: when it's on and you're doing nothing, whatever attacks you, you
+# attack back. Kept with your character.
+message set_auto_retaliate = 22 client {
+  on: bool
 }
 
 ## Server -> client (events) ##
@@ -490,6 +546,47 @@ message gather_message = 93 server {
   item_id: string<48>
 }
 
+# You reached a station you used: the recipes you have the inputs for there, in data order (only
+# those using the item you used on it, if you used one). The client shows the make-X dialogue,
+# with recipes above your level greyed out. Sent only to you. Nothing to make is a make_message
+# instead.
+message make_menu = 112 server {
+  station: StationKind
+  index: u8
+  recipes: list<string<48>, 32>
+}
+
+# A player in view started making something at a station (the client plays the animation). Sent to
+# everyone who can see them, them included.
+message make_started = 113 server {
+  entity: u32
+  station: StationKind
+  index: u8
+  recipe: string<48>
+}
+
+# A player in view stopped making things. Sent to everyone who can see them, them included.
+message make_stopped = 114 server {
+  entity: u32
+}
+
+# How a make action went, or why making didn't start or stopped. Sent only to you.
+message make_message = 115 server {
+  note: MakeNote
+  # The recipe (data/recipes/), for the wording. Empty for nothing_to_make.
+  recipe: string<48>
+  # For level_too_low: the skill id and the level needed. Empty and 0 otherwise.
+  skill: string<32>
+  level: u8
+}
+
+# You ate something. Sent only to you.
+message ate = 116 server {
+  item_id: string<48>
+  # The HP it gave back: less than the food's heal if you were nearly full, 0 at full HP.
+  healed: u32
+}
+
 # Someone in view was hit (or missed: amount 0). Sent to everyone who can see the target.
 message hit = 96 server {
   target: u32
@@ -556,6 +653,11 @@ message combat_message = 104 server {
 # your items when you join.
 message kit_added = 105 server {
   items: list<string<48>, 30>
+}
+
+# Whether your auto-retaliate is on: straight after welcome, and when it changes.
+message auto_retaliate_changed = 106 server {
+  on: bool
 }
 
 # A creature you killed dropped something rare (1 in 100 kills or rarer, docs/design/items-and-bank.md).

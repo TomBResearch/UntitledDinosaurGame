@@ -17,7 +17,8 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Chat](chat.md): talking to players near you
 - [Logging out](logging-out.md): saving, the idle logout and world restarts
 - [Skills](skills.md): everything you can train
-- [Lumberjacking](lumberjacking.md), [Excavating](excavating.md) and [Digging](digging.md): chopping, mining and digging, and their tools
+- [Lumberjacking](lumberjacking.md), [Excavating](excavating.md), [Digging](digging.md) and [Angling](angling.md): chopping, mining, digging and fishing, and their tools
+- [Cooking](cooking.md): cooking fish on a camp fire, burning them, and eating to heal
 - [Levels and XP](levels-and-xp.md): how levelling works, and the full XP table
 - [Worlds and Premium](worlds-and-premium.md): picking a world, and what Premium means
 - [Combat](combat.md): fighting, stances, Hitpoints and combat level

@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x4c3d76f6
+const PROTOCOL_HASH: int = 0x9b99fd69
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -91,6 +91,10 @@ enum ItemOption {
 	## Drop an inventory item (the whole stack) on the ground where you stand. Only for items whose
 	## data lists the drop option. Only you see it, for 120 s; then it's gone.
 	DROP = 2,
+	## Eat an inventory item (one; it's used up). Only for items whose data lists the eat option. Just
+	## after eating you can't eat again (data/progression.json eating.delay_ms): an eat in that time is
+	## ignored. Allowed at full HP.
+	EAT = 3,
 }
 
 ## Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
@@ -126,6 +130,30 @@ enum GatherNote {
 	CANT_REACH = 6,
 }
 
+## A kind of station you make things at (data/stations.json, in file order). Each region numbers its
+## stations of one kind in scene-tree order.
+enum StationKind {
+	CAMP_FIRE = 0,
+}
+
+## How making went, or why it didn't start or stopped, sent only to the maker (make_message). The
+## client words it with the recipe's skill action and output from data/recipes/ ("You cook the
+## Lungfish.").
+enum MakeNote {
+	## You made one: the recipe's outputs are in your inventory.
+	MADE = 0,
+	## It failed (the food burnt): you got the recipe's fail outputs instead, and no XP.
+	FAILED = 1,
+	## You have nothing to make at that station (or nothing that uses the item you used on it).
+	NOTHING_TO_MAKE = 2,
+	## You need `level` in `skill` to make it.
+	LEVEL_TOO_LOW = 3,
+	## Your inventory is full.
+	INVENTORY_FULL = 4,
+	## You couldn't get close enough to the station, or you're no longer at it.
+	CANT_REACH = 5,
+}
+
 ## A combat stance (docs/design/combat.md). Hitpoints always gets a share of combat XP on top.
 enum Stance {
 	## Combat XP goes to your weapon's skill (Strength for melee).
@@ -155,8 +183,11 @@ const MSG_BANK_DEPOSIT: int = 12
 const MSG_BANK_DEPOSIT_ALL: int = 13
 const MSG_GROUND_TAKE: int = 14
 const MSG_GATHER: int = 15
+const MSG_STATION_USE: int = 30
+const MSG_MAKE: int = 31
 const MSG_ATTACK: int = 20
 const MSG_SET_STANCE: int = 21
+const MSG_SET_AUTO_RETALIATE: int = 22
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -181,6 +212,11 @@ const MSG_NODE_STATE: int = 90
 const MSG_GATHER_STARTED: int = 91
 const MSG_GATHER_STOPPED: int = 92
 const MSG_GATHER_MESSAGE: int = 93
+const MSG_MAKE_MENU: int = 112
+const MSG_MAKE_STARTED: int = 113
+const MSG_MAKE_STOPPED: int = 114
+const MSG_MAKE_MESSAGE: int = 115
+const MSG_ATE: int = 116
 const MSG_HIT: int = 96
 const MSG_HP_CHANGED: int = 97
 const MSG_OWN_HP: int = 98
@@ -191,6 +227,7 @@ const MSG_STANCE_CHANGED: int = 102
 const MSG_COMBAT_LEVEL: int = 103
 const MSG_COMBAT_MESSAGE: int = 104
 const MSG_KIT_ADDED: int = 105
+const MSG_AUTO_RETALIATE_CHANGED: int = 106
 const MSG_RARE_DROP: int = 118
 
 const _MAX_U63: int = 0x7fffffffffffffff
@@ -497,10 +534,16 @@ static func new_message(id: int) -> Message:
 			return GroundTake.new()
 		MSG_GATHER:
 			return Gather.new()
+		MSG_STATION_USE:
+			return StationUse.new()
+		MSG_MAKE:
+			return Make.new()
 		MSG_ATTACK:
 			return Attack.new()
 		MSG_SET_STANCE:
 			return SetStance.new()
+		MSG_SET_AUTO_RETALIATE:
+			return SetAutoRetaliate.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -549,6 +592,16 @@ static func new_message(id: int) -> Message:
 			return GatherStopped.new()
 		MSG_GATHER_MESSAGE:
 			return GatherMessage.new()
+		MSG_MAKE_MENU:
+			return MakeMenu.new()
+		MSG_MAKE_STARTED:
+			return MakeStarted.new()
+		MSG_MAKE_STOPPED:
+			return MakeStopped.new()
+		MSG_MAKE_MESSAGE:
+			return MakeMessage.new()
+		MSG_ATE:
+			return Ate.new()
 		MSG_HIT:
 			return Hit.new()
 		MSG_HP_CHANGED:
@@ -569,6 +622,8 @@ static func new_message(id: int) -> Message:
 			return CombatMessage.new()
 		MSG_KIT_ADDED:
 			return KitAdded.new()
+		MSG_AUTO_RETALIATE_CHANGED:
+			return AutoRetaliateChanged.new()
 		MSG_RARE_DROP:
 			return RareDrop.new()
 	return null
@@ -808,13 +863,13 @@ class ItemAction extends Message:
 		w.enum8(container, 2)
 		w.u8(slot)
 		w.utf8(item_id, 48)
-		w.enum8(option, 3)
+		w.enum8(option, 4)
 
 	func decode_body(r: Reader) -> void:
 		container = r.enum8(2) as ItemContainer
 		slot = r.u8()
 		item_id = r.utf8(48)
-		option = r.enum8(3) as ItemOption
+		option = r.enum8(4) as ItemOption
 
 
 ## Move an inventory item to another inventory slot, swapping with whatever is there.
@@ -1001,6 +1056,72 @@ class Gather extends Message:
 		entity = r.u32()
 
 
+## Use a station (a camp fire): `index` is its place among the region's stations of that kind, in the
+## order the region scene lists them. The server walks you there and, once you're in reach, sends
+## make_menu with what you could make. With slot and item_id set, it's using that inventory item on the
+## station (item_id must be what the client shows in the slot), and the menu only lists recipes that use
+## it; item_id empty is just clicking the station (slot is then ignored). Clicking to walk anywhere else
+## cancels it. Shares item_action's rate limit.
+class StationUse extends Message:
+	var station: StationKind = StationKind.CAMP_FIRE
+	var index: int = 0
+	var slot: int = 0
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_STATION_USE
+
+	func message_name() -> String:
+		return "station_use"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 52
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(station, 1)
+		w.u8(index)
+		w.u8(slot)
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		station = r.enum8(1) as StationKind
+		index = r.u8()
+		slot = r.u8()
+		item_id = r.utf8(48)
+
+
+## Make up to `count` of a recipe (data/recipes/) at the station whose make_menu you were sent: one
+## action every action_ms until that many are made, the inputs run out, or you do something else.
+## Moving, gathering, using a station or an item, banking and picking things up stop it. "All" is
+## count 2147483647. Shares item_action's rate limit.
+class Make extends Message:
+	var recipe: String = ""
+	var count: int = 0
+
+	func message_id() -> int:
+		return MSG_MAKE
+
+	func message_name() -> String:
+		return "make"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 54
+
+	func encode_body(w: Writer) -> void:
+		w.utf8(recipe, 48)
+		w.u32(count)
+
+	func decode_body(r: Reader) -> void:
+		recipe = r.utf8(48)
+		count = r.u32()
+
+
 ## Attack a creature in view: walk into range, then keep attacking until it dies, you click
 ## elsewhere, or you do something else (gathering, a bank, picking up an item). Rate limited with
 ## move_to.
@@ -1048,6 +1169,34 @@ class SetStance extends Message:
 
 	func decode_body(r: Reader) -> void:
 		stance = r.enum8(2) as Stance
+
+
+## Turn auto-retaliate on or off: when it's on and you're doing nothing, whatever attacks you, you
+## attack back. Kept with your character.
+class SetAutoRetaliate extends Message:
+	var on: bool = false
+
+	func message_id() -> int:
+		return MSG_SET_AUTO_RETALIATE
+
+	func message_name() -> String:
+		return "set_auto_retaliate"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if on:
+			f |= 1 << 0
+		w.flags(f, 1)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		on = (f & (1 << 0)) != 0
 
 
 ## Reply to hello once the ticket is accepted.
@@ -1811,6 +1960,158 @@ class GatherMessage extends Message:
 		item_id = r.utf8(48)
 
 
+## You reached a station you used: the recipes you have the inputs for there, in data order (only
+## those using the item you used on it, if you used one). The client shows the make-X dialogue,
+## with recipes above your level greyed out. Sent only to you. Nothing to make is a make_message
+## instead.
+class MakeMenu extends Message:
+	var station: StationKind = StationKind.CAMP_FIRE
+	var index: int = 0
+	var recipes: Array[String] = []
+
+	func message_id() -> int:
+		return MSG_MAKE_MENU
+
+	func message_name() -> String:
+		return "make_menu"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1571
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(station, 1)
+		w.u8(index)
+		if w.list_len(recipes.size(), 32):
+			for item in recipes:
+				w.utf8(item, 48)
+
+	func decode_body(r: Reader) -> void:
+		station = r.enum8(1) as StationKind
+		index = r.u8()
+		for _i in range(r.list_len(32)):
+			recipes.append(r.utf8(48))
+
+
+## A player in view started making something at a station (the client plays the animation). Sent to
+## everyone who can see them, them included.
+class MakeStarted extends Message:
+	var entity: int = 0
+	var station: StationKind = StationKind.CAMP_FIRE
+	var index: int = 0
+	var recipe: String = ""
+
+	func message_id() -> int:
+		return MSG_MAKE_STARTED
+
+	func message_name() -> String:
+		return "make_started"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 56
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.enum8(station, 1)
+		w.u8(index)
+		w.utf8(recipe, 48)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		station = r.enum8(1) as StationKind
+		index = r.u8()
+		recipe = r.utf8(48)
+
+
+## A player in view stopped making things. Sent to everyone who can see them, them included.
+class MakeStopped extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_MAKE_STOPPED
+
+	func message_name() -> String:
+		return "make_stopped"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## How a make action went, or why making didn't start or stopped. Sent only to you.
+class MakeMessage extends Message:
+	var note: MakeNote = MakeNote.MADE
+	## The recipe (data/recipes/), for the wording. Empty for nothing_to_make.
+	var recipe: String = ""
+	## For level_too_low: the skill id and the level needed. Empty and 0 otherwise.
+	var skill: String = ""
+	var level: int = 0
+
+	func message_id() -> int:
+		return MSG_MAKE_MESSAGE
+
+	func message_name() -> String:
+		return "make_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 84
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 6)
+		w.utf8(recipe, 48)
+		w.utf8(skill, 32)
+		w.u8(level)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(6) as MakeNote
+		recipe = r.utf8(48)
+		skill = r.utf8(32)
+		level = r.u8()
+
+
+## You ate something. Sent only to you.
+class Ate extends Message:
+	var item_id: String = ""
+	## The HP it gave back: less than the food's heal if you were nearly full, 0 at full HP.
+	var healed: int = 0
+
+	func message_id() -> int:
+		return MSG_ATE
+
+	func message_name() -> String:
+		return "ate"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 54
+
+	func encode_body(w: Writer) -> void:
+		w.utf8(item_id, 48)
+		w.u32(healed)
+
+	func decode_body(r: Reader) -> void:
+		item_id = r.utf8(48)
+		healed = r.u32()
+
+
 ## Someone in view was hit (or missed: amount 0). Sent to everyone who can see the target.
 class Hit extends Message:
 	var target: int = 0
@@ -2078,6 +2379,33 @@ class KitAdded extends Message:
 	func decode_body(r: Reader) -> void:
 		for _i in range(r.list_len(30)):
 			items.append(r.utf8(48))
+
+
+## Whether your auto-retaliate is on: straight after welcome, and when it changes.
+class AutoRetaliateChanged extends Message:
+	var on: bool = false
+
+	func message_id() -> int:
+		return MSG_AUTO_RETALIATE_CHANGED
+
+	func message_name() -> String:
+		return "auto_retaliate_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if on:
+			f |= 1 << 0
+		w.flags(f, 1)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		on = (f & (1 << 0)) != 0
 
 
 ## A creature you killed dropped something rare (1 in 100 kills or rarer, docs/design/items-and-bank.md).

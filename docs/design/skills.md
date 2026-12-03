@@ -27,9 +27,9 @@ That's **14 skills** in total. Defence and Hitpoints were added by the owner on 
 
 - **Gathering:** click a node and your character repeats the action until your inventory is full or the node runs out. Each attempt takes `attempt_ticks`, and succeeds with a chance that rises with your level above the node's requirement. Nodes run out and respawn: a tree might last several logs, and a rock might give one ore.
 - **Processing:** use an item on a station (a workbench, fire or brewing pot), or with another item. A "make X" dialogue then repeats the action. Each action takes `action_ticks`. Low-level cooking can burn food, and the chance falls as your level rises.
-- **Tools:** gathering needs a tool (axe, pick, shovel, rod). A better tool tier is faster, and each tier needs a level.
+- **Tools:** gathering needs a tool (axe, pick, shovel, fishing spear). A better tool tier is faster, and each tier needs a level.
   - **Decided by the owner on 2026-12-02:** a tool works whether it's held in the main hand or just carried in the inventory, and the best tool you have the level for is the one used. A tool needs the same level to wield as to use.
-  - **First tools (owner, 2026-12-02):** a new character starts with a Flint axe, an Antler pick and a Bone shovel in the inventory ([items-and-bank.md](items-and-bank.md#inventory)).
+  - **First tools (owner, 2026-12-02):** a new character starts with a Flint axe, an Antler pick, a Bone shovel and a Bone fishing spear in the inventory ([items-and-bank.md](items-and-bank.md#inventory)). The spear was added with M3's Angling.
 
 ## Gathering in M2
 
@@ -44,6 +44,40 @@ Accepted as proposed by the owner on 2026-12-02. The numbers are first guesses f
 The tools are tier 1 and tier 3 of the material tiers below; tier 2 (hardwood) tools can come with crafting. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
 - **XP** is given per successful action, by the amount set in `data/`.
 - **Everything lives in data files:** the level needed, the XP, the timing and the items in and out (`data/nodes/`, `data/recipes/`).
+
+## Angling and Cooking in M3
+
+Built in the M3 task "Angling, Cooking and eating". The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/nodes/angling.json`, `data/recipes/cooking.json` and `data/items.json`.
+
+**Decided by the owner on 2026-12-02:**
+- New characters also start with a **Bone fishing spear**, the tier-1 Angling tool (starting-kit top-up 2, so characters made earlier get it too).
+- The names and levels below were accepted as proposed. The numbers are still first guesses.
+- **Cooking happens at fixed camp fires** placed in the region (a `CampFire` marker in Godot). Lighting your own fire from logs comes later.
+
+**Angling** works like the other gathering skills: fishing spots are resource nodes on the water, and you fish from the bank.
+
+| Spot (level) | What it gives | Tools (level, speed) |
+|---|---|---|
+| Muddy shallows (1) | Raw lungfish | Bone fishing spear (1), Obsidian fishing spear (30, 1.5×) |
+| Deep pool (20) | Raw coelacanth | |
+
+A spot gives a handful of fish (6–12 in the shallows, 4–8 in the pool), then "the fish move off" for 10–20 s. The fish names follow M2's style: plain words for real prehistoric things.
+
+**Cooking** (processing):
+- **Use** a raw fish on a camp fire, or click the fire. You walk up to it and a make-X box lists what you can cook there with what you carry (only that fish, if you used one). Recipes above your level are shown greyed out with the level they need. Choose 1, 5, All or X (type a number).
+- Each action takes `action_ms` (2.4 s) and uses one raw fish. It either cooks it (XP) or **burns** it (Burnt fish, no XP). The cooked or burnt fish takes the raw fish's slot.
+- **The burn chance falls with your Cooking level:** `base_pct` at the recipe's level, `per_level_pct` less each level above, down to `min_pct`. Lungfish: 50% at level 1, 2.5% less a level, never from 21. Coelacanth: needs 20, 45% there, 1.5% less a level, never from 50.
+- Burnt fish can't be eaten; they can only be dropped (or banked).
+- You keep cooking until you've cooked as many as you chose, you run out, or you do something else.
+
+| Recipe | Level | XP | Never burns from |
+|---|---|---|---|
+| Lungfish | 1 | 30 | 21 |
+| Coelacanth | 20 | 70 | 50 |
+
+**Eating** heals: Lungfish 30, Coelacanth 60 (out of 100 HP at Hitpoints 10, where everyone starts) ([combat.md](combat.md#healing)).
+
+The recipe format (`data/recipes/`) is general: several inputs and outputs, a station, and an optional fail block, so M4's Crafting and Weapon-Crafting use the same thing at workbenches.
 
 ## Material tiers (working ideas)
 

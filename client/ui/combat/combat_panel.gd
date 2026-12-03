@@ -6,8 +6,12 @@ extends PanelContainer
 
 ## The player picked a stance.
 signal stance_requested(stance: Proto.Stance)
+## The player turned auto-retaliate on or off.
+signal retaliate_requested(on: bool)
 
 var stance: Proto.Stance = Proto.Stance.ATTACK
+## Whether auto-retaliate is on, as the server says.
+var retaliate: bool = true
 var combat_level: int = 0
 var hp: int = 0
 var max_hp: int = 0
@@ -19,6 +23,7 @@ var _catalog: ItemCatalog = null
 @onready var _weapon: Label = $Box/Weapon
 @onready var _attack: Button = $Box/Stances/Attack
 @onready var _defend: Button = $Box/Stances/Defend
+@onready var _retaliate: CheckButton = $Box/Retaliate
 
 
 func _ready() -> void:
@@ -28,11 +33,21 @@ func _ready() -> void:
 	_defend.button_group = group
 	_attack.pressed.connect(func() -> void: _ask(Proto.Stance.ATTACK))
 	_defend.pressed.connect(func() -> void: _ask(Proto.Stance.DEFEND))
+	_retaliate.toggled.connect(func(on: bool) -> void:
+		# Show the server's setting until it answers.
+		_retaliate.set_pressed_no_signal(retaliate)
+		retaliate_requested.emit(on))
 	refresh()
 
 
 func bind(catalog: ItemCatalog) -> void:
 	_catalog = catalog
+
+
+## The server says this is whether auto-retaliate is on.
+func set_retaliate(on: bool) -> void:
+	retaliate = on
+	refresh()
 
 
 ## The server says this is your stance.
@@ -72,6 +87,7 @@ func refresh() -> void:
 	_weapon.text = weapon_text(weapon_id, _catalog)
 	_attack.set_pressed_no_signal(stance == Proto.Stance.ATTACK)
 	_defend.set_pressed_no_signal(stance == Proto.Stance.DEFEND)
+	_retaliate.set_pressed_no_signal(retaliate)
 
 
 ## "Weapon: Bone club (crush, every 2.4 s)", or "Weapon: none (unarmed)".
@@ -92,6 +108,10 @@ func attack_button() -> Button:
 
 func defend_button() -> Button:
 	return _defend
+
+
+func retaliate_button() -> CheckButton:
+	return _retaliate
 
 
 func level_text() -> String:

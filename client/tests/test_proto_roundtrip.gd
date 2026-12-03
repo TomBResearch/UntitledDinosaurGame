@@ -366,6 +366,38 @@ func samples() -> Array[Sample]:
 	var rare := Proto.RareDrop.new()
 	rare.item_id = "razor_sharp_tooth"
 	rare.qty = 1
+	var s_use := Proto.StationUse.new()
+	s_use.station = Proto.StationKind.CAMP_FIRE
+	s_use.index = 1
+	s_use.slot = 29
+	s_use.item_id = "raw_lungfish"
+	var make := Proto.Make.new()
+	make.recipe = "lungfish"
+	make.count = 2147483647
+	var eat := Proto.ItemAction.new()
+	eat.container = Proto.ItemContainer.INVENTORY
+	eat.slot = 3
+	eat.item_id = "lungfish"
+	eat.option = Proto.ItemOption.EAT
+	var m_menu := Proto.MakeMenu.new()
+	m_menu.station = Proto.StationKind.CAMP_FIRE
+	m_menu.index = 255
+	m_menu.recipes = ["lungfish", "coelacanth"]
+	var m_started := Proto.MakeStarted.new()
+	m_started.entity = 3
+	m_started.station = Proto.StationKind.CAMP_FIRE
+	m_started.index = 0
+	m_started.recipe = "lungfish"
+	var m_stopped := Proto.MakeStopped.new()
+	m_stopped.entity = 3
+	var m_message := Proto.MakeMessage.new()
+	m_message.note = Proto.MakeNote.LEVEL_TOO_LOW
+	m_message.recipe = "coelacanth"
+	m_message.skill = "cooking"
+	m_message.level = 20
+	var ate := Proto.Ate.new()
+	ate.item_id = "coelacanth"
+	ate.healed = 6
 
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
@@ -411,6 +443,8 @@ func samples() -> Array[Sample]:
 		Sample.new("gather", [gather]),
 		Sample.new("node_state_gathering", [node_state, g_started, g_stopped]),
 		Sample.new("gather_message", [g_message]),
+		Sample.new("make_intents", [s_use, make, eat]),
+		Sample.new("make_events", [m_menu, m_started, m_stopped, m_message, ate]),
 		Sample.new("skills", [skills]),
 		Sample.new("skills_empty", [skills_empty]),
 		Sample.new("xp_gained_level_up", [gained, level_up]),

@@ -23,6 +23,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
@@ -108,6 +109,8 @@ type Input struct {
 	Bank *item.Bank
 	// InputJoin: the saved combat stance (attack for a new character or a dev player).
 	Stance proto.Stance
+	// InputJoin: whether auto-retaliate is on (true for a new character or a dev player).
+	AutoRetaliate bool
 	// InputJoin: the item ids a starting-kit top-up just added to Items (item.Catalog.TopUp), which
 	// the player is told about.
 	KitAdded []string
@@ -179,6 +182,12 @@ type Config struct {
 	// StandM (data/progression.json gathering.stand_m): clicking a node walks the player to this far
 	// from it, on their side. They gather once within Reach of it, like any other walk-up.
 	StandM float64
+	// Recipes is the stations and recipes (data/stations.json, data/recipes/). Required if the region
+	// file has stations (camp fires).
+	Recipes *recipe.Catalog
+	// EatTicks (data/progression.json eating.delay_ms): after eating, a player can't eat again, or
+	// attack, for this many ticks.
+	EatTicks uint32
 	// Seed seeds the region's random numbers (gathering rolls, node yields). 0 picks one at random;
 	// tests set it so they're repeatable.
 	Seed uint64
@@ -235,6 +244,8 @@ func ConfigFor(c *content.Content) Config {
 	cfg.GroundTicks = uint32(c.Progression.GroundItems.VisibleS * hz)
 	cfg.Nodes = c.Nodes
 	cfg.StandM = c.Progression.Gathering.StandM
+	cfg.Recipes = c.Recipes
+	cfg.EatTicks = uint32(c.Progression.Eating.DelayMs * hz / 1000)
 	cfg.Combat = c.Combat
 	cfg.Creatures = c.Creatures
 	return cfg
@@ -267,12 +278,19 @@ type Stats struct {
 	// Gathering: gather intents naming something that isn't a node in range (invalid), players who
 	// started, attempts made, successes, and nodes used up.
 	GatherInvalid, GatherStarted, GatherAttempts, GatherSuccesses, NodesDepleted uint64
+	// Making: make menus sent, players who started making, actions that made the recipe, and actions
+	// that failed (burnt food).
+	MakeMenus, MakeStarted, Made, MakeFailed uint64
+	// Eating: food eaten, and eats ignored because the player ate too recently.
+	Eaten, EatTooSoon uint64
 	// Combat: attack intents naming something that isn't a creature in range (invalid), attacks
 	// started, swings made, creatures that gave up a chase at their leash, deaths, and creatures
 	// (re)spawned.
 	AttackInvalid, Attacks, Swings, Leashed, CreaturesKilled, PlayerDeaths, CreaturesSpawned uint64
 	// Rare drops (1 in 100 kills or rarer) rolled.
 	RareDrops uint64
+	// Auto-retaliations started, and HP regenerations given.
+	Retaliations, Regens uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -291,6 +309,7 @@ type Region struct {
 	spawns         []navmesh.Vec3
 	nextSpawn      int
 	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
+	fires          []navmesh.Vec3 // where each camp fire is, on the centimetre grid
 	respawns       []navmesh.Vec3 // where dead players reappear, on the centimetre grid
 	sites          []site         // creature spawns (creature.go)
 	dueCreatures   []due          // creatures waiting to (re)appear
@@ -339,6 +358,11 @@ type Region struct {
 	mGatherStopped proto.GatherStopped
 	mGatherMsg     proto.GatherMessage
 
+	mMenu         proto.MakeMenu
+	mMakeStarted  proto.MakeStarted
+	mMakeStopped  proto.MakeStopped
+	mMakeMsg      proto.MakeMessage
+	mAte          proto.Ate
 	mHit          proto.Hit
 	mHPChanged    proto.HPChanged
 	mOwnHP        proto.OwnHP
@@ -350,6 +374,7 @@ type Region struct {
 	mCombatMsg    proto.CombatMessage
 	mKit          proto.KitAdded
 	mRareDrop     proto.RareDrop
+	mRetaliate    proto.AutoRetaliateChanged
 
 	drops []drops.Drop // a dying creature's drops, reused
 
@@ -384,6 +409,10 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, fmt.Errorf("region %s: reach and ground item time must be above 0", rf.ID)
 	case len(rf.ResourceNodes) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
 		return nil, fmt.Errorf("region %s: gathering needs 0 < stand < reach", rf.ID)
+	case len(rf.CampFires) > 0 && cfg.Recipes == nil:
+		return nil, fmt.Errorf("region %s: camp fires but no recipes", rf.ID)
+	case len(rf.CampFires) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
+		return nil, fmt.Errorf("region %s: stations need 0 < stand < reach", rf.ID)
 	case len(rf.PlayerSpawns) == 0:
 		return nil, fmt.Errorf("region %s: no player spawns", rf.ID)
 	case cfg.IdleTicks > 0 && (cfg.IdleWarnTicks == 0 || cfg.IdleWarnTicks >= cfg.IdleTicks || cfg.IdleWarnTicks/uint32(cfg.TickHz) > math.MaxUint16):
@@ -420,6 +449,9 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		}
 		r.banks = append(r.banks, dequantise(quantise(loc.Pos)))
 	}
+	for _, f := range rf.CampFires {
+		r.fires = append(r.fires, dequantise(quantise(f)))
+	}
 	for _, p := range rf.RespawnPoints {
 		loc, ok := rf.Mesh.ClosestPoint(p, cfg.Paths.SnapRadius)
 		if !ok {
@@ -455,7 +487,8 @@ func (r *Region) Tick() uint32 { return r.tick }
 func (r *Region) Players() int { return len(r.sessions) }
 
 // Step runs one tick: drain the inbox, start paths, advance movement, fight (creature AI and
-// attacks), gather, place new ground items and creatures, run timers, update interest, and send each
+// attacks), gather, make things, place new ground items and creatures, run timers, update interest,
+// and send each
 // player at most one frame holding all of this tick's events for them.
 func (r *Region) Step() {
 	r.tick++
@@ -464,6 +497,7 @@ func (r *Region) Step() {
 	r.advance()
 	r.fight()
 	r.gather()
+	r.makeTick()
 	r.placeGround()
 	r.spawnCreatures()
 	r.timers()
@@ -560,6 +594,8 @@ func (r *Region) join(in Input) {
 	r.sendOwnHP(e)
 	r.mStance = proto.StanceChanged{Stance: e.stance}
 	e.out = mustAppend(e.out, &r.mStance)
+	r.mRetaliate = proto.AutoRetaliateChanged{On: e.retaliate}
+	e.out = mustAppend(e.out, &r.mRetaliate)
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -609,10 +645,11 @@ func (r *Region) save(e *entity, release bool) {
 	}
 	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
 	if !release && pos == e.savedPos && hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged &&
-		e.stance == e.savedStance {
+		e.stance == e.savedStance && e.retaliate == e.savedRetaliate {
 		return
 	}
-	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance), Release: release}
+	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance),
+		AutoRetaliate: e.retaliate, Release: release}
 	if e.xpChanged {
 		sv.XP = e.skills.Saved()
 	}
@@ -623,12 +660,13 @@ func (r *Region) save(e *entity, release bool) {
 		sv.Bank = e.bank.Marshal()
 	}
 	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, hp, false, e.items.Version(), e.bank.Version()
-	e.savedStance = e.stance
+	e.savedStance, e.savedRetaliate = e.stance, e.retaliate
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }
 
-// timers runs the per-player timers: the idle warning and logout, and periodic saves.
+// timers runs the per-player timers: HP regeneration, the idle warning and logout, and periodic
+// saves.
 func (r *Region) timers() {
 	for i := range r.ents {
 		e := &r.ents[i]
@@ -641,6 +679,7 @@ func (r *Region) timers() {
 		if e.id == 0 || e.kind != proto.EntityKindPlayer {
 			continue
 		}
+		r.regen(e)
 		if r.cfg.IdleTicks > 0 {
 			idle := r.tick - e.lastInput
 			if idle >= r.cfg.IdleTicks {
@@ -717,7 +756,7 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 	if e.dead {
 		// The dead can talk and change stance, and nothing else until they respawn.
 		switch msg.(type) {
-		case *proto.ChatSay, *proto.SetStance:
+		case *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate:
 		default:
 			return
 		}
@@ -735,7 +774,7 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 			r.invalid(e)
 			return
 		}
-		r.stopGathering(e) // walking away stops gathering, and attacking
+		r.interrupt(e) // walking away stops gathering, making, and attacking
 		r.setTarget(e, 0)
 		// Clicks are coalesced: only the last one in a tick is walked.
 		if !e.pendingMove {
@@ -747,25 +786,36 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 	case *proto.ChatSay:
 		r.chat(e, m)
 	case *proto.ItemAction:
-		r.stopGathering(e) // using an item stops gathering; rearranging the inventory doesn't
+		// Using an item stops gathering and making (rearranging the inventory doesn't). It doesn't
+		// stop a fight: eating mid-fight only delays the next swing.
+		r.interrupt(e)
 		r.itemIntent(e, m)
 	case *proto.ItemMove:
 		r.itemIntent(e, m)
 	case *proto.Gather:
+		r.stopMaking(e)
+		e.menu = stationRef{}
 		r.setTarget(e, 0)
 		r.gatherIntent(e, m)
 	case *proto.BankOpen, *proto.BankWithdraw, *proto.BankDeposit, *proto.BankDepositAll:
-		r.stopGathering(e)
+		r.interrupt(e)
 		r.setTarget(e, 0)
 		r.bankIntent(e, m)
 	case *proto.GroundTake:
-		r.stopGathering(e)
+		r.interrupt(e)
 		r.setTarget(e, 0)
 		r.groundIntent(e, m)
+	case *proto.StationUse:
+		r.setTarget(e, 0)
+		r.stationIntent(e, m)
+	case *proto.Make:
+		r.makeIntent(e, m)
 	case *proto.Attack:
 		r.attackIntent(e, m)
 	case *proto.SetStance:
 		r.stanceIntent(e, m)
+	case *proto.SetAutoRetaliate:
+		r.retaliateIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -886,6 +936,9 @@ func (r *Region) sendEnter(to, e *entity) {
 	case e.gathering:
 		r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode)}
 		to.out = mustAppend(to.out, &r.mGatherStarted)
+	case e.making != nil:
+		r.mMakeStarted = proto.MakeStarted{Entity: uint32(e.id), Station: e.menu.kind, Index: uint8(e.menu.index), Recipe: e.making.ID}
+		to.out = mustAppend(to.out, &r.mMakeStarted)
 	case e.target != 0:
 		r.mTarget = proto.CombatTarget{Entity: uint32(e.id), Target: uint32(e.target)}
 		to.out = mustAppend(to.out, &r.mTarget)

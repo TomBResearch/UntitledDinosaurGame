@@ -18,6 +18,16 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
 
 - **Combat XP** is earned per point of damage dealt, and goes by **stance** (owner, 2026-12-02): **Attack** gives it to the skill matching your style (Strength for melee); **Defend** gives it to Defence instead. **Hitpoints always gets a third on top.** **Hunting** gets XP if you're on a task (M6).
 - **Your maximum HP** comes from your Hitpoints level, and your chance to avoid being hit comes from Defence plus your armour bonuses.
+- **Healing** comes from eating cooked food ([below](#healing)). Eating has a short delay, which also delays your next attack.
+
+## Healing
+
+Built in M3 (Angling, Cooking and eating). The numbers are first guesses, tuned in `data/`.
+- **Eat** a cooked food item (its first option, so a left click) to heal by its `food.heal` in `data/items.json` (Lungfish 30, Coelacanth 60; HP is 10 per Hitpoints level, so 100 at the starting Hitpoints 10), never above your maximum HP. The food is used up.
+- **The eat delay** is `data/progression.json` `eating.delay_ms` (1.8 s): you can't eat again until it's over, and your next attack waits until then too. Clicking food again during it does nothing.
+- **Eating at full HP is allowed** (proposed in the M3 task and accepted by the owner, 2026-12-02): the food is used up and heals nothing.
+- **Eating doesn't stop a fight:** you keep your target, and your next swing waits for the eat delay.
+- Raw and burnt food can't be eaten.
 
 ## Decided by the owner (2026-12-02)
 
@@ -42,15 +52,15 @@ The formulas and numbers are in `data/combat.json`, which is server-only ([ADR 0
 | Max hit | round((Strength + 8) × (strength bonus + 64) / 64): 10 at level 1 with the club, 122 at 100 |
 | Damage | evenly from 0 to the max hit, on a hit |
 | Respawn | 3 s after death; a creature's body stays 2.5 s |
+| Regeneration | 1 HP every 6 s, from 10 s after your last attack or the last attack on you |
 | Small raptor | 30 HP, attack level 2 (max hit 6, slash, every 2.4 s), Defence 1, walks 2 m/s, runs 4 m/s, wanders 6 m every 4–12 s, leash 14 m, respawns after 30 s, drops bones plus one roll on its drop table, with a 1/100 Razor-sharp tooth ([items-and-bank.md](items-and-bank.md#drops-and-ground-items)) |
 
 With these, a new character with the club kills a raptor in about 20–30 s and loses about 15–20 HP doing it, so a few fights in a row need food (Cooking, M3) or a death. The first kill takes Strength to level 2.
 
-## Not decided yet
+## Regeneration and auto-retaliate (owner, 2026-12-02)
 
-- **Regeneration:** HP doesn't come back on its own; only food, a creature going home, and respawning heal. Open question C5 ([open-questions.md](../open-questions.md#combat)).
-- **Auto-retaliate:** a player who's attacked doesn't fight back on their own; you click to attack. Open question C6.
-- **Healing** comes from eating cooked food. Eating has a short delay, which also delays your next attack.
+- **HP regenerates slowly out of combat** (C5): once 10 s have passed since you last attacked or were attacked (a miss counts), a hurt player gets 1 HP back every 6 s (`data/combat.json` `regen`: `hp`, `every_ms`, `after_combat_ms`). That's about 10 HP a minute, so food still matters in a fight but walking around heals you slowly. The dead don't regenerate. Creatures don't either: they heal fully when they go home.
+- **Auto-retaliate is on by default** (C6), with a toggle in the combat panel. If you're idle (standing still, not fighting, gathering, cooking, walking up to something or banking) and something attacks you, you attack it back. If you're busy, nothing changes. The setting is saved with the character.
 
 ## Abilities (keys 1–4)
 

@@ -110,7 +110,7 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "appearance.json,content_hash.txt,creatures.json,items.json,nodes,progression.json,skills.json" {
+	if strings.Join(names, ",") != "appearance.json,content_hash.txt,creatures.json,items.json,nodes,progression.json,recipes,skills.json,stations.json" {
 		t.Errorf("unexpected client files: %v", names)
 	}
 	// The client knows a creature's name, look and level, never its stats (ADR 0008).
@@ -126,8 +126,11 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 		}
 	}
 	nodes, _ := filepath.Glob(filepath.Join(out, "nodes", "*.json"))
-	if len(nodes) != 3 {
-		t.Errorf("expected the three nodes files, got %v", nodes)
+	if len(nodes) != 4 {
+		t.Errorf("expected the four nodes files, got %v", nodes)
+	}
+	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 1 {
+		t.Errorf("expected the cooking recipes, got %v", recipes)
 	}
 	// A nodes file that's gone from data/ goes from the client's copy too.
 	write(t, out, "nodes/old.json", "{}")
@@ -145,13 +148,14 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 func copyData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, sub := range []string{"nodes", "creatures", "drops"} {
+	for _, sub := range []string{"nodes", "recipes", "creatures", "drops"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
-		"nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "combat.json", "creatures/small_raptor.json",
+		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json",
+		"recipes/cooking.json", "combat.json", "creatures/small_raptor.json",
 		"drops/small_raptor.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
@@ -355,6 +359,38 @@ func TestRejectsBadNodes(t *testing.T) {
 				t.Fatal("accepted")
 			}
 		})
+	}
+}
+
+func TestRejectsBadRecipes(t *testing.T) {
+	cases := map[string]struct{ from, to, want string }{
+		"unknown station":    {`"station": "camp_fire"`, `"station": "oven"`, `unknown station "oven"`},
+		"unknown input":      {`"item": "raw_lungfish"`, `"item": "raw_shark"`, `unknown item "raw_shark"`},
+		"level too high":     {`"level": 20`, `"level": 101`, "level must be 1..100"},
+		"too fast":           {`"action_ms": 2400`, `"action_ms": 100`, "action_ms must be"},
+		"min above base":     {`"min_pct": 0`, `"min_pct": 60`, "fail chance must have"},
+		"not a process":      {`"skill": "cooking"`, `"skill": "angling"`, `isn't a processing skill`},
+		"duplicate id":       {`"id": "coelacanth"`, `"id": "lungfish"`, "duplicate recipe id"},
+		"three-decimal fail": {`"per_level_pct": 2.5`, `"per_level_pct": 2.505`, "at most two decimals"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := copyData(t)
+			old := read(t, dir, "recipes/cooking.json")
+			changed := strings.Replace(old, tc.from, tc.to, 1)
+			if changed == old {
+				t.Fatalf("no %s in recipes/cooking.json", tc.from)
+			}
+			write(t, dir, "recipes/cooking.json", changed)
+			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want an error with %q, got %v", tc.want, err)
+			}
+		})
+	}
+	dir := copyData(t)
+	write(t, dir, "stations.json", strings.Replace(read(t, dir, "stations.json"), `"action": "Cook"`, `"action": ""`, 1))
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "stations.json") {
+		t.Fatalf("a station without an action: %v", err)
 	}
 }
 

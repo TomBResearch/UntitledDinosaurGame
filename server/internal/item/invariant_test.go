@@ -72,7 +72,7 @@ func runInvariant(t *testing.T, c *Catalog, b []byte) {
 		before, bankBefore, groundBefore := h, *bank, slices.Clone(ground)
 		var err error
 		var what string
-		switch o.byte() % 15 {
+		switch o.byte() % 17 {
 		case 0:
 			what = "add"
 			err = h.Add(defs[int(o.byte())%len(defs)], o.qty(), ReasonTest, l)
@@ -143,6 +143,23 @@ func runInvariant(t *testing.T, c *Catalog, b []byte) {
 			// Gathering: one success adds what the node gives (one of an item, or a stack).
 			what = "gather"
 			err = h.Add(defs[int(o.byte())%len(defs)], o.qty(), ReasonGather, l)
+		case 15:
+			// Cooking or crafting: some inputs become some outputs (or fail outputs).
+			what = "make"
+			var ins, outs []Stack
+			for range 1 + o.byte()%2 {
+				ins = append(ins, Stack{Def: defs[int(o.byte())%len(defs)], Qty: o.qty()})
+			}
+			for range o.byte() % 3 {
+				outs = append(outs, Stack{Def: defs[int(o.byte())%len(defs)], Qty: o.qty()})
+			}
+			if err = h.Make(ins, outs, ReasonMake, l); err == nil && !h.HasAll(nil) {
+				t.Fatalf("step %d: HasAll(nil) is false", step)
+			}
+		case 16:
+			// Eating: one of the item in a slot is used up.
+			what = "eat"
+			err = h.Remove(o.slot(), 1, ReasonEat, l)
 		case 13:
 			what = "despawn"
 			if len(ground) > 0 {

@@ -58,15 +58,18 @@ func ParseSlot(id string) (Slot, bool) {
 	return 0, false
 }
 
-// The right-click options an item can have in data/items.json. Use, eat and "use on" come with the
-// features that need them.
+// The right-click options an item can have in data/items.json. Use picks the item to use on
+// something (a station, such as a camp fire): it never reaches the server on its own. Eat needs a
+// food block.
 const (
 	OptionEquip   = "equip"
 	OptionDrop    = "drop"
 	OptionExamine = "examine"
+	OptionUse     = "use"
+	OptionEat     = "eat"
 )
 
-var knownOptions = map[string]bool{OptionEquip: true, OptionDrop: true, OptionExamine: true}
+var knownOptions = map[string]bool{OptionEquip: true, OptionDrop: true, OptionExamine: true, OptionUse: true, OptionEat: true}
 
 // Def is one item type.
 type Def struct {
@@ -83,7 +86,18 @@ type Def struct {
 	Equip *Equip
 	// Tool is set for gathering tools (axes, picks, shovels).
 	Tool *Tool
+	// Food is set for items that can be eaten.
+	Food *Food
 }
+
+// Food makes an item edible (docs/design/combat.md, "Healing"): eating it uses it up and gives back
+// Heal HP.
+type Food struct {
+	Heal int
+}
+
+// MaxHeal is the most HP one item can heal.
+const MaxHeal = 10_000
 
 // Has reports whether the item has a right-click option.
 func (d *Def) Has(option string) bool { return slices.Contains(d.Options, option) }
@@ -249,6 +263,12 @@ type DefFile struct {
 	Options   []string   `json:"options"`
 	Equip     *EquipFile `json:"equip,omitempty"`
 	Tool      *ToolFile  `json:"tool,omitempty"`
+	Food      *FoodFile  `json:"food,omitempty"`
+}
+
+// FoodFile is an item's food block.
+type FoodFile struct {
+	Heal int `json:"heal"`
 }
 
 // ToolFile is an item's tool block.
@@ -361,6 +381,18 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 		}
 		if df.Tool != nil {
 			d.Tool = buildTool(df, skills, maxLevel, bad)
+		}
+		if seen[OptionEat] != (df.Food != nil) {
+			bad("%q: the eat option and the food block go together", df.ID)
+		}
+		if df.Food != nil {
+			if df.Food.Heal < 1 || df.Food.Heal > MaxHeal {
+				bad("%q: food heal must be 1..%d, got %d", df.ID, MaxHeal, df.Food.Heal)
+			}
+			if df.Stackable {
+				bad("%q: food can't be stackable (one is eaten at a time, from its slot)", df.ID)
+			}
+			d.Food = &Food{Heal: df.Food.Heal}
 		}
 		c.defs = append(c.defs, d)
 		c.byID[d.ID] = d

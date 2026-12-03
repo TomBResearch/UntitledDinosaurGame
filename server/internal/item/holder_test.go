@@ -284,3 +284,69 @@ func TestFitsMatchesAdd(t *testing.T) {
 		t.Fatal("Fits changed the holder")
 	}
 }
+
+func TestMakeTakesTheInputsAndPutsTheFirstOutputInTheirPlace(t *testing.T) {
+	c := testCatalog(t)
+	raw, fish, shells, pebble := c.Get("raw_fish"), c.Get("fish"), c.Get("shells"), c.Get("pebble")
+	var h Holder
+	mustAdd(t, &h, pebble, 1) // slot 0
+	mustAdd(t, &h, raw, 2)    // slots 1 and 2
+	mustAdd(t, &h, shells, 10)
+	h.TakeDirty()
+	l := ledger{}
+	if err := h.Make([]Stack{{raw, 1}, {shells, 4}}, []Stack{{fish, 1}}, ReasonMake, l); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.Inventory(1); got.Def != fish {
+		t.Errorf("slot 1 holds %v, want the cooked fish where the raw one was", got.Def)
+	}
+	if h.Inventory(2).Def != raw || h.Count(shells) != 6 {
+		t.Errorf("took the wrong inputs: slot 2 %v, %d shells", h.Inventory(2).Def, h.Count(shells))
+	}
+	if l[raw] != -1 || l[shells] != -4 || l[fish] != 1 {
+		t.Errorf("ledger %v", l)
+	}
+	if inv, _ := h.TakeDirty(); inv != 1<<1|1<<3 {
+		t.Errorf("dirty slots %b", inv)
+	}
+}
+
+func TestMakeChangesNothingWhenItCant(t *testing.T) {
+	c := testCatalog(t)
+	raw, fish, pebble := c.Get("raw_fish"), c.Get("fish"), c.Get("pebble")
+	var h Holder
+	mustAdd(t, &h, raw, 1)
+	before := h
+	if err := h.Make([]Stack{{raw, 2}}, []Stack{{fish, 1}}, ReasonMake, nil); !errors.Is(err, ErrMissing) || h != before {
+		t.Errorf("two raw from one: %v", err)
+	}
+	if !Refused(ErrMissing) {
+		t.Error("a missing input is a refusal, not an invalid operation")
+	}
+	for h.Fits(pebble, 1) {
+		mustAdd(t, &h, pebble, 1)
+	}
+	before = h
+	if err := h.Make([]Stack{{raw, 1}}, []Stack{{fish, 1}, {pebble, 1}}, ReasonMake, nil); !errors.Is(err, ErrNoRoom) || h != before {
+		t.Errorf("two outputs into one freed slot: %v", err)
+	}
+	if err := h.Make([]Stack{{raw, 1}}, []Stack{{fish, 1}}, ReasonMake, nil); err != nil {
+		t.Errorf("one output into the freed slot: %v", err)
+	}
+	if err := h.Make([]Stack{{nil, 1}}, nil, ReasonMake, nil); !errors.Is(err, ErrInvalid) {
+		t.Errorf("nil input: %v", err)
+	}
+}
+
+func TestHasAllCountsOnlyTheInventory(t *testing.T) {
+	c := testCatalog(t)
+	h := c.Start()
+	loincloth := c.Get("loincloth")
+	if h.HasAll([]Stack{{loincloth, 1}}) {
+		t.Error("a worn item counted as an input")
+	}
+	mustAdd(t, &h, c.Get("raw_fish"), 2)
+	if !h.HasAll([]Stack{{c.Get("raw_fish"), 2}}) || h.HasAll([]Stack{{c.Get("raw_fish"), 3}}) {
+		t.Error("wrong count")
+	}
+}

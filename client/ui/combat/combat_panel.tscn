@@ -76,3 +76,10 @@ theme_override_colors/font_color = Color(0.75, 0.72, 0.65, 1)
 theme_override_font_sizes/font_size = 13
 text = "Hitpoints always gets a share of your combat XP."
 autowrap_mode = 3
+
+[node name="Retaliate" type="CheckButton" parent="Box"]
+layout_mode = 2
+focus_mode = 0
+button_pressed = true
+tooltip_text = "When you're doing nothing and something attacks you, you fight back."
+text = "Auto retaliate"
