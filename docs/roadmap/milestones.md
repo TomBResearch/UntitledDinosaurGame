@@ -76,7 +76,7 @@ Planned with the owner on 2026-12-03: one station per skill (Knapping stone, Bre
 |---|---|
 | Weapon-Crafting **(in progress)** | The Knapping stone, melee weapons for tiers 1–3 (including one from the Razor-sharp tooth) in `data/recipes/weaponcrafting.json`, and wiki recipe tables generated from `data/recipes/` (Cooking included). Ranged ammo, slingshots and staffs wait for M5. |
 | Herbology **(in progress)** | Herb patches picked by hand, the Brewing pot, and one-dose tonics that boost Strength or Defence for about 5 minutes, through a general, tick-driven boost that combat reads. |
-| The Protoceratops **(in progress)** | A passive, herding herbivore that fights back when attacked, always drops bones and a Protoceratops hide, and has a wiki page with its drop table. |
+| The Protoceratops **(in review)** | A passive, herding herbivore that fights back when attacked, always drops bones and a Protoceratops hide, and has a wiki page with its drop table. Built as approved (owner, 2026-12-03): a herd of four in the greybox, a little tougher and slower than the raptor (level 8, 40 HP, every 3.0 s), only the one you hit fights back, no rare drop ([combat.md](../design/combat.md#the-protoceratops-owner-2026-12-03)). |
 | Crafting **(after Weapon-Crafting and the Protoceratops)** | The Workbench, hardwood (tier 2) and obsidian (tier 3) gathering tools, hide armour and shell jewellery. |
 
 **Acceptance:** gather, then make a weapon, armour and a tonic; equip and drink them and fight better for it; each recipe has a generated wiki table.

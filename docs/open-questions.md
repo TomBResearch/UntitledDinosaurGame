@@ -21,6 +21,7 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 |---|---|---|
 | 2026-12-03 | Mobile browsers (P4) | Desktop browsers first. New UI stays touch-safe (no hover-only actions). Real mobile support is decided at M7. |
 | 2026-12-03 | M4 stations | One per skill: a Knapping stone for Weapon-Crafting, a Brewing pot for Herbology and a Workbench for Crafting, all fixed in the region like camp fires. |
+| 2026-12-03 | The Protoceratops's numbers, herd and drops | As proposed: level 8 (40 HP, max hit 7 every 3.0 s, Defence 2), slower than the raptor, a herd of four. **No herd defence:** only the one you hit fights back. **No rare drop:** bones and a hide always, plus one roll of shells, a small tooth or flint ([combat.md](design/combat.md#the-protoceratops-owner-2026-12-03)). |
 | 2026-12-03 | Where hides come from | A new creature, the **Protoceratops**: a passive, herding, frilled herbivore that fights back when attacked and always drops bones and a Protoceratops hide. |
 | 2026-12-03 | Herbology in M4 | Herb patches picked by hand for Herbology XP. A herb and a secondary item brew one-dose tonics that boost Strength or Defence by a few levels for about 5 minutes. No cures until something poisons, and no healing potions. |
 | 2026-12-02 | The small raptor's rare tooth (C7) | **Razor-sharp tooth** (`razor_sharp_tooth`): a trophy for now, and a future crafting input for M4's Weapon-Crafting (for example a tooth dagger). No data hooks yet. |
