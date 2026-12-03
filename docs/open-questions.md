@@ -8,6 +8,12 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 |---|---|---|---|
 | C4 | What does **Voodoo** use up when casting? | Craftable "fetishes" or charm stones, made with Crafting or Herbology | M5 |
 
+## Items and crafting
+
+| # | Question | Proposal | Blocks |
+|---|---|---|---|
+| I1 | What are the **higher tiers of armour and jewellery**, past the hide set (tier 10) and the Tooth necklace? The owner said on 2026-12-03 they come later, so nothing to wear sits at tiers 20 to 50 yet. | For the owner to design. One idea: an armour material per tier from new creatures, and jewellery from rarer finds (ammonite fossils, razor-sharp teeth). | A later milestone |
+
 ## Platform and operations
 
 | # | Question | Proposal | Blocks |
@@ -19,6 +25,8 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-03 | Crafting in M4: the Workbench, tools, hide armour and shell jewellery | As proposed, with two changes. Accepted as proposed: the Workbench (option Craft); Crafting makes every gathering tool, one recipe per tier from that tier's wood and stone or bone, the obsidian tools included; nothing fails; 3 s per action; hide armour needs Defence 10 to wear, made from Crafting 8 to 14; the Tooth necklace (Crafting 25, +2 accuracy, +4 melee strength). **Changes:** hide armour is "the basic tier-10 armour", and shell jewellery gives only very tiny bonuses (Shell ring +1 accuracy; Shell necklace +1 accuracy and +1 defence). Higher tiers of both come later (I1). See [design/skills.md](design/skills.md#crafting-in-m4). |
+| 2026-12-03 | Moving saved starters to their new ids | The old starters' saved items are renamed when they're loaded, by a rename version saved with them, not by a migration; top-up 2 now gives the Wooden fishing spear ([ADR 0021](decisions/0021-item-renames-on-load.md)). The agent's technical choice, accepted by the owner. |
 | 2026-12-03 | Mobile browsers (P4) | Desktop browsers first. New UI stays touch-safe (no hover-only actions). Real mobile support is decided at M7. |
 | 2026-12-03 | M4 stations | One per skill: a Knapping stone for Weapon-Crafting, a Brewing pot for Herbology and a Workbench for Crafting, all fixed in the region like camp fires. |
 | 2026-12-03 | The Protoceratops's numbers, herd and drops | As proposed: level 8 (40 HP, max hit 7 every 3.0 s, Defence 2), slower than the raptor, a herd of four. **No herd defence:** only the one you hit fights back. **No rare drop:** bones and a hide always, plus one roll of shells, a small tooth or flint ([combat.md](design/combat.md#the-protoceratops-owner-2026-12-03)). |

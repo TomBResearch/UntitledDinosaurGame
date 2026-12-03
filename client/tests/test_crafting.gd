@@ -27,3 +27,15 @@ func test_the_greybox_has_a_workbench() -> void:
 	var benches := StationMarker.all_in(region, "workbench")
 	assert_eq(benches.size(), 1)
 	assert_not_null(benches[0].get_node_or_null("Click"), "the workbench can be clicked")
+
+
+func test_crafting_messages_are_worded_from_the_data() -> void:
+	var m := Proto.MakeMessage.new()
+	m.recipe = "hide_tunic"
+	m.note = Proto.MakeNote.MADE
+	assert_eq(ChatLog.make_text(m, RecipeCatalog.shared(), ItemCatalog.shared()), "You craft a hide tunic.")
+	m.recipe = "obsidian_axe"
+	m.note = Proto.MakeNote.LEVEL_TOO_LOW
+	m.level = 50
+	m.skill = "crafting"
+	assert_eq(ChatLog.make_text(m, RecipeCatalog.shared(), ItemCatalog.shared()), "You need level 50 Crafting to craft that.")
