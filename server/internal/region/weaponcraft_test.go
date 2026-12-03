@@ -89,7 +89,7 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			}
 		}
 	}
-	made := 0
+	made, slingshots, shot := 0, 0, 0
 	for _, rc := range c.Recipes.All() {
 		if rc.SkillID != "weaponcrafting" {
 			continue
@@ -110,18 +110,31 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			}
 		}
 		out := rc.Outputs[0].Def
+		if out.Ammo != nil {
+			// Shot (M5): 15 from one rock of its tier, made at the level it takes Ranged to fire.
+			if rc.Outputs[0].Qty != 15 || len(rc.Inputs) != 1 || rc.Inputs[0].Qty != 1 {
+				t.Errorf("%s: want 15 shot from one rock", rc.ID)
+			}
+			shot++
+			continue
+		}
 		if out.Equip == nil || out.Equip.Weapon == nil || out.Equip.Slot != item.MainHand {
 			t.Errorf("%s makes %s, which isn't a weapon", rc.ID, out.ID)
 			continue
 		}
+		skill := "strength"
+		if out.Equip.Weapon.Ranged() {
+			skill = "ranged"
+			slingshots++
+		}
 		for _, req := range out.Equip.Requirements {
-			if req.Skill != "strength" || req.Level > rc.Level {
+			if req.Skill != skill || req.Level > rc.Level {
 				t.Errorf("%s needs %s %d to wield, made at level %d", out.ID, req.Skill, req.Level, rc.Level)
 			}
 		}
 	}
-	if made != 13 {
-		t.Errorf("%d Weapon-Crafting recipes, want the owner's 13", made)
+	if made != 13+6+5 || slingshots != 6 || shot != 5 {
+		t.Errorf("%d Weapon-Crafting recipes (%d slingshots, %d shot), want the owner's 13 melee weapons, 6 slingshots and 5 shot", made, slingshots, shot)
 	}
 }
 
@@ -141,11 +154,11 @@ func TestKnappingSpearsUsesEveryInputOnTime(t *testing.T) {
 		before[d] = e.items.Count(d)
 	}
 	// Clicking the stone from the spawn walks there and lists what they have the inputs for, in data
-	// order: the bone club (2 bones), the flint spear and the stone club (above their level: the
-	// client greys it out).
+	// order: stone shot (a stone), the bone club (2 bones), the flint spear, flint shot, the pine
+	// slingshot (2 pine logs) and the stone club (above their level: the client greys it out).
 	menu := h.knappingMenu(1, grug, 0, "")
 	if menu.Station != proto.StationKindKnappingStone || menu.Index != 0 ||
-		!slices.Equal(menu.Recipes, []string{"bone_club", "flint_spear", "stone_club"}) {
+		!slices.Equal(menu.Recipes, []string{"stone_shot", "bone_club", "flint_spear", "flint_shot", "pine_slingshot", "stone_club"}) {
 		t.Fatalf("menu %+v", menu)
 	}
 	if !h.r.inReach(e, h.r.stations[proto.StationKindKnappingStone][0]) || e.moving {
@@ -204,8 +217,8 @@ func TestUsingAMaterialOnTheStoneListsOnlyWhatUsesIt(t *testing.T) {
 	if m := h.knappingMenu(1, grug, 0, "bones"); !slices.Equal(m.Recipes, []string{"bone_club", "hardwood_bone_spear", "hardwood_bone_club", "sharp_tooth_dagger"}) {
 		t.Fatalf("using bones: %v", m.Recipes)
 	}
-	// Logs only make the wooden spear.
-	if m := h.knappingMenu(1, grug, 5, "logs"); !slices.Equal(m.Recipes, []string{"wooden_spear"}) {
+	// Logs make the wooden spear and the fern slingshot.
+	if m := h.knappingMenu(1, grug, 5, "logs"); !slices.Equal(m.Recipes, []string{"wooden_spear", "fern_slingshot"}) {
 		t.Fatalf("using logs: %v", m.Recipes)
 	}
 	// The wooden spear, from level 1: one action, two logs gone, a spear in their place.

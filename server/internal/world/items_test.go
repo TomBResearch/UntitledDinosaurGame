@@ -2,6 +2,7 @@ package world
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func saveItemsAndBank(t *testing.T, store *persist.MemStore, items, bank string)
 func TestSavedItemsAreLoaded(t *testing.T) {
 	store := persist.NewMemStore()
 	store.AddCharacter(ticketAccount, ticketCharacter)
-	saveItems(t, store, `{"inventory":[{"slot":4,"item":"shells","qty":77},{"slot":9,"item":"pelt_loincloth","qty":1}],"equipment":[],"kit":2}`)
+	saveItems(t, store, `{"inventory":[{"slot":4,"item":"shells","qty":77},{"slot":9,"item":"pelt_loincloth","qty":1}],"equipment":[],"kit":3}`)
 	w := ticketWorldWith(t, store, nil)
 	ctx := testCtx(t)
 	c := w.dial(ctx, "/w/1")
@@ -142,8 +143,9 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 	// The starting kit's tools, then the shells, then the tools it doesn't have.
 	want := []proto.InventorySlot{{Slot: 0, ItemID: "stone_axe", Qty: 1}, {Slot: 1, ItemID: "stone_pick", Qty: 1},
 		{Slot: 2, ItemID: "stone_shovel", Qty: 1}, {Slot: 3, ItemID: "bone_club", Qty: 1},
-		{Slot: 4, ItemID: "wooden_fishing_spear", Qty: 1}, {Slot: 5, ItemID: "shells", Qty: devShells},
-		{Slot: 6, ItemID: "bone_axe", Qty: 1}, {Slot: 7, ItemID: "flint_axe", Qty: 1}}
+		{Slot: 4, ItemID: "wooden_fishing_spear", Qty: 1}, {Slot: 5, ItemID: "fern_slingshot", Qty: 1},
+		{Slot: 6, ItemID: "stone_shot", Qty: 50}, {Slot: 7, ItemID: "shells", Qty: devShells},
+		{Slot: 8, ItemID: "bone_axe", Qty: 1}, {Slot: 9, ItemID: "flint_axe", Qty: 1}}
 	if len(inv.Slots) < len(want) {
 		t.Fatalf("dev kit %+v", inv.Slots)
 	}
@@ -154,7 +156,7 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 	}
 	readUntil[*proto.EquipmentChanged](t, ctx, c)
 	// They can use them.
-	send(t, ctx, c, &proto.ItemMove{From: 5, To: 28})
+	send(t, ctx, c, &proto.ItemMove{From: 7, To: 28})
 	inv = readUntil[*proto.InventoryChanged](t, ctx, c)
 	if len(inv.Slots) != 2 || inv.Slots[1] != (proto.InventorySlot{Slot: 28, ItemID: "shells", Qty: devShells}) {
 		t.Fatalf("after moving %+v", inv.Slots)
@@ -162,7 +164,8 @@ func TestDevPlayersGetTheDevKit(t *testing.T) {
 }
 
 // A character saved before the starting-kit top-ups gets them once, when it next joins: the Bone
-// club (top-up 1) and the Wooden fishing spear (top-up 2), with kit_added saying so. The kit version
+// club (top-up 1), the Wooden fishing spear (top-up 2) and the Fern slingshot with 50 stone shot
+// (top-up 3, M5), with kit_added saying so. The kit version
 // is saved with the items, so the next join adds nothing.
 func TestAnOlderCharacterGetsTheKitTopUpOnce(t *testing.T) {
 	store := persist.NewMemStore()
@@ -175,7 +178,7 @@ func TestAnOlderCharacterGetsTheKitTopUpOnce(t *testing.T) {
 		send(t, ctx, c, w.hello(joinTicket(t, ticketKey, nil)))
 		inv := readUntil[*proto.InventoryChanged](t, ctx, c)
 		if first {
-			if kit := readUntil[*proto.KitAdded](t, ctx, c); len(kit.Items) != 2 || kit.Items[0] != "bone_club" || kit.Items[1] != "wooden_fishing_spear" {
+			if kit := readUntil[*proto.KitAdded](t, ctx, c); !slices.Equal(kit.Items, []string{"bone_club", "wooden_fishing_spear", "fern_slingshot", "stone_shot"}) {
 				t.Fatalf("kit_added %+v", kit)
 			}
 		}
@@ -185,15 +188,17 @@ func TestAnOlderCharacterGetsTheKitTopUpOnce(t *testing.T) {
 		return inv
 	}
 	inv := join(true)
-	if len(inv.Slots) != 3 || inv.Slots[1] != (proto.InventorySlot{Slot: 1, ItemID: "bone_club", Qty: 1}) ||
-		inv.Slots[2] != (proto.InventorySlot{Slot: 2, ItemID: "wooden_fishing_spear", Qty: 1}) {
+	if len(inv.Slots) != 5 || inv.Slots[1] != (proto.InventorySlot{Slot: 1, ItemID: "bone_club", Qty: 1}) ||
+		inv.Slots[2] != (proto.InventorySlot{Slot: 2, ItemID: "wooden_fishing_spear", Qty: 1}) ||
+		inv.Slots[3] != (proto.InventorySlot{Slot: 3, ItemID: "fern_slingshot", Qty: 1}) ||
+		inv.Slots[4] != (proto.InventorySlot{Slot: 4, ItemID: "stone_shot", Qty: 50}) {
 		t.Fatalf("joined with %+v", inv.Slots)
 	}
 	row, _ := store.Get(ticketCharacter)
-	if !strings.Contains(string(row.Items), `"kit":2`) || !strings.Contains(string(row.Items), "wooden_fishing_spear") {
+	if !strings.Contains(string(row.Items), `"kit":3`) || !strings.Contains(string(row.Items), "stone_shot") {
 		t.Fatalf("saved %s", row.Items)
 	}
-	if inv = join(false); len(inv.Slots) != 3 {
+	if inv = join(false); len(inv.Slots) != 5 {
 		t.Fatalf("topped up again: %+v", inv.Slots)
 	}
 }
@@ -201,7 +206,8 @@ func TestAnOlderCharacterGetsTheKitTopUpOnce(t *testing.T) {
 // The starters were renamed in M4's Crafting task (data/items.json renames, ADR 0021): a character
 // saved before then joins with its Flint axe, Antler pick, Bone shovel and Bone fishing spear as the
 // Stone axe, Stone pick, Stone shovel and Wooden fishing spear, worn or carried, and not as the new
-// Flint and Bone tools that took the old ids. It already had top-up 2, so it gets no second spear.
+// Flint and Bone tools that took the old ids. It already had top-up 2, so it gets no second spear
+// (only top-up 3's slingshot and shot).
 // The save records the rename version, so a Bone shovel made since stays one.
 func TestAnOlderCharactersStartersMoveToTheirNewIds(t *testing.T) {
 	store := persist.NewMemStore()
@@ -226,7 +232,8 @@ func TestAnOlderCharactersStartersMoveToTheirNewIds(t *testing.T) {
 		return inv, eq
 	}
 	wantInv := []proto.InventorySlot{{Slot: 0, ItemID: "stone_pick", Qty: 1}, {Slot: 1, ItemID: "stone_shovel", Qty: 1},
-		{Slot: 2, ItemID: "bone_club", Qty: 1}, {Slot: 3, ItemID: "wooden_fishing_spear", Qty: 1}}
+		{Slot: 2, ItemID: "bone_club", Qty: 1}, {Slot: 3, ItemID: "wooden_fishing_spear", Qty: 1},
+		{Slot: 4, ItemID: "fern_slingshot", Qty: 1}, {Slot: 5, ItemID: "stone_shot", Qty: 50}}
 	check := func(when string, inv *proto.InventoryChanged, eq *proto.EquipmentChanged) {
 		t.Helper()
 		if len(inv.Slots) != len(wantInv) {
@@ -248,7 +255,7 @@ func TestAnOlderCharactersStartersMoveToTheirNewIds(t *testing.T) {
 	inv, eq := join(true)
 	check("first join", inv, eq)
 	row, _ := store.Get(ticketCharacter)
-	if s := string(row.Items); !strings.Contains(s, `"ids":1`) || !strings.Contains(s, `"kit":2`) ||
+	if s := string(row.Items); !strings.Contains(s, `"ids":1`) || !strings.Contains(s, `"kit":3`) ||
 		strings.Contains(s, "flint_axe") || strings.Contains(s, "antler_pick") || strings.Contains(s, `"bone_shovel"`) {
 		t.Fatalf("saved %s", s)
 	}
@@ -260,7 +267,7 @@ func TestAnOlderCharactersStartersMoveToTheirNewIds(t *testing.T) {
 	check("second join", inv, eq)
 
 	// Saved at the new version, a Bone shovel is the new tier-10 one.
-	saveItems(t, store, `{"inventory":[{"slot":0,"item":"bone_shovel","qty":1}],"equipment":[],"kit":2,"ids":1}`)
+	saveItems(t, store, `{"inventory":[{"slot":0,"item":"bone_shovel","qty":1}],"equipment":[],"kit":3,"ids":1}`)
 	inv, _ = join(false)
 	if len(inv.Slots) != 1 || inv.Slots[0].ItemID != "bone_shovel" {
 		t.Fatalf("a new bone shovel became %+v", inv.Slots)

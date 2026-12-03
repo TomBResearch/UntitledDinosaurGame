@@ -293,6 +293,9 @@ type Stats struct {
 	RareDrops uint64
 	// Auto-retaliations started, and HP regenerations given.
 	Retaliations, Regens uint64
+	// Ranged: shots fired, shots left on the ground to pick up (a new pile or added to one), and
+	// ranged attacks refused for having no ammo or ammo too good for the weapon.
+	ShotsFired, ShotsRecovered, NoAmmo, AmmoTooStrong uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -377,6 +380,8 @@ type Region struct {
 	mStance       proto.StanceChanged
 	mLevelChanged proto.CombatLevel
 	mCombatMsg    proto.CombatMessage
+	mProjectile   proto.Projectile
+	mRangedMsg    proto.RangedMessage
 	mKit          proto.KitAdded
 	mRareDrop     proto.RareDrop
 	mRetaliate    proto.AutoRetaliateChanged

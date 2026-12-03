@@ -350,3 +350,42 @@ func TestHasAllCountsOnlyTheInventory(t *testing.T) {
 		t.Error("wrong count")
 	}
 }
+
+// Firing takes one worn ammo out for the caller to hold; picking up the same ammo puts it back in the
+// ammo slot, and other ammo goes in the inventory.
+func TestFireAmmoAndPickItBackUp(t *testing.T) {
+	c := testCatalog(t)
+	darts, arrows := c.Get("darts"), c.Get("arrows")
+	var h Holder
+	if _, err := h.FireAmmo(); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("fired with nothing worn: %v", err)
+	}
+	mustAdd(t, &h, darts, 2)
+	if err := h.Equip(0, FixedLevels(1)); err != nil {
+		t.Fatal(err)
+	}
+	h.TakeDirty()
+	shot, err := h.FireAmmo()
+	if err != nil || shot.Def != darts || shot.Qty != 1 || h.Equipped(Ammo).Qty != 1 {
+		t.Fatalf("fired %+v (%v), %d left", shot, err, h.Equipped(Ammo).Qty)
+	}
+	if _, equip := h.TakeDirty(); equip != 1<<Ammo {
+		t.Fatalf("dirty equipment %b", equip)
+	}
+	last, _ := h.FireAmmo()
+	if !h.Equipped(Ammo).Empty() {
+		t.Fatal("the last dart is still worn")
+	}
+	mustAdd(t, &h, darts, 1) // so a picked-up dart has somewhere to go back to
+	if err := h.Equip(0, FixedLevels(1)); err != nil {
+		t.Fatal(err)
+	}
+	pile := Stack{Def: darts, Qty: shot.Qty + last.Qty}
+	if err := h.Take(&pile); err != nil || !pile.Empty() || h.Equipped(Ammo).Qty != 3 || h.Count(darts) != 3 {
+		t.Fatalf("took %v: %d worn, %d in all", err, h.Equipped(Ammo).Qty, h.Count(darts))
+	}
+	other := Stack{Def: arrows, Qty: 4}
+	if err := h.Take(&other); err != nil || h.Inventory(0) != (Stack{Def: arrows, Qty: 4}) || h.Equipped(Ammo).Def != darts {
+		t.Fatalf("arrows went to %v; worn %v", h.Inventory(0), h.Equipped(Ammo))
+	}
+}

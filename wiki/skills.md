@@ -12,8 +12,8 @@ You can train any skill you like, in any order. Every skill goes from level 1 to
 
 | Skill | What it does |
 |---|---|
-| **Strength** | Fight up close with clubs, spears and blades. Higher Strength means you hit more often and harder. Trained in the Attack stance. |
-| **Ranged** | Fight from a distance with slingshots and throwing weapons. |
+| **Strength** | Fight up close with clubs, spears and blades. Higher Strength means you hit more often and harder. Trained in the Attack stance with a melee weapon. |
+| **[Ranged](ranged.md)** | Fight from a distance with a slingshot and shot. Higher Ranged means you hit more often and harder, and lets you use better slingshots and shot. Trained in the Attack stance with a slingshot. |
 | **Voodoo** | Cast spells with staffs and totems. |
 | **Defence** | Avoid getting hit, and wear tougher armour. Trained in the Defend stance. |
 | **Hitpoints** | How much damage you can take: 10 health a level, starting at level 10. It goes up whenever you deal damage. |
@@ -36,7 +36,7 @@ Click a tree, rock, dig site or fishing spot with the right tool on you, and you
 | Skill | What it does |
 |---|---|
 | **[Crafting](crafting.md)** | Make gathering tools, hide armour and shell jewellery at a workbench. |
-| **[Weapon-Crafting](weapon-crafting.md)** | Make clubs, spears and daggers at a knapping stone (and later slingshots, voodoo staffs and ammo). |
+| **[Weapon-Crafting](weapon-crafting.md)** | Make clubs, spears, daggers, slingshots and shot at a knapping stone (and later voodoo staffs). |
 | **[Herbology](herbology.md)** | Pick herbs and brew tonics that boost you in combat. |
 | **[Cooking](cooking.md)** | Cook food on camp fires. Eating cooked food is how you heal. |
 

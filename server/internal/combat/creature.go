@@ -166,7 +166,7 @@ func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, tables *drops.Catal
 			bad("attack.max_hit must be 0..%d, got %d", math.MaxUint16, f.Attack.MaxHit)
 		}
 		style, ok := item.ParseStyle(f.Attack.Style)
-		if !ok {
+		if !ok || style.Class() != item.Melee {
 			bad("unknown attack.style %q (melee only so far: crush, stab, slash)", f.Attack.Style)
 		}
 		cr.Style = style

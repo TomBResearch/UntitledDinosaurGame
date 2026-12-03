@@ -10,6 +10,10 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Ranged** is here: fight from a distance with a **slingshot**. Wield it (it takes both hands), put **shot** in your ammo slot and click a creature: you walk until it's within 10 metres and you can see it, then fire every 2.4 seconds. Each shot uses one, and about 2 in 5 land under the creature for you to pick up again; shot you're wearing goes straight back in your ammo slot. Your Ranged level and your shot decide how hard you hit, and you earn Ranged XP in the Attack stance. See [Ranged](ranged.md).
+  - **Everyone gets a Fern slingshot and 50 stone shot.** Characters made before today get them the next time they log in with two free inventory spaces, and the chat box tells you.
+  - **Make slingshots and shot** at the knapping stone with [Weapon-Crafting](weapon-crafting.md): six slingshots from two logs each, Fern (level 1) to Redwood (52), and shot from rock, 15 from each: Stone (1), Flint (20), Granite (30), Basalt (40) and Obsidian (50). Better slingshots and shot need a Ranged level to use.
+  - **Each slingshot fires shot only up to its own tier:** Fern and Hardwood fire stone shot, Pine fires flint shot and below, and so on up to the Redwood slingshot, which fires obsidian shot. If your shot is too good for your slingshot, the chat box says so. A slingshot's examine text says what it fires.
 - **Right-click menus close when you move the mouse off them**, so you no longer need to click somewhere else to get rid of one. If you do click elsewhere to close a menu, that click no longer walks you there.
 - **A label by the mouse shows what a left click will do** when you point at something you can click, like "Chop Fern tree", "Attack Small raptor" or "Use Bones on Workbench".
 - **Crafting** is here. Make things at the new **workbench**, a few steps from the knapping stone near where you start: click it, or use a hide on it, and choose how many. Crafting never fails. See [Crafting](crafting.md).

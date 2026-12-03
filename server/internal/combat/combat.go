@@ -27,6 +27,13 @@ type File struct {
 	} `json:"hitpoints"`
 	// MeleeRangeM: how close (metres, 3D) an attacker must be to hit with melee.
 	MeleeRangeM float64 `json:"melee_range_m"`
+	// Ranged: what happens to fired ammo (docs/design/combat.md, "Ranged"). RecoverPct in 100 shots
+	// land under the target for the shooter to pick up, joining a pile of the same ammo of theirs
+	// within PileM (XZ) if there is one.
+	Ranged struct {
+		RecoverPct int     `json:"recover_pct"`
+		PileM      float64 `json:"pile_m"`
+	} `json:"ranged"`
 	// Unarmed is how bare hands (or a main-hand item that isn't a weapon) attack.
 	Unarmed struct {
 		Style         string `json:"style"`
@@ -70,15 +77,19 @@ type File struct {
 type Rules struct {
 	StartLevel, HPPerLevel int
 	MeleeRange             float64
-	UnarmedStyle           item.Style
-	UnarmedTicks           uint32
-	accLevel, accBonus     int
-	hitLevel, hitBonus     int
-	hitDivisor             int
-	XPPerDamage            int64
-	hpNum, hpDen           int64
-	RespawnTicks           uint32
-	CorpseTicks            uint32
+	// RecoverPct is the chance in 100 that a fired shot can be picked up; PileM is how close (XZ) it
+	// lands to a pile of the same ammo to join it.
+	RecoverPct         int
+	PileM              float64
+	UnarmedStyle       item.Style
+	UnarmedTicks       uint32
+	accLevel, accBonus int
+	hitLevel, hitBonus int
+	hitDivisor         int
+	XPPerDamage        int64
+	hpNum, hpDen       int64
+	RespawnTicks       uint32
+	CorpseTicks        uint32
 	// Regen: RegenHP every RegenTicks, once RegenAfterTicks have passed since the player's last fight.
 	RegenHP                     int32
 	RegenTicks, RegenAfterTicks uint32
@@ -103,7 +114,8 @@ func NewRules(f File, sk *skills.Catalog, tickHz, maxLevel int) (*Rules, []error
 	r := &Rules{
 		StartLevel: f.Hitpoints.StartLevel, HPPerLevel: f.Hitpoints.HPPerLevel,
 		MeleeRange: f.MeleeRangeM,
-		accLevel:   f.Accuracy.LevelOffset, accBonus: f.Accuracy.BonusOffset,
+		RecoverPct: f.Ranged.RecoverPct, PileM: f.Ranged.PileM,
+		accLevel: f.Accuracy.LevelOffset, accBonus: f.Accuracy.BonusOffset,
 		hitLevel: f.MaxHit.LevelOffset, hitBonus: f.MaxHit.BonusOffset, hitDivisor: f.MaxHit.Divisor,
 		XPPerDamage: int64(f.XP.PerDamage),
 		hpNum:       int64(f.XP.HitpointsShare[0]), hpDen: int64(f.XP.HitpointsShare[1]),
@@ -119,8 +131,14 @@ func NewRules(f File, sk *skills.Catalog, tickHz, maxLevel int) (*Rules, []error
 	if !(r.MeleeRange >= 0.5 && r.MeleeRange <= 5) {
 		bad("melee_range_m must be 0.5..5, got %v", r.MeleeRange)
 	}
+	if r.RecoverPct < 0 || r.RecoverPct > 100 {
+		bad("ranged.recover_pct must be 0..100, got %d", r.RecoverPct)
+	}
+	if !(r.PileM >= 0 && r.PileM <= 5) {
+		bad("ranged.pile_m must be 0..5, got %v", r.PileM)
+	}
 	style, ok := item.ParseStyle(f.Unarmed.Style)
-	if !ok {
+	if !ok || style.Class() != item.Melee {
 		bad("unarmed.style %q isn't a melee style", f.Unarmed.Style)
 	}
 	r.UnarmedStyle = style

@@ -155,6 +155,8 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `auto_retaliate_changed` **(M3)** | whether your auto-retaliate is on. Straight after `welcome` (after `stance_changed`), and after `set_auto_retaliate`. |
 | `combat_level` **(M3)** | a player, their new combat level. To everyone who can see them. |
 | `combat_message` **(M3)** | why your attack didn't start or stopped: `cant_reach`, `already_dead`. Only to you. |
+| `projectile` **(M5)** | source, target, the ammo's item id: a ranged attack fired one shot (the client draws it flying). To everyone who can see the shooter, before the `hit`. |
+| `ranged_message` **(M5)** | why your ranged attack didn't start or stopped: `no_ammo`, or `ammo_too_strong` with the ammo's id (too good for your slingshot). Only to you. |
 | `kit_added` **(M3)** | the item ids a [starting-kit top-up](world-server.md#starting-kit-top-ups) just put in your inventory. Only to you, after your items when you join. |
 | `telegraph` | id, shape (circle, cone, line, ring) with parameters, lands-at tick |
 | `ground_item` **(M2)** | entity id, item id, quantity, position: an item on the ground came into view. Only its owner gets it. `entity_leave` removes it (picked up, disappeared, or out of view). |

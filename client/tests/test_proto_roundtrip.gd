@@ -399,6 +399,14 @@ func samples() -> Array[Sample]:
 	ate.item_id = "coelacanth"
 	ate.healed = 6
 
+	var shot := Proto.Projectile.new()
+	shot.source = 3
+	shot.target = 70000
+	shot.item_id = "stone_shot"
+	var r_message := Proto.RangedMessage.new()
+	r_message.note = Proto.RangedNote.AMMO_TOO_STRONG
+	r_message.item_id = "obsidian_shot"
+
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
 	f_stopped.tick = 1300
@@ -449,6 +457,7 @@ func samples() -> Array[Sample]:
 		Sample.new("skills_empty", [skills_empty]),
 		Sample.new("xp_gained_level_up", [gained, level_up]),
 		Sample.new("rare_drop", [rare]),
+		Sample.new("ranged", [shot, r_message]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 

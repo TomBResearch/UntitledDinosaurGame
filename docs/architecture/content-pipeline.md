@@ -86,7 +86,7 @@ Flat colours, no textures. The navmesh is one connected piece. `client/regions/t
 }
 ```
 
-A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash; `attack_speed_ms`), and anything worn can have `bonuses` (`accuracy`, `strength` and `defence`, each by class: `melee`, `ranged`, `voodoo`; zeros left out):
+A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash, or `ranged`; `attack_speed_ms`; and for a ranged weapon `range_m`, 2–20, and `ammo_tier`, the best ammo it fires), and anything worn can have `bonuses` (`accuracy`, `strength` and `defence`, each by class: `melee`, `ranged`, `voodoo`; zeros left out):
 
 ```json
 "equip": {
@@ -94,6 +94,13 @@ A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash; `attac
   "weapon": { "style": "crush", "attack_speed_ms": 2400 },
   "bonuses": { "accuracy": { "melee": 8 }, "strength": { "melee": 8 } }
 }
+```
+
+Ammo has an `ammo` block (`tier`: 1 stone shot, 2 flint, 3 granite, 4 basalt, 5 obsidian), is stackable and is worn in the `ammo` slot; only ammo goes there. `dataval` checks every ranged weapon has some ammo it can fire:
+
+```json
+"equip": { "slot": "ammo", "requirements": { "ranged": 20 }, "bonuses": { "strength": { "ranged": 17 } } },
+"ammo": { "tier": 2 }
 ```
 
 `start.top_ups` lists later additions to the starting kit by version ([world-server.md](world-server.md#starting-kit-top-ups)). `renames` moves saved items to new ids, by version ([world-server.md](world-server.md#item-renames), [ADR 0021](../decisions/0021-item-renames-on-load.md)): to rename an item, change its id, add a new version mapping the old id to the new one, and update anything else that names it (recipes, drops, the kit).
@@ -223,4 +230,4 @@ A drop table, `data/drops/<id>.json` (one per file, named after its id; server-o
 | `client/data/*.json`, `client/data/nodes/*.json` and `client/data/recipes/*.json` (client-safe subset), and `client/data/creatures.json` (each creature's id, name, examine text, combat level and look) | `dataval --emit-client` | No, built in check and export |
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
-| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), the recipe table on each processing skill's page (`recipe-table`; a skill's page is its display name in lower case, so Weapon-Crafting's is `wiki/weapon-crafting.md`), the weapons a processing skill makes, with their style, speed, melee bonuses and wield levels (`weapon-table`, only on pages that have the markers' skill making weapons), the food table in `wiki/cooking.md` (`food-table`), and the drop table on each creature's page (`wiki/<creature id with hyphens>.md`, between its `drop-table` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |
+| The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), the recipe table on each processing skill's page (`recipe-table`; a skill's page is its display name in lower case, so Weapon-Crafting's is `wiki/weapon-crafting.md`), the melee weapons a processing skill makes, with their style, speed, melee bonuses and wield levels (`weapon-table`, only on pages that have the markers' skill making weapons), the slingshots and shot it makes (`slingshot-table` and `shot-table`, with what each slingshot fires up to and what fires each shot), the same two tables for every slingshot and shot on `wiki/ranged.md` (markers naming only `data/items.json`), the food table in `wiki/cooking.md` (`food-table`), and the drop table on each creature's page (`wiki/<creature id with hyphens>.md`, between its `drop-table` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

@@ -1,5 +1,5 @@
 {
-  "about": "Weapon-Crafting recipes (docs/design/skills.md, \"Weapon-Crafting in M4\"). Made at a knapping stone (data/stations.json) by a player with at least level in Weapon-Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The weapons' stats and the Strength needed to wield them are in data/items.json.",
+  "about": "Weapon-Crafting recipes (docs/design/skills.md, \"Weapon-Crafting in M4\", and \"Ranged\" in docs/design/combat.md for slingshots and shot). Made at a knapping stone (data/stations.json) by a player with at least level in Weapon-Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The weapons' and shot's stats and the levels needed to wield or fire them are in data/items.json.",
   "skill": "weaponcrafting",
   "action": "Make",
   "recipes": [
@@ -11,6 +11,24 @@
       "action_ms": 3000,
       "inputs": [{ "item": "logs", "qty": 2 }],
       "outputs": [{ "item": "wooden_spear", "qty": 1 }]
+    },
+    {
+      "id": "fern_slingshot",
+      "station": "knapping_stone",
+      "level": 1,
+      "xp": 20,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 2 }],
+      "outputs": [{ "item": "fern_slingshot", "qty": 1 }]
+    },
+    {
+      "id": "stone_shot",
+      "station": "knapping_stone",
+      "level": 1,
+      "xp": 10,
+      "action_ms": 3000,
+      "inputs": [{ "item": "stone", "qty": 1 }],
+      "outputs": [{ "item": "stone_shot", "qty": 15 }]
     },
     {
       "id": "bone_club",
@@ -31,6 +49,15 @@
       "outputs": [{ "item": "hardwood_bone_spear", "qty": 1 }]
     },
     {
+      "id": "hardwood_slingshot",
+      "station": "knapping_stone",
+      "level": 12,
+      "xp": 55,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 2 }],
+      "outputs": [{ "item": "hardwood_slingshot", "qty": 1 }]
+    },
+    {
       "id": "hardwood_bone_club",
       "station": "knapping_stone",
       "level": 15,
@@ -47,6 +74,24 @@
       "action_ms": 3000,
       "inputs": [{ "item": "pine_logs", "qty": 2 }, { "item": "flint", "qty": 1 }],
       "outputs": [{ "item": "flint_spear", "qty": 1 }]
+    },
+    {
+      "id": "flint_shot",
+      "station": "knapping_stone",
+      "level": 20,
+      "xp": 30,
+      "action_ms": 3000,
+      "inputs": [{ "item": "flint", "qty": 1 }],
+      "outputs": [{ "item": "flint_shot", "qty": 15 }]
+    },
+    {
+      "id": "pine_slingshot",
+      "station": "knapping_stone",
+      "level": 22,
+      "xp": 80,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 2 }],
+      "outputs": [{ "item": "pine_slingshot", "qty": 1 }]
     },
     {
       "id": "stone_club",
@@ -76,6 +121,24 @@
       "outputs": [{ "item": "granite_spear", "qty": 1 }]
     },
     {
+      "id": "granite_shot",
+      "station": "knapping_stone",
+      "level": 30,
+      "xp": 50,
+      "action_ms": 3000,
+      "inputs": [{ "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_shot", "qty": 15 }]
+    },
+    {
+      "id": "hornbeam_slingshot",
+      "station": "knapping_stone",
+      "level": 32,
+      "xp": 115,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 2 }],
+      "outputs": [{ "item": "hornbeam_slingshot", "qty": 1 }]
+    },
+    {
       "id": "granite_club",
       "station": "knapping_stone",
       "level": 35,
@@ -94,6 +157,24 @@
       "outputs": [{ "item": "basalt_spear", "qty": 1 }]
     },
     {
+      "id": "basalt_shot",
+      "station": "knapping_stone",
+      "level": 40,
+      "xp": 75,
+      "action_ms": 3000,
+      "inputs": [{ "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_shot", "qty": 15 }]
+    },
+    {
+      "id": "ginkgo_slingshot",
+      "station": "knapping_stone",
+      "level": 42,
+      "xp": 155,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 2 }],
+      "outputs": [{ "item": "ginkgo_slingshot", "qty": 1 }]
+    },
+    {
       "id": "basalt_club",
       "station": "knapping_stone",
       "level": 45,
@@ -110,6 +191,24 @@
       "action_ms": 3000,
       "inputs": [{ "item": "redwood_logs", "qty": 2 }, { "item": "obsidian", "qty": 1 }],
       "outputs": [{ "item": "obsidian_spear", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_shot",
+      "station": "knapping_stone",
+      "level": 50,
+      "xp": 105,
+      "action_ms": 3000,
+      "inputs": [{ "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_shot", "qty": 15 }]
+    },
+    {
+      "id": "redwood_slingshot",
+      "station": "knapping_stone",
+      "level": 52,
+      "xp": 205,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 2 }],
+      "outputs": [{ "item": "redwood_slingshot", "qty": 1 }]
     },
     {
       "id": "obsidian_club",
