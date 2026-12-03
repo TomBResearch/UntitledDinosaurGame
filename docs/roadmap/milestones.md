@@ -70,6 +70,17 @@ Melee (Strength), equipment bonuses and requirements, creature AI (small raptor)
 
 Crafting, Weapon-Crafting and Herbology (potions), stations, "make X", recipe data, wiki pages generated for recipes.
 
+Planned with the owner on 2026-12-03: one station per skill (Knapping stone, Brewing pot, Workbench), hides from a new creature (the Protoceratops), and herb patches with timed boost tonics ([open-questions.md](../open-questions.md#answered)).
+
+| Task | Done when |
+|---|---|
+| Weapon-Crafting **(in progress)** | The Knapping stone, melee weapons for tiers 1–3 (including one from the Razor-sharp tooth) in `data/recipes/weaponcrafting.json`, and wiki recipe tables generated from `data/recipes/` (Cooking included). Ranged ammo, slingshots and staffs wait for M5. |
+| Herbology **(in progress)** | Herb patches picked by hand, the Brewing pot, and one-dose tonics that boost Strength or Defence for about 5 minutes, through a general, tick-driven boost that combat reads. |
+| The Protoceratops **(in progress)** | A passive, herding herbivore that fights back when attacked, always drops bones and a Protoceratops hide, and has a wiki page with its drop table. |
+| Crafting **(after Weapon-Crafting and the Protoceratops)** | The Workbench, hardwood (tier 2) and obsidian (tier 3) gathering tools, hide armour and shell jewellery. |
+
+**Acceptance:** gather, then make a weapon, armour and a tonic; equip and drink them and fight better for it; each recipe has a generated wiki table.
+
 ## M5: Abilities, Ranged and Voodoo
 
 Abilities 1–4 with gear modifiers, ground telegraphs, the first mini-boss with dodgeable attacks, Ranged (slingshot and ammo) and Voodoo (staffs, runes or totems, to be decided).

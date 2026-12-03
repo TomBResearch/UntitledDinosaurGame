@@ -14,12 +14,15 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 |---|---|---|---|
 | P1 | Production **email** for the shared platform (still Mailpit) | **Deferred by the owner** (2026-11-23). Later: a transactional email provider (for example SES). Until then, staff verify playtesters by hand. | Public playtests |
 | P3 | **Off-site backups** | Nightly `pg_dump` copied to S3, keeping 30 days | M7 |
-| P4 | **Mobile browsers:** supported, and when? | Desktop browsers first. Make sure the UI doesn't make touch impossible later, and decide after M3. | M3 |
 
 ## Answered
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-03 | Mobile browsers (P4) | Desktop browsers first. New UI stays touch-safe (no hover-only actions). Real mobile support is decided at M7. |
+| 2026-12-03 | M4 stations | One per skill: a Knapping stone for Weapon-Crafting, a Brewing pot for Herbology and a Workbench for Crafting, all fixed in the region like camp fires. |
+| 2026-12-03 | Where hides come from | A new creature, the **Protoceratops**: a passive, herding, frilled herbivore that fights back when attacked and always drops bones and a Protoceratops hide. |
+| 2026-12-03 | Herbology in M4 | Herb patches picked by hand for Herbology XP. A herb and a secondary item brew one-dose tonics that boost Strength or Defence by a few levels for about 5 minutes. No cures until something poisons, and no healing potions. |
 | 2026-12-02 | The small raptor's rare tooth (C7) | **Razor-sharp tooth** (`razor_sharp_tooth`): a trophy for now, and a future crafting input for M4's Weapon-Crafting (for example a tooth dagger). No data hooks yet. |
 | 2026-12-02 | Exact drop rates on the wiki (C8) | No: words only, Always / Common / Uncommon / Rare, generated from `data/drops/`. The small raptor's table is accepted as a first guess. |
 | 2026-11-23 | Movement model | Free click-to-move. A tile grid was rejected ([ADR 0002](decisions/0002-free-movement-server-paths.md)). |
