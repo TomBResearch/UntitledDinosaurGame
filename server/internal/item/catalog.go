@@ -91,6 +91,15 @@ type Def struct {
 	Food *Food
 	// Potion is set for items that can be drunk.
 	Potion *Potion
+	// Ammo is set for ammunition (shot): it's worn in the ammo slot and fired by ranged weapons.
+	Ammo *Ammunition
+}
+
+// Ammunition makes an item ammunition (docs/design/combat.md, "Ranged"): worn in the ammo slot, one is used
+// up by each ranged attack. A ranged weapon fires ammo up to its AmmoTier.
+type Ammunition struct {
+	// Tier is the ammo's material tier: 1 is stone shot, 2 flint and so on up the rock ladder.
+	Tier int
 }
 
 // Food makes an item edible (docs/design/combat.md, "Healing"): eating it uses it up and gives back
@@ -149,18 +158,20 @@ type Equip struct {
 	Bonuses Bonuses
 }
 
-// Style is how a weapon attacks: crush, stab or slash (melee), and later ranged and voodoo.
+// Style is how a weapon attacks: crush, stab or slash (melee), or ranged (and later voodoo).
 type Style uint8
 
 const (
 	Crush Style = iota
 	Stab
 	Slash
+	// Shoot is the ranged style: a slingshot firing shot.
+	Shoot
 	// NumStyles is how many styles there are.
 	NumStyles
 )
 
-var styleIDs = [NumStyles]string{"crush", "stab", "slash"}
+var styleIDs = [NumStyles]string{"crush", "stab", "slash", "ranged"}
 
 // String is the style's id in data/.
 func (s Style) String() string {
@@ -193,19 +204,34 @@ const (
 )
 
 // Class is the style's combat class.
-func (s Style) Class() Class { return Melee }
+func (s Style) Class() Class {
+	if s == Shoot {
+		return Ranged
+	}
+	return Melee
+}
 
 // Weapon is a weapon's part of an item.
 type Weapon struct {
 	Style Style
 	// AttackSpeedMs is the time between attacks (rounded to ticks by the region).
 	AttackSpeedMs int
+	// RangeM is how far a ranged weapon reaches, in metres (3D), with line of sight. 0 for melee, whose
+	// reach is data/combat.json melee_range_m.
+	RangeM float64
+	// AmmoTier is the best ammo a ranged weapon fires (Ammo.Tier); 0 for melee.
+	AmmoTier int
 }
 
-// Limits on a weapon's attack speed.
+// Ranged reports whether the weapon fires ammo from a distance.
+func (w *Weapon) Ranged() bool { return w.Style.Class() == Ranged }
+
+// Limits on a weapon's attack speed and a ranged weapon's range.
 const (
 	MinAttackSpeedMs = 600
 	MaxAttackSpeedMs = 10_000
+	MinRangeM        = 2
+	MaxRangeM        = 20
 )
 
 // Bonuses are combat bonuses by class: accuracy (chance to hit), strength (max hit) and defence
@@ -300,6 +326,12 @@ type DefFile struct {
 	Tool      *ToolFile   `json:"tool,omitempty"`
 	Food      *FoodFile   `json:"food,omitempty"`
 	Potion    *PotionFile `json:"potion,omitempty"`
+	Ammo      *AmmoFile   `json:"ammo,omitempty"`
+}
+
+// AmmoFile is an item's ammo block.
+type AmmoFile struct {
+	Tier int `json:"tier"`
 }
 
 // PotionFile is an item's potion block.
@@ -343,6 +375,9 @@ type EquipFile struct {
 type WeaponFile struct {
 	Style         string `json:"style"`
 	AttackSpeedMs int    `json:"attack_speed_ms"`
+	// RangeM and AmmoTier are for ranged weapons only.
+	RangeM   float64 `json:"range_m,omitempty"`
+	AmmoTier int     `json:"ammo_tier,omitempty"`
 }
 
 // BonusesFile is an equip block's bonuses: each kind by class, leaving out the zeros.
@@ -451,9 +486,21 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 		if df.Potion != nil {
 			d.Potion = buildPotion(df, skills, bad)
 		}
+		// Ammo is worn in the ammo slot, and only ammo is.
+		inAmmoSlot := df.Equip != nil && df.Equip.Slot == Ammo.String()
+		if (df.Ammo != nil) != inAmmoSlot {
+			bad("%q: an ammo block and the ammo slot go together", df.ID)
+		}
+		if df.Ammo != nil {
+			if df.Ammo.Tier < 1 || df.Ammo.Tier > MaxAmmoTier {
+				bad("%q: ammo tier must be 1..%d, got %d", df.ID, MaxAmmoTier, df.Ammo.Tier)
+			}
+			d.Ammo = &Ammunition{Tier: df.Ammo.Tier}
+		}
 		c.defs = append(c.defs, d)
 		c.byID[d.ID] = d
 	}
+	problems = append(problems, c.checkAmmoTiers()...)
 	if len(problems) == 0 {
 		problems = c.buildRenames(f.Renames)
 	}
@@ -462,6 +509,35 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 		c.start.ids = len(c.renames)
 	}
 	return c, problems
+}
+
+// MaxAmmoTier is the highest ammo tier.
+const MaxAmmoTier = 20
+
+// checkAmmoTiers checks that every ranged weapon has ammo it can fire.
+func (c *Catalog) checkAmmoTiers() []error {
+	var problems []error
+	for _, d := range c.defs {
+		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.Ranged() {
+			continue
+		}
+		if c.BestAmmo(d.Equip.Weapon) == nil {
+			problems = append(problems, fmt.Errorf("items.json: %q: there's no ammo of tier %d or below for it to fire", d.ID, d.Equip.Weapon.AmmoTier))
+		}
+	}
+	return problems
+}
+
+// BestAmmo is the highest-tier ammo a ranged weapon can fire (the first in file order of that
+// tier), or nil: what its examine text and the wiki call "fires up to".
+func (c *Catalog) BestAmmo(w *Weapon) *Def {
+	var best *Def
+	for _, d := range c.defs {
+		if d.Ammo != nil && d.Ammo.Tier <= w.AmmoTier && (best == nil || d.Ammo.Tier > best.Ammo.Tier) {
+			best = d
+		}
+	}
+	return best
 }
 
 func buildPotion(df DefFile, skills map[string]bool, bad func(string, ...any)) *Potion {
@@ -525,11 +601,17 @@ func buildEquip(df DefFile, skills map[string]bool, maxLevel int, bad func(strin
 		case s != MainHand:
 			bad("%q: only a main_hand item can be a weapon", df.ID)
 		case !ok:
-			bad("%q: unknown weapon style %q (melee only so far: crush, stab, slash)", df.ID, w.Style)
+			bad("%q: unknown weapon style %q (crush, stab, slash or ranged)", df.ID, w.Style)
 		case w.AttackSpeedMs < MinAttackSpeedMs || w.AttackSpeedMs > MaxAttackSpeedMs:
 			bad("%q: attack_speed_ms must be %d..%d, got %d", df.ID, MinAttackSpeedMs, MaxAttackSpeedMs, w.AttackSpeedMs)
+		case style.Class() == Ranged && !(w.RangeM >= MinRangeM && w.RangeM <= MaxRangeM):
+			bad("%q: a ranged weapon's range_m must be %d..%d, got %v", df.ID, MinRangeM, MaxRangeM, w.RangeM)
+		case style.Class() == Ranged && (w.AmmoTier < 1 || w.AmmoTier > MaxAmmoTier):
+			bad("%q: a ranged weapon's ammo_tier must be 1..%d, got %d", df.ID, MaxAmmoTier, w.AmmoTier)
+		case style.Class() != Ranged && (w.RangeM != 0 || w.AmmoTier != 0):
+			bad("%q: only a ranged weapon has range_m and ammo_tier", df.ID)
 		}
-		e.Weapon = &Weapon{Style: style, AttackSpeedMs: w.AttackSpeedMs}
+		e.Weapon = &Weapon{Style: style, AttackSpeedMs: w.AttackSpeedMs, RangeM: w.RangeM, AmmoTier: w.AmmoTier}
 	}
 	if b := df.Equip.Bonuses; b != nil {
 		e.Bonuses = Bonuses{Accuracy: b.Accuracy.array(), Strength: b.Strength.array(), Defence: b.Defence.array()}

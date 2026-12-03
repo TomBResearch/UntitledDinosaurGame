@@ -60,7 +60,8 @@ func thousands(n int64) string {
 // WikiFiles returns every generated wiki file's new contents, by path relative to wiki/, worked out
 // from the current files in wikiDir: the XP table, each gathering skill's page (SkillPage:
 // lumberjacking.md) with its nodes and tools, each processing skill's page with its recipes (and the
-// weapons it makes, if any: weapon-crafting.md), the food table, and each creature's page (its id
+// weapons, slingshots and shot it makes, if any: weapon-crafting.md), the food table, the Ranged
+// page's slingshot and shot tables, and each creature's page (its id
 // with hyphens: small-raptor.md) with its drop table.
 func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
@@ -112,6 +113,18 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 				return nil, err
 			}
 		}
+		if t := c.SlingshotsMarkdown(skill); t != "" {
+			start, end := slingshotMarkers(skill)
+			if err := gen(c.SkillPage(skill), start, end, t); err != nil {
+				return nil, err
+			}
+		}
+		if t := c.ShotMarkdown(skill); t != "" {
+			start, end := shotMarkers(skill)
+			if err := gen(c.SkillPage(skill), start, end, t); err != nil {
+				return nil, err
+			}
+		}
 		if potions := c.PotionsMarkdown(skill); potions != "" {
 			start, end := potionMarkers(skill)
 			if err := gen(c.SkillPage(skill), start, end, potions); err != nil {
@@ -121,6 +134,16 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	}
 	if err := gen(WikiFoodPage, foodStart, foodEnd, c.FoodMarkdown()); err != nil {
 		return nil, err
+	}
+	if t := c.SlingshotsMarkdown(""); t != "" {
+		start, end := slingshotMarkers("")
+		if err := gen(WikiRangedPage, start, end, t); err != nil {
+			return nil, err
+		}
+		start, end = shotMarkers("")
+		if err := gen(WikiRangedPage, start, end, c.ShotMarkdown("")); err != nil {
+			return nil, err
+		}
 	}
 	for _, cr := range c.Creatures.All() {
 		if cr.Drops == nil {
@@ -268,7 +291,7 @@ func weaponMarkers(skill string) (start, end string) {
 		"<!-- /weapon-table -->"
 }
 
-// WeaponsMarkdown is the table of weapons a processing skill makes, for its wiki page: each one's
+// WeaponsMarkdown is the table of melee weapons a processing skill makes, for its wiki page: each one's
 // style, how often it swings, its melee bonuses and the levels needed to wield it, in recipe order.
 // It's "" if the skill makes no weapons.
 func (c *Content) WeaponsMarkdown(skill string) string {
@@ -280,7 +303,7 @@ func (c *Content) WeaponsMarkdown(skill string) string {
 		}
 		for _, out := range r.Outputs {
 			d := out.Def
-			if seen[d] || d.Equip == nil || d.Equip.Weapon == nil {
+			if seen[d] || d.Equip == nil || d.Equip.Weapon == nil || d.Equip.Weapon.Ranged() {
 				continue
 			}
 			seen[d] = true
@@ -303,12 +326,12 @@ func gearMarkers(skill string) (start, end string) {
 }
 
 // GearMarkdown is the table of things to wear that a processing skill makes (armour and jewellery:
-// equipment that's neither a weapon nor a tool), for its wiki page: each one's slot, its bonuses and
+// equipment that's neither a weapon, a tool nor ammo), for its wiki page: each one's slot, its bonuses and
 // the levels needed to wear it, in recipe order. It's "" if the skill makes none.
 func (c *Content) GearMarkdown(skill string) string {
 	var b strings.Builder
 	for _, d := range c.madeBy(skill) {
-		if d.Equip == nil || d.Equip.Weapon != nil || d.Tool != nil {
+		if d.Equip == nil || d.Equip.Weapon != nil || d.Tool != nil || d.Ammo != nil {
 			continue
 		}
 		if b.Len() == 0 {
@@ -341,6 +364,106 @@ func (c *Content) ToolsMarkdown(skill string) string {
 		fmt.Fprintf(&b, "| %s | %s | %d | %s |\n", d.Name, c.skillName(d.Tool.Skill), d.Tool.Level, speedWords(d.Tool.SpeedPct))
 	}
 	return b.String()
+}
+
+// Ranged weapons and ammo have two tables each: on the page of the skill that makes them
+// (weapon-crafting.md, from its recipes) and on the Ranged page (every one in data/items.json).
+
+func slingshotMarkers(skill string) (start, end string) {
+	if skill == "" {
+		return "<!-- slingshot-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->", "<!-- /slingshot-table -->"
+	}
+	return "<!-- slingshot-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /slingshot-table -->"
+}
+
+func shotMarkers(skill string) (start, end string) {
+	if skill == "" {
+		return "<!-- shot-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->", "<!-- /shot-table -->"
+	}
+	return "<!-- shot-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /shot-table -->"
+}
+
+// WikiRangedPage is the Ranged skill's wiki page, with every slingshot and shot.
+const WikiRangedPage = "ranged.md"
+
+// rangedSource is the items a ranged table lists: those a processing skill makes (in recipe order),
+// or every item (file order) for skill "".
+func (c *Content) rangedSource(skill string) []*item.Def {
+	if skill == "" {
+		return c.Items.All()
+	}
+	return c.madeBy(skill)
+}
+
+// SlingshotsMarkdown is the table of ranged weapons (skill "" for all of them, or those a processing
+// skill makes): how often each fires, how far, its bonuses, the best ammo it fires and the levels
+// needed to wield it. It's "" if there are none.
+func (c *Content) SlingshotsMarkdown(skill string) string {
+	var b strings.Builder
+	for _, d := range c.rangedSource(skill) {
+		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.Ranged() {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("| Slingshot | Fires every | Range | Bonuses | Fires up to | Needs to wield |\n|---|---|---|---|---|---|\n")
+		}
+		w := d.Equip.Weapon
+		best := "–"
+		if a := c.Items.BestAmmo(w); a != nil {
+			best = a.Name
+		}
+		fmt.Fprintf(&b, "| %s | %s s | %s m | %s | %s | %s |\n", d.Name, strconv.FormatFloat(float64(w.AttackSpeedMs)/1000, 'f', -1, 64),
+			strconv.FormatFloat(w.RangeM, 'f', -1, 64), bonusWords(&d.Equip.Bonuses), best, c.requirementWords(d.Equip.Requirements))
+	}
+	return b.String()
+}
+
+// ShotMarkdown is the table of ammo (skill "" for all of it, or what a processing skill makes): its
+// bonuses, the levels needed to fire it and the slingshots that can. It's "" if there's none.
+func (c *Content) ShotMarkdown(skill string) string {
+	var b strings.Builder
+	for _, d := range c.rangedSource(skill) {
+		if d.Ammo == nil {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("| Shot | Bonuses | Needs to fire | Fired from |\n|---|---|---|---|\n")
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", d.Name, bonusWords(&d.Equip.Bonuses), c.requirementWords(d.Equip.Requirements), c.firedFrom(d))
+	}
+	return b.String()
+}
+
+// firedFrom says which ranged weapons fire some ammo: "Any slingshot", "Pine slingshot or better"
+// (the weakest that can, by ammo tier: every stronger one can too), "Redwood slingshot" (the only
+// one), or "Nothing yet".
+func (c *Content) firedFrom(ammo *item.Def) string {
+	var weakest *item.Def
+	all, count := true, 0
+	for _, d := range c.Items.All() {
+		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.Ranged() {
+			continue
+		}
+		if d.Equip.Weapon.AmmoTier < ammo.Ammo.Tier {
+			all = false
+			continue
+		}
+		count++
+		if weakest == nil || d.Equip.Weapon.AmmoTier < weakest.Equip.Weapon.AmmoTier {
+			weakest = d
+		}
+	}
+	switch {
+	case count == 0:
+		return "Nothing yet"
+	case all:
+		return "Any slingshot"
+	case count == 1:
+		return weakest.Name
+	}
+	return weakest.Name + " or better"
 }
 
 // madeBy is every item a processing skill's recipes make, once each, in recipe order.

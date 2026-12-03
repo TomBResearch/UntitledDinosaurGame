@@ -44,6 +44,8 @@ const (
 	ReasonEat
 	// ReasonDrink: a potion drunk.
 	ReasonDrink
+	// ReasonFired: ammo fired and not recovered (docs/design/combat.md, "Ranged").
+	ReasonFired
 )
 
 func (r Reason) String() string {
@@ -66,6 +68,8 @@ func (r Reason) String() string {
 		return "eat"
 	case ReasonDrink:
 		return "drink"
+	case ReasonFired:
+		return "fired"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }

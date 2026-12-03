@@ -1,5 +1,5 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash; attack_speed_ms between attacks) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). renames move saved items to new ids, by version (1, 2, …): a character's saved items and bank each record the version they were saved at, and when they're loaded every later rename is applied in order (docs/decisions/0021-item-renames-on-load.md). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash for melee, or ranged; attack_speed_ms between attacks; a ranged weapon also has range_m, how far it reaches with line of sight, and ammo_tier, the best ammo it fires) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). ammo makes an item ammunition, worn in the ammo slot (and only ammo is): tier is its material tier (1 stone shot, 2 flint, 3 granite, 4 basalt, 5 obsidian), and each ranged attack uses one (docs/design/combat.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). renames move saved items to new ids, by version (1, 2, …): a character's saved items and bank each record the version they were saved at, and when they're loaded every later rename is applied in order (docs/decisions/0021-item-renames-on-load.md). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
   "renames": [
     {
       "version": 1,
@@ -15,7 +15,8 @@
     ],
     "top_ups": [
       { "version": 1, "inventory": [{ "item": "bone_club", "qty": 1 }] },
-      { "version": 2, "inventory": [{ "item": "wooden_fishing_spear", "qty": 1 }] }
+      { "version": 2, "inventory": [{ "item": "wooden_fishing_spear", "qty": 1 }] },
+      { "version": 3, "inventory": [{ "item": "fern_slingshot", "qty": 1 }, { "item": "stone_shot", "qty": 50 }] }
     ]
   },
   "items": [
@@ -340,6 +341,134 @@
         "weapon": { "style": "crush", "attack_speed_ms": 2400 },
         "bonuses": { "accuracy": { "melee": 34 }, "strength": { "melee": 48 } }
       }
+    },
+    {
+      "id": "fern_slingshot",
+      "name": "Fern slingshot",
+      "examine": "A forked fern branch with a stretchy band. Fires stone shot.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true,
+        "weapon": { "style": "ranged", "attack_speed_ms": 2400, "range_m": 10, "ammo_tier": 1 },
+        "bonuses": { "accuracy": { "ranged": 8 } }
+      }
+    },
+    {
+      "id": "hardwood_slingshot",
+      "name": "Hardwood slingshot",
+      "examine": "A stiff hardwood fork with a stretchy band. Fires stone shot.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "ranged": 10 },
+        "weapon": { "style": "ranged", "attack_speed_ms": 2400, "range_m": 10, "ammo_tier": 1 },
+        "bonuses": { "accuracy": { "ranged": 14 } }
+      }
+    },
+    {
+      "id": "pine_slingshot",
+      "name": "Pine slingshot",
+      "examine": "A springy pine fork. Fires up to flint shot.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "ranged": 20 },
+        "weapon": { "style": "ranged", "attack_speed_ms": 2400, "range_m": 10, "ammo_tier": 2 },
+        "bonuses": { "accuracy": { "ranged": 20 } }
+      }
+    },
+    {
+      "id": "hornbeam_slingshot",
+      "name": "Hornbeam slingshot",
+      "examine": "A tough hornbeam fork. Fires up to granite shot.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "ranged": 30 },
+        "weapon": { "style": "ranged", "attack_speed_ms": 2400, "range_m": 10, "ammo_tier": 3 },
+        "bonuses": { "accuracy": { "ranged": 27 } }
+      }
+    },
+    {
+      "id": "ginkgo_slingshot",
+      "name": "Ginkgo slingshot",
+      "examine": "A fan-leafed ginkgo fork. Fires up to basalt shot.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "ranged": 40 },
+        "weapon": { "style": "ranged", "attack_speed_ms": 2400, "range_m": 10, "ammo_tier": 4 },
+        "bonuses": { "accuracy": { "ranged": 34 } }
+      }
+    },
+    {
+      "id": "redwood_slingshot",
+      "name": "Redwood slingshot",
+      "examine": "A great red fork of redwood. Fires up to obsidian shot.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "ranged": 50 },
+        "weapon": { "style": "ranged", "attack_speed_ms": 2400, "range_m": 10, "ammo_tier": 5 },
+        "bonuses": { "accuracy": { "ranged": 43 } }
+      }
+    },
+    {
+      "id": "stone_shot",
+      "name": "Stone shot",
+      "examine": "Round pebbles, knapped to fly true. Fired from any slingshot.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "bonuses": { "strength": { "ranged": 6 } } },
+      "ammo": { "tier": 1 }
+    },
+    {
+      "id": "flint_shot",
+      "name": "Flint shot",
+      "examine": "Sharp flint shot. Fired from a pine slingshot or better.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "requirements": { "ranged": 20 }, "bonuses": { "strength": { "ranged": 17 } } },
+      "ammo": { "tier": 2 }
+    },
+    {
+      "id": "granite_shot",
+      "name": "Granite shot",
+      "examine": "Heavy granite shot. Fired from a hornbeam slingshot or better.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "requirements": { "ranged": 30 }, "bonuses": { "strength": { "ranged": 24 } } },
+      "ammo": { "tier": 3 }
+    },
+    {
+      "id": "basalt_shot",
+      "name": "Basalt shot",
+      "examine": "Dense basalt shot. Fired from a ginkgo slingshot or better.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "requirements": { "ranged": 40 }, "bonuses": { "strength": { "ranged": 30 } } },
+      "ammo": { "tier": 4 }
+    },
+    {
+      "id": "obsidian_shot",
+      "name": "Obsidian shot",
+      "examine": "Glassy obsidian shot. Only a redwood slingshot can fire it.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "requirements": { "ranged": 50 }, "bonuses": { "strength": { "ranged": 38 } } },
+      "ammo": { "tier": 5 }
     },
     {
       "id": "stone_axe",
