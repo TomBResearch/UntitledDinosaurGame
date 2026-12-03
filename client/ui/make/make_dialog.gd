@@ -92,6 +92,21 @@ func label_for(recipe: String) -> String:
 	return "%s (level %d %s)" % [name_text, _catalog.level_of(recipe), _items.skill_name(_catalog.skill_of(recipe))]
 
 
+## What a recipe uses up, for its row ("Flint, Logs", "2 × Bones"), or "" when it's just one of one
+## item (cooking a fish), where the name says it all.
+func inputs_for(recipe: String) -> String:
+	var ins := _catalog.inputs_of(recipe)
+	var first_qty: int = ins[0][1] if not ins.is_empty() else 1
+	if ins.size() <= 1 and first_qty == 1:
+		return ""
+	var parts := PackedStringArray()
+	for pair: Array in ins:
+		var item_name := _items.name_of(str(pair[0]))
+		var qty: int = pair[1]
+		parts.append(item_name if qty == 1 else "%d × %s" % [qty, item_name])
+	return ", ".join(parts)
+
+
 ## Presses an amount button for a recipe: "1", "5", "All" or "X".
 func press(recipe: String, amount: String) -> void:
 	match amount:
@@ -123,13 +138,25 @@ func _on_x_submitted(text: String) -> void:
 func _row(recipe: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Row_%s" % recipe
+	var text := VBoxContainer.new()
+	text.custom_minimum_size.x = 220
+	text.add_theme_constant_override("separation", 0)
 	var label := Label.new()
+	label.name = "Name"
 	label.text = label_for(recipe)
-	label.custom_minimum_size.x = 200
+	text.add_child(label)
+	var uses := inputs_for(recipe)
+	if uses != "":
+		var from := Label.new()
+		from.name = "Uses"
+		from.text = uses
+		from.add_theme_font_size_override("font_size", 12)
+		from.modulate = Color(1, 1, 1, 0.7)
+		text.add_child(from)
 	var ok := can_make(recipe)
 	if not ok:
-		label.modulate = Color(1, 1, 1, 0.45)
-	row.add_child(label)
+		text.modulate = Color(1, 1, 1, 0.45)
+	row.add_child(text)
 	for a in AMOUNTS:
 		var b := Button.new()
 		b.name = a

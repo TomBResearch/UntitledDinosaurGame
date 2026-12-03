@@ -6,6 +6,12 @@
       "name": "Camp fire",
       "examine": "A crackling fire, ringed with stones. Good for cooking on.",
       "action": "Cook"
+    },
+    {
+      "id": "knapping_stone",
+      "name": "Knapping stone",
+      "examine": "A flat anvil stone, littered with sharp flakes. Good for shaping weapons.",
+      "action": "Make"
     }
   ]
 }

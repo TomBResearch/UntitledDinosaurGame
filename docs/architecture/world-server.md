@@ -104,13 +104,13 @@ The code is `server/internal/navmesh`. Its fixtures are in `testdata/`.
 | Generated | about 60 µs | about 680 | 23 % | about 0.5 µs |
 | Greybox export (1,736 triangles) | about 26 µs | about 250 | 25 % | about 1 µs |
 
-### Region file, format 1
+### Region file, format 2
 
 Written by `client/tools/export_region.gd`. Never edit it by hand.
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "region_id": "test_greybox",
   "source_hash": "<hex sha256 of the region scene>",
   "navmesh": {
@@ -120,7 +120,7 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
   "player_spawns": [{"pos": [x, y, z]}],
   "respawn_points": [{"pos": [x, y, z]}],
   "banks": [{"pos": [x, y, z], "yaw": 0.0}],
-  "camp_fires": [{"pos": [x, y, z]}],
+  "stations": [{"station": "camp_fire", "pos": [x, y, z]}, {"station": "knapping_stone", "pos": [x, y, z]}],
   "creature_spawns": [],
   "creature_spawns": [{"count": 3, "creature_id": "small_raptor", "pos": [x, y, z], "respawn_s": 0.0, "wander_radius": 0.0}],
   "resource_nodes": [],
@@ -134,7 +134,7 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
   - Each has 3 to 6 indices into `vertices` and is convex in XZ.
   - Either winding is accepted. The loader normalises it by signed area in the XZ plane.
   - Adjacency isn't stored. Two polygons are linked only if they share both vertices of an edge (within 1 cm), so a T-junction (one long edge against two short ones) isn't linked. A normal single-pass Godot bake shouldn't produce them.
-- **Spawn and respawn points, and banks,** must be within 5 m of the navmesh. A bank's `pos` is where players stand to use it; the region snaps it onto the mesh. At most 256 (`bank_open` names one with a byte). So must **camp fires**, where `pos` is the fire itself (not snapped), also at most 256.
+- **Spawn and respawn points, and banks,** must be within 5 m of the navmesh. A bank's `pos` is where players stand to use it; the region snaps it onto the mesh. At most 256 (`bank_open` names one with a byte). So must **stations**, where `station` is a `data/stations.json` id and `pos` is the station itself (not snapped). The region numbers each kind separately, in file order, and refuses an unknown kind; at most 256 of each kind (`station_use` names one with a byte). Format 2 (M4) replaced format 1's `camp_fires` list with `stations`, so new kinds of station need no new field.
 - **Creature spawns** are read into `navmesh.CreatureSpawn`: a creature id, `count` (1–50), and the marker's own `wander_radius` (m) and `respawn_s`, where 0 means the creature's own from `data/creatures/`. The spawn must be within 5 m of the navmesh; `dataval` checks the creature exists and that the wander radius is inside its leash.
 - **Markers:** `exits` and `entry_points` are kept raw (`json.RawMessage`) for the tasks that use them. The exporter writes these shapes (and `resource_nodes` as below):
   - resource node: `{"node_id", "pos"}`
@@ -336,7 +336,7 @@ On joining with a join ticket, after loading the items, `item.Catalog.TopUp` add
 
 The rules are in [skills.md](../design/skills.md#angling-and-cooking-in-m3). The code: `server/internal/recipe` (stations and recipes, and the numbers worked out from them) and `server/internal/region/make.go`.
 
-- **Stations** are `data/stations.json`, in the protocol's `StationKind` order (a test checks): each has an id, a name, examine text and its right-click `action` ("Cook"). Only `camp_fire` so far; a region's camp fires are its `camp_fires`, numbered in scene-tree order.
+- **Stations** are `data/stations.json`, in the protocol's `StationKind` order (a test checks): each has an id, a name, examine text and its right-click `action` ("Cook"). `camp_fire` (0) and `knapping_stone` (1, Weapon-Crafting, M4) so far. A region's stations are its `stations`, each kind numbered in scene-tree order; the region keeps their positions by `StationKind`, so `make.go` has no per-kind code.
 - **Recipes** are `data/recipes/<skill>.json`, one file per processing skill (named after it): the skill, the `action` verb ("Cook"), and its recipes. Each has an id (unique across every file; at most 48 bytes), the `station` it's made at, `level`, `xp` per success, `action_ms`, `inputs` and `outputs` (1–8 each, items and quantities), and an optional `fail` block: a `chance` (`base_pct` at the recipe's level, `per_level_pct` less each level above, never below `min_pct`; two decimals at most) and the `outputs` a failure gives instead (may be none). `dataval` checks every field, that the skill is in the processing group, that the station and items exist, and at most 32 recipes per station (`make_menu` lists them).
 - **`station_use`** (shares `item_action`'s rate limit) names a station kind and index, and optionally an inventory slot and the item the client shows there (which must have the `use` option). A station that doesn't exist or is beyond the click range, or a wrong item, is invalid. It replaces whatever the player was doing, and [walks them up](#walking-up-to-things) to the station (`goalStation`, to `gathering.stand_m` from it, like a node). In reach, they get **`make_menu`**: every recipe at that kind of station they have all the inputs for, in data order (only those using the item, if one was used), or `make_message(nothing_to_make)`. The menu stays open (`entity.menu`) until they do something else.
 - **`make`** (same rate limit) names a recipe and a count (2,147,483,647 is "all"). An unknown recipe or a count of 0 is invalid. Otherwise: not at the station whose menu they were sent (or it's a different kind), `make_message(cant_reach)`; below the recipe's level, `level_too_low`; missing an input, `nothing_to_make`. If it's all in order, `make_started` goes to everyone who sees them, and the first action comes `action_ms` later (rounded to ticks).

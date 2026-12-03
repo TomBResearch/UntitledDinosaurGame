@@ -66,9 +66,11 @@ var _ground_entries: Array[Array] = []
 ## The right-click menu for a resource node, and the node it's open for.
 var _node_menu := PopupMenu.new()
 var _menu_node: int = 0
-## The right-click menu for a camp fire, and the fire it's open for.
+## The right-click menu for a station, and the station it's open for (its Proto.StationKind and its
+## number among that kind).
 var _station_menu := PopupMenu.new()
-var _menu_fire: int = -1
+var _menu_station_kind: int = -1
+var _menu_station: int = -1
 ## "Use" picked on an inventory item: the slot and item, until the next click uses it on something
 ## (-1 and "": not using anything).
 var use_slot: int = -1
@@ -145,7 +147,7 @@ func _ready() -> void:
 	_node_menu.id_pressed.connect(func(id: int) -> void: choose_node_option(_menu_node, id))
 	$Hud.add_child(_node_menu)
 	_station_menu.name = "StationMenu"
-	_station_menu.id_pressed.connect(func(id: int) -> void: choose_station_option(_menu_fire, id))
+	_station_menu.id_pressed.connect(func(id: int) -> void: choose_station_option(_menu_station_kind, _menu_station, id))
 	$Hud.add_child(_station_menu)
 	make_dialog.name = "MakeDialog"
 	make_dialog.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -445,9 +447,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if CreatureView.is_creature(collider):
 		creature = node
 		node = 0
-	var fire := _fire_index(collider)
+	var station := _station_of(collider)
+	var kind := RecipeCatalog.shared().kind_of(station.station_id) if station != null else -1
+	var at_station := station.index_in(_region) if kind >= 0 else -1
 	if use_item != "":
-		# The click after Use: use the item on what was clicked. Only a camp fire takes anything yet;
+		# The click after Use: use the item on what was clicked. Only a station takes anything yet;
 		# the ground just walks there, and a right click cancels.
 		var slot := use_slot
 		var used := use_item
@@ -455,8 +459,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if button.button_index == MOUSE_BUTTON_RIGHT:
 			get_viewport().set_input_as_handled()
 			return
-		if fire >= 0:
-			use_fire(fire, point, slot, used)
+		if at_station >= 0:
+			use_station(kind, at_station, point, slot, used)
 			get_viewport().set_input_as_handled()
 			return
 		if creature != 0 or node != 0 or ground_item != null or _bank_index(collider) >= 0:
@@ -464,8 +468,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if button.button_index == MOUSE_BUTTON_RIGHT:
-		if fire >= 0:
-			open_station_menu(fire, button.position)
+		if at_station >= 0:
+			open_station_menu(kind, at_station, button.position)
 			get_viewport().set_input_as_handled()
 		elif creature != 0:
 			open_creature_menu(creature, button.position)
@@ -483,8 +487,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		take_ground_item(ground_item)
 	elif node != 0:
 		choose_node_option(node, NODE_GATHER)
-	elif fire >= 0:
-		use_fire(fire, point)
+	elif at_station >= 0:
+		use_station(kind, at_station, point)
 	elif _bank_index(collider) >= 0:
 		use_bank(_bank_index(collider), point)
 	else:
@@ -519,18 +523,24 @@ func _bank_index(collider: Object) -> int:
 	return BankMarker.all_in(_region).find(marker) if marker != null else -1
 
 
-## Which camp fire (its number in the region, as station_use names it) a collider belongs to, or -1.
-func _fire_index(collider: Object) -> int:
+## The station a collider belongs to, or null.
+func _station_of(collider: Object) -> StationMarker:
 	var node := collider as Node
 	if node == null or _region == null:
-		return -1
-	var fire := CampFire.owning(node, _region)
-	return CampFire.all_in(_region).find(fire) if fire != null else -1
+		return null
+	return StationMarker.owning(node, _region)
 
 
-## Asks to use camp fire `index` (with the inventory item in slot, if item_id is set): the server
-## walks you there and sends make_menu.
-func use_fire(index: int, point: Vector3, slot: int = 0, item_id: String = "") -> void:
+## The stations of one Proto.StationKind in this region, in the order station_use numbers them.
+func _stations(kind: int) -> Array[StationMarker]:
+	if _region == null:
+		return [] as Array[StationMarker]
+	return StationMarker.all_in(_region, RecipeCatalog.shared().station_id(kind))
+
+
+## Asks to use station `index` of a kind (with the inventory item in slot, if item_id is set): the
+## server walks you there and sends make_menu.
+func use_station(kind: int, index: int, point: Vector3, slot: int = 0, item_id: String = "") -> void:
 	cancel_use()
 	if net == null or net.state != NetClient.State.IN_WORLD:
 		return
@@ -538,29 +548,31 @@ func use_fire(index: int, point: Vector3, slot: int = 0, item_id: String = "") -
 	var me := _entities.self_view
 	if me != null:
 		me.face_point(point)
-	net.send_station_use(Proto.StationKind.CAMP_FIRE, index, slot, item_id)
+	net.send_station_use(kind as Proto.StationKind, index, slot, item_id)
 
 
-## Opens the right-click menu for a camp fire: "Cook Camp fire", "Examine Camp fire", "Cancel".
-func open_station_menu(index: int, at: Vector2) -> void:
-	_menu_fire = index
+## Opens the right-click menu for a station: for a camp fire "Cook Camp fire", "Examine Camp fire",
+## "Cancel".
+func open_station_menu(kind: int, index: int, at: Vector2) -> void:
+	_menu_station_kind = kind
+	_menu_station = index
 	_station_menu.clear()
-	var labels := RecipeCatalog.shared().station_menu_labels(Proto.StationKind.CAMP_FIRE)
+	var labels := RecipeCatalog.shared().station_menu_labels(kind)
 	for i in labels.size():
 		_station_menu.add_item(labels[i], i)
 	_station_menu.reset_size()
 	_station_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
 
 
-func choose_station_option(index: int, option: int) -> void:
-	var fires := CampFire.all_in(_region) if _region != null else ([] as Array[CampFire])
-	if index < 0 or index >= fires.size():
+func choose_station_option(kind: int, index: int, option: int) -> void:
+	var stations := _stations(kind)
+	if index < 0 or index >= stations.size():
 		return
 	match option:
 		STATION_USE:
-			use_fire(index, fires[index].global_position)
+			use_station(kind, index, stations[index].global_position)
 		STATION_EXAMINE:
-			_chat.add_info(RecipeCatalog.shared().station_examine(Proto.StationKind.CAMP_FIRE))
+			_chat.add_info(RecipeCatalog.shared().station_examine(kind))
 
 
 ## "Use" on an inventory item: the next click uses it on something.
@@ -581,8 +593,8 @@ func _on_make_started(m: Proto.MakeStarted) -> void:
 	var v := _entities.view(m.entity)
 	if v == null or _region == null:
 		return
-	var fires := CampFire.all_in(_region)
-	var at := fires[m.index].global_position if m.station == Proto.StationKind.CAMP_FIRE and m.index < fires.size() else v.position
+	var stations := _stations(m.station)
+	var at := stations[m.index].global_position if m.index < stations.size() else v.position
 	v.set_gathering(true, at)
 
 

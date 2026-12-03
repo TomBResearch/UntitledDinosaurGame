@@ -75,7 +75,7 @@ func TestEmitWikiRewritesOnlyTheTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, skill := range append(c.gatheringSkills(), c.processingSkills()...) { // the skill pages, already current
-		write(t, dir, skill+".md", read(t, "../../../wiki", skill+".md"))
+		write(t, dir, c.SkillPage(skill), read(t, "../../../wiki", c.SkillPage(skill)))
 	}
 	for _, cr := range c.Creatures.All() { // the creature pages, already current
 		write(t, dir, CreaturePage(cr.ID), read(t, "../../../wiki", CreaturePage(cr.ID)))
@@ -173,5 +173,18 @@ func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
 	}
 	if md := c.FoodMarkdown(); !strings.Contains(md, "| Lungfish | 30 |\n") || strings.Contains(md, "Raw") {
 		t.Errorf("the food table:\n%s", md)
+	}
+}
+
+// A skill's wiki page comes from its display name; a skill that makes no weapons has no weapons table.
+func TestSkillPagesAndTheWeaponsTable(t *testing.T) {
+	c := mustLoad(t, repoData)
+	for skill, want := range map[string]string{"weaponcrafting": "weapon-crafting.md", "cooking": "cooking.md", "lumberjacking": "lumberjacking.md"} {
+		if got := c.SkillPage(skill); got != want {
+			t.Errorf("SkillPage(%q) = %q, want %q", skill, got, want)
+		}
+	}
+	if md := c.WeaponsMarkdown("cooking"); md != "" {
+		t.Errorf("cooking makes no weapons, but got:\n%s", md)
 	}
 }

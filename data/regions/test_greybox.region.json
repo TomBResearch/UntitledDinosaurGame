@@ -2,17 +2,13 @@
   "banks": [
     {"pos":[-14.000,1.100,5.500],"yaw":0.000}
   ],
-  "camp_fires": [
-    {"pos":[-1.000,1.281,19.000]},
-    {"pos":[20.000,0.688,22.500]}
-  ],
   "creature_spawns": [
     {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000},
     {"count":4,"creature_id":"protoceratops","pos":[-16.000,1.270,-22.000],"respawn_s":0.000,"wander_radius":0.000}
   ],
   "entry_points": [],
   "exits": [],
-  "format": 1,
+  "format": 2,
   "navmesh": {
     "polygons": [
       [3,2,0],
@@ -2896,5 +2892,10 @@
     {"pos":[-2.500,1.250,20.000]},
     {"pos":[18.000,0.750,22.000]}
   ],
-  "source_hash": "623ecdb4de2576889725c7faa9fa259e7b7ee6591eeccd1de6af8ab33aa7ba55"
+  "source_hash": "28545b9cb876a6e33772721f791a05b51ef15425ac6107240ac25748912e5729",
+  "stations": [
+    {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
+    {"pos":[20.000,0.688,22.500],"station":"camp_fire"},
+    {"pos":[3.000,1.156,22.000],"station":"knapping_stone"}
+  ]
 }

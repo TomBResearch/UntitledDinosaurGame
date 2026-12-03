@@ -90,6 +90,35 @@ func test_a_fishing_spot_ripples_until_the_fish_move_off() -> void:
 	assert_true(ripple.visible)
 
 
+## A recipe with several inputs (Weapon-Crafting's shape) lists them under its name, and its message
+## takes "a"; a one-fish cooking recipe lists nothing.
+func test_the_make_dialogue_lists_several_inputs() -> void:
+	var stations := {"stations": [{"id": "camp_fire", "name": "Camp fire"}, {"id": "knapping_stone", "name": "Knapping stone", "action": "Make"}]}
+	var file := {"skill": "weaponcrafting", "action": "Make", "recipes": [
+		{"id": "pick_club", "station": "knapping_stone", "level": 1, "inputs": [{"item": "logs", "qty": 2}, {"item": "bones", "qty": 1}], "outputs": [{"item": "antler_pick", "qty": 1}]},
+		{"id": "two_bones", "station": "knapping_stone", "level": 1, "inputs": [{"item": "bones", "qty": 2}], "outputs": [{"item": "bone_club", "qty": 1}]},
+	]}
+	var catalog := RecipeCatalog.from_dicts(stations, [file] as Array[Dictionary])
+	assert_eq(catalog.kind_of("knapping_stone"), 1)
+	assert_eq(catalog.kind_of("nowhere"), -1)
+	assert_eq(catalog.inputs_of("pick_club"), [["logs", 2], ["bones", 1]] as Array[Array])
+	var d: MakeDialog = autofree(MakeDialog.new())
+	add_child(d)
+	var menu := _menu(["pick_club", "two_bones"] as Array[String])
+	menu.station = Proto.StationKind.KNAPPING_STONE
+	d.open(menu, catalog, ItemCatalog.shared(), PlayerSkills.load_default())
+	assert_eq(d.inputs_for("pick_club"), "2 × Logs, Bones")
+	assert_eq(d.inputs_for("two_bones"), "2 × Bones")
+	assert_eq((d.find_child("Row_pick_club", true, false).find_child("Uses", true, false) as Label).text, "2 × Logs, Bones")
+	d.open(_menu(["lungfish"] as Array[String]), RecipeCatalog.shared(), ItemCatalog.shared(), PlayerSkills.load_default())
+	assert_eq(d.inputs_for("lungfish"), "")
+	assert_null(d.find_child("Row_lungfish", true, false).find_child("Uses", true, false))
+	var m := Proto.MakeMessage.new()
+	m.recipe = "pick_club"
+	m.note = Proto.MakeNote.MADE
+	assert_eq(ChatLog.make_text(m, catalog, ItemCatalog.shared()), "You make an antler pick.")
+
+
 func test_the_make_dialogue_greys_out_what_you_cant_make_yet() -> void:
 	var d: MakeDialog = autofree(MakeDialog.new())
 	add_child(d)
@@ -142,19 +171,19 @@ func test_the_game_screen_cooks_and_eats() -> void:
 	var net: FakeNet = made[1]
 	var chat: ChatBox = g.get_node("Hud/ChatBox")
 	# Clicking a fire (or Cook from its menu) sends station_use with no item.
-	g.choose_station_option(1, GameScreen.STATION_USE)
+	g.choose_station_option(Proto.StationKind.CAMP_FIRE, 1, GameScreen.STATION_USE)
 	assert_eq(net.station_uses, [[Proto.StationKind.CAMP_FIRE, 1, 0, ""]])
-	g.choose_station_option(0, GameScreen.STATION_EXAMINE)
+	g.choose_station_option(Proto.StationKind.CAMP_FIRE, 0, GameScreen.STATION_EXAMINE)
 	assert_string_contains(chat.shown_text(), RecipeCatalog.shared().station_examine(Proto.StationKind.CAMP_FIRE))
 	assert_eq(net.station_uses.size(), 1, "examine doesn't ask the server")
-	g.open_station_menu(0, Vector2(50, 50))
+	g.open_station_menu(Proto.StationKind.CAMP_FIRE, 0, Vector2(50, 50))
 	assert_eq((g.get_node("Hud/StationMenu") as PopupMenu).get_item_text(0), "Cook Camp fire")
 	(g.get_node("Hud/StationMenu") as PopupMenu).hide()
 	# Use on a raw fish, then on a fire: station_use with the item.
 	g._on_item_action(Proto.ItemContainer.INVENTORY, 4, "raw_lungfish", "use")
 	assert_eq(g.use_item, "raw_lungfish")
 	assert_eq(net.actions.size(), 0, "use doesn't ask the server")
-	g.use_fire(0, Vector3.ZERO, g.use_slot, g.use_item)
+	g.use_station(Proto.StationKind.CAMP_FIRE, 0, Vector3.ZERO, g.use_slot, g.use_item)
 	assert_eq(net.station_uses[1], [Proto.StationKind.CAMP_FIRE, 0, 4, "raw_lungfish"])
 	# Use on another item: nothing happens.
 	g._on_item_action(Proto.ItemContainer.INVENTORY, 4, "raw_lungfish", "use")
