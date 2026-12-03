@@ -91,7 +91,7 @@ func TestGatheringWalksUpThenAttemptsOnTime(t *testing.T) {
 	h := newNodesHarness(t)
 	ledger := &countLedger{}
 	h.r.cfg.Ledger = ledger
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	tree := h.node("fern_tree")
 	def := tree.node.def
 	tree.node.left = 1 << 20 // it mustn't run out here
@@ -112,7 +112,7 @@ func TestGatheringWalksUpThenAttemptsOnTime(t *testing.T) {
 	if !h.r.inReach(e, tree.pos) || e.moving {
 		t.Fatalf("started gathering at %v, not standing in reach of %v", e.pos, tree.pos)
 	}
-	ticks := def.AttemptTicks(c.Items.Get("flint_axe").Tool.SpeedPct, h.hz)
+	ticks := def.AttemptTicks(c.Items.Get("stone_axe").Tool.SpeedPct, h.hz)
 	// The attempts land exactly every AttemptTicks from the start.
 	for i := uint32(1); i <= 5; i++ {
 		before := h.r.Stats.GatherAttempts
@@ -139,10 +139,10 @@ func TestGatheringWalksUpThenAttemptsOnTime(t *testing.T) {
 func TestABetterToolIsFasterAndNeedsItsLevel(t *testing.T) {
 	c, _ := testData(t)
 	axe := c.Items.Get("obsidian_axe")
-	flint := c.Items.Get("flint_axe")
+	stone := c.Items.Get("stone_axe")
 	tree := c.Nodes.Get("fern_tree")
-	slow, fast := tree.AttemptTicks(flint.Tool.SpeedPct, 20), tree.AttemptTicks(axe.Tool.SpeedPct, 20)
-	if fast >= slow || axe.Tool.Tier <= flint.Tool.Tier || axe.Tool.Level <= flint.Tool.Level {
+	slow, fast := tree.AttemptTicks(stone.Tool.SpeedPct, 20), tree.AttemptTicks(axe.Tool.SpeedPct, 20)
+	if fast >= slow || axe.Tool.Tier <= stone.Tool.Tier || axe.Tool.Level <= stone.Tool.Level {
 		t.Fatalf("the obsidian axe should be a better tier, faster (%d vs %d ticks) and need a higher level", fast, slow)
 	}
 	for _, tc := range []struct {
@@ -150,7 +150,7 @@ func TestABetterToolIsFasterAndNeedsItsLevel(t *testing.T) {
 		want  uint32
 	}{{axe.Tool.Level - 1, slow}, {axe.Tool.Level, fast}} {
 		h := newNodesHarness(t)
-		h.joinWithItems(1, "Grug", kit(t, c, "flint_axe", "obsidian_axe"))
+		h.joinWithItems(1, "Grug", kit(t, c, "stone_axe", "obsidian_axe"))
 		h.setLevel(c, 1, "lumberjacking", tc.level)
 		n := h.node("fern_tree")
 		n.node.left = 1 << 20
@@ -173,7 +173,7 @@ func TestSuccessRateFollowsLevel(t *testing.T) {
 	for _, level := range []int{1, 15} {
 		h := newNodesHarness(t)
 		h.r.cfg.IdleTicks = 0 // this is a long sit by one tree
-		h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+		h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 		h.setLevel(c, 1, "lumberjacking", level)
 		n := h.node("fern_tree")
 		n.node.left = 1 << 30
@@ -205,7 +205,7 @@ func TestNodesRunOutAndComeBack(t *testing.T) {
 	c, _ := testData(t)
 	h := newNodesHarness(t)
 	h.r.cfg.IdleTicks = 0
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	ugg, _ := h.joinWithItems(2, "Ugg", item.Holder{})
 	h.setLevel(c, 1, "lumberjacking", 50) // succeed most of the time
 	tree := h.node("fern_tree")
@@ -279,7 +279,7 @@ func TestAFullInventoryStopsGathering(t *testing.T) {
 	for i := range stones {
 		stones[i] = "stone"
 	}
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, append([]string{"flint_axe"}, stones...)...))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, append([]string{"stone_axe"}, stones...)...))
 	h.setLevel(c, 1, "lumberjacking", 50)
 	tree := h.node("fern_tree")
 	tree.node.left = 1 << 20
@@ -315,14 +315,14 @@ func TestGatheringIsRefusedWithReasons(t *testing.T) {
 		tier  int // the node's minimum tool tier, if raised for the test
 		want  proto.GatherMessage
 	}{
-		{"level too low", "hardwood_tree", []string{"flint_axe"}, 9, 0,
+		{"level too low", "hardwood_tree", []string{"stone_axe"}, 9, 0,
 			proto.GatherMessage{Note: proto.GatherNoteLevelTooLow, NodeID: "hardwood_tree", Skill: "lumberjacking", Level: 10}},
 		{"no tool", "fern_tree", nil, 1, 0, proto.GatherMessage{Note: proto.GatherNoteNoTool, NodeID: "fern_tree"}},
-		{"the wrong tool", "rock", []string{"flint_axe", "bone_shovel"}, 1, 0, proto.GatherMessage{Note: proto.GatherNoteNoTool, NodeID: "rock"}},
+		{"the wrong tool", "rock", []string{"stone_axe", "stone_shovel"}, 1, 0, proto.GatherMessage{Note: proto.GatherNoteNoTool, NodeID: "rock"}},
 		{"tool level too high", "fern_tree", []string{"obsidian_axe"}, 49, 0,
 			proto.GatherMessage{Note: proto.GatherNoteToolLevel, NodeID: "fern_tree", Skill: "lumberjacking", Level: 50, ItemID: "obsidian_axe"}},
-		{"tool too weak", "fern_tree", []string{"flint_axe"}, 1, 3,
-			proto.GatherMessage{Note: proto.GatherNoteToolTier, NodeID: "fern_tree", ItemID: "flint_axe"}},
+		{"tool too weak", "fern_tree", []string{"stone_axe"}, 1, 3,
+			proto.GatherMessage{Note: proto.GatherNoteToolTier, NodeID: "fern_tree", ItemID: "stone_axe"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -352,7 +352,7 @@ func TestGatheringIsRefusedWithReasons(t *testing.T) {
 func TestANodeOutOfReachCantBeGathered(t *testing.T) {
 	c, _ := testData(t)
 	h := newNodesHarness(t)
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	tree := h.node("fern_tree")
 	tree.pos.Y += 3 * h.r.cfg.Reach // up in the air: the path ends below it
 	h.gatherFrom(1, tree)
@@ -368,14 +368,14 @@ func TestMovingOrUsingAnItemStopsGathering(t *testing.T) {
 	stop := map[string]func(h *harness){
 		"move": func(h *harness) { h.moveTo(1, h.ground(-6, 14)) },
 		"equip": func(h *harness) {
-			h.itemAction(1, proto.ItemContainerInventory, 0, "flint_axe", proto.ItemOptionEquip)
+			h.itemAction(1, proto.ItemContainerInventory, 0, "stone_axe", proto.ItemOptionEquip)
 		},
 		"another node": func(h *harness) { h.gatherFrom(1, h.node("rock")) },
 	}
 	for name, do := range stop {
 		t.Run(name, func(t *testing.T) {
 			h := newNodesHarness(t)
-			grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe", "antler_pick"))
+			grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe", "stone_pick"))
 			tree := h.node("fern_tree")
 			tree.node.left = 1 << 20
 			h.placeBy(1, tree)
@@ -401,7 +401,7 @@ func TestMovingOrUsingAnItemStopsGathering(t *testing.T) {
 	}
 	// Rearranging the inventory doesn't stop it.
 	h := newNodesHarness(t)
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	tree := h.node("fern_tree")
 	tree.node.left = 1 << 20
 	h.placeBy(1, tree)
@@ -417,7 +417,7 @@ func TestMovingOrUsingAnItemStopsGathering(t *testing.T) {
 func TestBadGatherIntentsAreInvalid(t *testing.T) {
 	c, _ := testData(t)
 	h := newNodesHarness(t)
-	h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	h.joinWithItems(2, "Ugg", item.Holder{})
 	for _, target := range []uint32{0, 999_999, uint32(h.ids[2]), uint32(h.ids[1])} {
 		h.send(Input{Kind: InputIntent, Session: 1, Msg: &proto.Gather{Entity: target}})
@@ -441,7 +441,7 @@ func TestBadGatherIntentsAreInvalid(t *testing.T) {
 func TestGatheringLevelsUp(t *testing.T) {
 	c, _ := testData(t)
 	h := newNodesHarness(t)
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	tree := h.node("fern_tree")
 	tree.node.left = 1 << 20
 	h.placeBy(1, tree)
@@ -463,7 +463,7 @@ func TestGatheringLevelsUp(t *testing.T) {
 func TestNewcomersSeeSomeoneGathering(t *testing.T) {
 	c, _ := testData(t)
 	h := newNodesHarness(t)
-	h.joinWithItems(1, "Grug", kit(t, c, "flint_axe"))
+	h.joinWithItems(1, "Grug", kit(t, c, "stone_axe"))
 	tree := h.node("fern_tree")
 	tree.node.left = 1 << 20
 	h.placeBy(1, tree)
@@ -541,7 +541,7 @@ func TestChopUntilFullBankItAllAndChopAgain(t *testing.T) {
 		h.setLevel(c, 1, "lumberjacking", 50)
 		e := h.entity(1)
 		if wield {
-			h.itemAction(1, proto.ItemContainerInventory, 0, "flint_axe", proto.ItemOptionEquip)
+			h.itemAction(1, proto.ItemContainerInventory, 0, "stone_axe", proto.ItemOptionEquip)
 			h.r.Step()
 		}
 		// The fern tree nearest the bank.
@@ -591,7 +591,7 @@ func TestChopUntilFullBankItAllAndChopAgain(t *testing.T) {
 			continue
 		}
 		h.stepUntil(60*h.hz, "chopping again", func() bool { return e.items.Count(logs) > 0 })
-		if e.items.Equipped(item.MainHand).Def != c.Items.Get("flint_axe") {
+		if e.items.Equipped(item.MainHand).Def != c.Items.Get("stone_axe") {
 			t.Fatal("the wielded axe moved")
 		}
 	}

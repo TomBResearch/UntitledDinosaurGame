@@ -27,6 +27,9 @@ type Bank struct {
 	bankContents
 	dirty   [(BankSize + 63) / 64]uint64
 	version uint64
+	// ids is the rename version its item ids are at, saved with it like a Holder's (ADR 0021). A new,
+	// never-saved bank comes from Catalog.NewBank.
+	ids int
 }
 
 // Len is how many slots are filled (slots 0 to Len()-1).
@@ -259,6 +262,8 @@ func (n *containers) free() int {
 //	{"slots": [{"item": "shells", "qty": 250}, {"item": "logs", "qty": 1}]}
 type savedBank struct {
 	Slots []savedBankSlot `json:"slots"`
+	// IDs is the rename version the item ids are at; left out for 0 (saves from before renames).
+	IDs int `json:"ids,omitempty"`
 }
 
 type savedBankSlot struct {
@@ -268,7 +273,7 @@ type savedBankSlot struct {
 
 // Marshal is the bank as saved in the database.
 func (b *Bank) Marshal() []byte {
-	s := savedBank{Slots: make([]savedBankSlot, 0, b.n)}
+	s := savedBank{Slots: make([]savedBankSlot, 0, b.n), IDs: b.ids}
 	for _, st := range b.slots[:b.n] {
 		s.Slots = append(s.Slots, savedBankSlot{Item: st.Def.ID, Qty: st.Qty})
 	}
@@ -280,7 +285,9 @@ func (b *Bank) Marshal() []byte {
 }
 
 // LoadBank reads a saved bank, as strictly as Load reads a holder: anything it can't load exactly as
-// saved is an error, so the world refuses the join rather than lose items.
+// saved is an error, so the world refuses the join rather than lose items. Items saved under an old
+// id are moved to the new one first (data/items.json renames), and the bank is then at the latest
+// rename version.
 func (c *Catalog) LoadBank(raw []byte) (*Bank, error) {
 	var s savedBank
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -288,11 +295,15 @@ func (c *Catalog) LoadBank(raw []byte) (*Bank, error) {
 	if err := dec.Decode(&s); err != nil {
 		return nil, fmt.Errorf("item: saved bank: %w", err)
 	}
+	if err := c.checkRenameVersion("bank", s.IDs); err != nil {
+		return nil, err
+	}
 	if len(s.Slots) > BankSize {
 		return nil, fmt.Errorf("item: saved bank: %d slots, the bank has %d", len(s.Slots), BankSize)
 	}
-	b := &Bank{}
+	b := c.NewBank()
 	for i, ss := range s.Slots {
+		ss.Item = c.renamed(ss.Item, s.IDs)
 		d := c.byID[ss.Item]
 		switch {
 		case d == nil:

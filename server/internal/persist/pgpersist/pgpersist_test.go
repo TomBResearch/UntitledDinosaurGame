@@ -2,6 +2,7 @@ package pgpersist_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -15,6 +16,8 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/api"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/api/pgstore"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/api/storetest"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist/persisttest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist/pgpersist"
@@ -298,6 +301,72 @@ func TestSetWorldPasswordRefusesUnsafePasswords(t *testing.T) {
 	for _, pw := range []string{"short", "has a space in it 0123456789", "quote'0123456789012345678901", ""} {
 		if err := migrations.SetWorldPassword(context.Background(), db.admin, pw); err == nil {
 			t.Errorf("%q was accepted", pw)
+		}
+	}
+}
+
+// Items saved before the starters were renamed (ADR 0021) come back from Postgres's jsonb (which
+// reorders keys and drops spacing) and load under their new ids; saved again they carry the rename
+// version, and load unchanged after a second round trip. The bank is renamed the same way.
+func TestSavedStartersAreRenamedThroughPostgres(t *testing.T) {
+	db := testDBs(t)
+	ctx := context.Background()
+	c, err := content.Load("../../../../data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	world := pgpersist.New(db.world)
+	h := hooks(db)
+	acc := h.NewAccount(t)
+	id := h.AddCharacter(t, acc)
+	now := persisttest.T0.Add(time.Hour)
+	claim := func() (persist.Character, string) {
+		t.Helper()
+		lease := persist.NewLease()
+		ch, err := world.Claim(ctx, persist.Claim{AccountID: acc, CharacterID: id, World: 1, Lease: lease, Now: now, Until: now.Add(persist.LeaseTTL)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ch, lease
+	}
+	write := func(lease string, items, bank []byte) {
+		t.Helper()
+		if lost, err := world.Write(ctx, 1, []persist.Save{{CharacterID: id, Lease: lease, Region: "test_greybox", HP: persist.HPFull,
+			Items: items, Bank: bank, Release: true}}, now, now); err != nil || len(lost) > 0 {
+			t.Fatalf("write: %v %v", lost, err)
+		}
+	}
+	_, lease := claim()
+	write(lease, []byte(`{"inventory": [{"slot": 0, "item": "antler_pick", "qty": 1}, {"slot": 1, "item": "bone_fishing_spear", "qty": 1}],
+		"equipment": [{"slot": "main_hand", "item": "flint_axe", "qty": 1}], "kit": 2}`),
+		[]byte(`{"slots": [{"item": "bone_shovel", "qty": 2}]}`))
+
+	for round := 1; round <= 2; round++ {
+		ch, lease := claim()
+		hold, err := c.Items.Load(ch.Items)
+		if err != nil {
+			t.Fatalf("round %d: %v (saved %s)", round, err, ch.Items)
+		}
+		bank, err := c.Items.LoadBank(ch.Bank)
+		if err != nil {
+			t.Fatalf("round %d: %v (saved %s)", round, err, ch.Bank)
+		}
+		if hold.Inventory(0).Def.ID != "stone_pick" || hold.Inventory(1).Def.ID != "wooden_fishing_spear" ||
+			hold.Equipped(item.MainHand).Def.ID != "stone_axe" || hold.Kit() != 2 {
+			t.Fatalf("round %d: loaded %s from %s", round, hold.Marshal(), ch.Items)
+		}
+		if bank.Slot(0).Def.ID != "stone_shovel" || bank.Slot(0).Qty != 2 {
+			t.Fatalf("round %d: bank %s from %s", round, bank.Marshal(), ch.Bank)
+		}
+		write(lease, hold.Marshal(), bank.Marshal())
+	}
+	ch, _ := claim()
+	var saved struct {
+		IDs int `json:"ids"`
+	}
+	for _, raw := range [][]byte{ch.Items, ch.Bank} {
+		if err := json.Unmarshal(raw, &saved); err != nil || saved.IDs != c.Items.RenameVersion() {
+			t.Fatalf("saved %s at rename version %d, want %d (%v)", raw, saved.IDs, c.Items.RenameVersion(), err)
 		}
 	}
 }

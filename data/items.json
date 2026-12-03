@@ -1,15 +1,21 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash; attack_speed_ms between attacks) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash; attack_speed_ms between attacks) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). renames move saved items to new ids, by version (1, 2, …): a character's saved items and bank each record the version they were saved at, and when they're loaded every later rename is applied in order (docs/decisions/0021-item-renames-on-load.md). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
+  "renames": [
+    {
+      "version": 1,
+      "items": { "flint_axe": "stone_axe", "antler_pick": "stone_pick", "bone_shovel": "stone_shovel", "bone_fishing_spear": "wooden_fishing_spear" }
+    }
+  ],
   "start": {
     "equipment": { "legs": "pelt_loincloth" },
     "inventory": [
-      { "item": "flint_axe", "qty": 1 },
-      { "item": "antler_pick", "qty": 1 },
-      { "item": "bone_shovel", "qty": 1 }
+      { "item": "stone_axe", "qty": 1 },
+      { "item": "stone_pick", "qty": 1 },
+      { "item": "stone_shovel", "qty": 1 }
     ],
     "top_ups": [
       { "version": 1, "inventory": [{ "item": "bone_club", "qty": 1 }] },
-      { "version": 2, "inventory": [{ "item": "bone_fishing_spear", "qty": 1 }] }
+      { "version": 2, "inventory": [{ "item": "wooden_fishing_spear", "qty": 1 }] }
     ]
   },
   "items": [
@@ -132,7 +138,7 @@
       "examine": "A small, sharp tooth. Raptor, probably.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "razor_sharp_tooth",
@@ -148,7 +154,7 @@
       "examine": "A thick, leathery hide with a bony frill edge. A Workbench could make something of this.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "fossil_fragment",
@@ -336,9 +342,9 @@
       }
     },
     {
-      "id": "flint_axe",
-      "name": "Flint axe",
-      "examine": "A flint head lashed to a stick. It chops.",
+      "id": "stone_axe",
+      "name": "Stone axe",
+      "examine": "A chipped stone lashed to a stick. It chops.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
@@ -346,19 +352,59 @@
       "tool": { "skill": "lumberjacking", "tier": 1, "level": 1, "speed_pct": 100 }
     },
     {
-      "id": "obsidian_axe",
-      "name": "Obsidian axe",
-      "examine": "Black glass on a hardwood haft. Bites deep and fast.",
+      "id": "bone_axe",
+      "name": "Bone axe",
+      "examine": "A sharpened bone blade on a hardwood haft.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": {"lumberjacking": 50} },
-      "tool": { "skill": "lumberjacking", "tier": 3, "level": 50, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": { "lumberjacking": 10 } },
+      "tool": { "skill": "lumberjacking", "tier": 2, "level": 10, "speed_pct": 105 }
     },
     {
-      "id": "antler_pick",
-      "name": "Antler pick",
-      "examine": "A deer antler, good for prising rock apart.",
+      "id": "flint_axe",
+      "name": "Flint axe",
+      "examine": "A knapped flint head on a pine haft. It bites well.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "lumberjacking": 20 } },
+      "tool": { "skill": "lumberjacking", "tier": 3, "level": 20, "speed_pct": 110 }
+    },
+    {
+      "id": "granite_axe",
+      "name": "Granite axe",
+      "examine": "A heavy granite head on a hornbeam haft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "lumberjacking": 30 } },
+      "tool": { "skill": "lumberjacking", "tier": 4, "level": 30, "speed_pct": 120 }
+    },
+    {
+      "id": "basalt_axe",
+      "name": "Basalt axe",
+      "examine": "A dark basalt head on a ginkgo haft. Trees don't last long.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "lumberjacking": 40 } },
+      "tool": { "skill": "lumberjacking", "tier": 5, "level": 40, "speed_pct": 135 }
+    },
+    {
+      "id": "obsidian_axe",
+      "name": "Obsidian axe",
+      "examine": "Black glass on a redwood haft. Bites deep and fast.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "lumberjacking": 50 } },
+      "tool": { "skill": "lumberjacking", "tier": 6, "level": 50, "speed_pct": 150 }
+    },
+    {
+      "id": "stone_pick",
+      "name": "Stone pick",
+      "examine": "A pointed stone lashed to a stick, good for prising rock apart.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
@@ -366,19 +412,59 @@
       "tool": { "skill": "excavating", "tier": 1, "level": 1, "speed_pct": 100 }
     },
     {
-      "id": "obsidian_pick",
-      "name": "Obsidian pick",
-      "examine": "An obsidian point on a hardwood haft. Rock gives way fast.",
+      "id": "bone_pick",
+      "name": "Bone pick",
+      "examine": "A bone point on a hardwood haft.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": {"excavating": 50} },
-      "tool": { "skill": "excavating", "tier": 3, "level": 50, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": { "excavating": 10 } },
+      "tool": { "skill": "excavating", "tier": 2, "level": 10, "speed_pct": 105 }
     },
     {
-      "id": "bone_shovel",
-      "name": "Bone shovel",
-      "examine": "A shoulder blade on a stick. It digs.",
+      "id": "flint_pick",
+      "name": "Flint pick",
+      "examine": "A flint point on a pine haft. Rock chips away.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "excavating": 20 } },
+      "tool": { "skill": "excavating", "tier": 3, "level": 20, "speed_pct": 110 }
+    },
+    {
+      "id": "granite_pick",
+      "name": "Granite pick",
+      "examine": "A granite point on a hornbeam haft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "excavating": 30 } },
+      "tool": { "skill": "excavating", "tier": 4, "level": 30, "speed_pct": 120 }
+    },
+    {
+      "id": "basalt_pick",
+      "name": "Basalt pick",
+      "examine": "A basalt point on a ginkgo haft. Rock gives way.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "excavating": 40 } },
+      "tool": { "skill": "excavating", "tier": 5, "level": 40, "speed_pct": 135 }
+    },
+    {
+      "id": "obsidian_pick",
+      "name": "Obsidian pick",
+      "examine": "An obsidian point on a redwood haft. Rock gives way fast.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "excavating": 50 } },
+      "tool": { "skill": "excavating", "tier": 6, "level": 50, "speed_pct": 150 }
+    },
+    {
+      "id": "stone_shovel",
+      "name": "Stone shovel",
+      "examine": "A flat stone on a stick. It digs.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
@@ -386,19 +472,59 @@
       "tool": { "skill": "digging", "tier": 1, "level": 1, "speed_pct": 100 }
     },
     {
-      "id": "obsidian_shovel",
-      "name": "Obsidian shovel",
-      "examine": "An obsidian-edged blade on a hardwood haft. It digs fast.",
+      "id": "bone_shovel",
+      "name": "Bone shovel",
+      "examine": "A shoulder blade on a hardwood haft.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": {"digging": 50} },
-      "tool": { "skill": "digging", "tier": 3, "level": 50, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": { "digging": 10 } },
+      "tool": { "skill": "digging", "tier": 2, "level": 10, "speed_pct": 105 }
     },
     {
-      "id": "bone_fishing_spear",
-      "name": "Bone fishing spear",
-      "examine": "A sharpened bone, barbed for fish.",
+      "id": "flint_shovel",
+      "name": "Flint shovel",
+      "examine": "A flint-edged blade on a pine haft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "digging": 20 } },
+      "tool": { "skill": "digging", "tier": 3, "level": 20, "speed_pct": 110 }
+    },
+    {
+      "id": "granite_shovel",
+      "name": "Granite shovel",
+      "examine": "A granite blade on a hornbeam haft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "digging": 30 } },
+      "tool": { "skill": "digging", "tier": 4, "level": 30, "speed_pct": 120 }
+    },
+    {
+      "id": "basalt_shovel",
+      "name": "Basalt shovel",
+      "examine": "A basalt blade on a ginkgo haft. It digs quickly.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "digging": 40 } },
+      "tool": { "skill": "digging", "tier": 5, "level": 40, "speed_pct": 135 }
+    },
+    {
+      "id": "obsidian_shovel",
+      "name": "Obsidian shovel",
+      "examine": "An obsidian-edged blade on a redwood haft. It digs fast.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "digging": 50 } },
+      "tool": { "skill": "digging", "tier": 6, "level": 50, "speed_pct": 150 }
+    },
+    {
+      "id": "wooden_fishing_spear",
+      "name": "Wooden fishing spear",
+      "examine": "A sharpened stick, barbed for fish.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
@@ -406,14 +532,141 @@
       "tool": { "skill": "angling", "tier": 1, "level": 1, "speed_pct": 100 }
     },
     {
+      "id": "bone_fishing_spear",
+      "name": "Bone fishing spear",
+      "examine": "Bone barbs on a hardwood shaft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "angling": 10 } },
+      "tool": { "skill": "angling", "tier": 2, "level": 10, "speed_pct": 105 }
+    },
+    {
+      "id": "flint_fishing_spear",
+      "name": "Flint fishing spear",
+      "examine": "Flint barbs on a pine shaft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "angling": 20 } },
+      "tool": { "skill": "angling", "tier": 3, "level": 20, "speed_pct": 110 }
+    },
+    {
+      "id": "granite_fishing_spear",
+      "name": "Granite fishing spear",
+      "examine": "Granite barbs on a hornbeam shaft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "angling": 30 } },
+      "tool": { "skill": "angling", "tier": 4, "level": 30, "speed_pct": 120 }
+    },
+    {
+      "id": "basalt_fishing_spear",
+      "name": "Basalt fishing spear",
+      "examine": "Basalt barbs on a ginkgo shaft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "main_hand", "requirements": { "angling": 40 } },
+      "tool": { "skill": "angling", "tier": 5, "level": 40, "speed_pct": 135 }
+    },
+    {
       "id": "obsidian_fishing_spear",
       "name": "Obsidian fishing spear",
-      "examine": "Obsidian barbs on a hardwood shaft. Fish don't stand a chance.",
+      "examine": "Obsidian barbs on a redwood shaft. Fish don't stand a chance.",
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "main_hand", "requirements": { "angling": 50 } },
-      "tool": { "skill": "angling", "tier": 3, "level": 50, "speed_pct": 150 }
+      "tool": { "skill": "angling", "tier": 6, "level": 50, "speed_pct": 150 }
+    },
+    {
+      "id": "hide_boots",
+      "name": "Hide boots",
+      "examine": "Protoceratops hide, stitched into boots. Tough on the feet.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "feet", "requirements": { "defence": 10 },
+        "bonuses": { "defence": { "melee": 2, "ranged": 2 } }
+      }
+    },
+    {
+      "id": "hide_gloves",
+      "name": "Hide gloves",
+      "examine": "Thick hide gloves. Good for grabbing things that bite.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "hands", "requirements": { "defence": 10 },
+        "bonuses": { "defence": { "melee": 2, "ranged": 2 } }
+      }
+    },
+    {
+      "id": "hide_cap",
+      "name": "Hide cap",
+      "examine": "A leathery cap with a scrap of bony frill at the front.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "head", "requirements": { "defence": 10 },
+        "bonuses": { "defence": { "melee": 3, "ranged": 3 } }
+      }
+    },
+    {
+      "id": "hide_leggings",
+      "name": "Hide leggings",
+      "examine": "Hide leggings. Less drafty than a loincloth.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "legs", "requirements": { "defence": 10 },
+        "bonuses": { "defence": { "melee": 6, "ranged": 6 } }
+      }
+    },
+    {
+      "id": "hide_tunic",
+      "name": "Hide tunic",
+      "examine": "A thick tunic of Protoceratops hide. Claws skid off it.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "body", "requirements": { "defence": 10 },
+        "bonuses": { "defence": { "melee": 9, "ranged": 9 } }
+      }
+    },
+    {
+      "id": "shell_ring",
+      "name": "Shell ring",
+      "examine": "A ring of polished shell. Pretty, and a little lucky.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ring", "bonuses": { "accuracy": { "melee": 1, "ranged": 1, "voodoo": 1 } } }
+    },
+    {
+      "id": "shell_necklace",
+      "name": "Shell necklace",
+      "examine": "Shells threaded on sinew. They clack when you move.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "neck", "bonuses": { "accuracy": { "melee": 1, "ranged": 1, "voodoo": 1 }, "defence": { "melee": 1, "ranged": 1, "voodoo": 1 } } }
+    },
+    {
+      "id": "tooth_necklace",
+      "name": "Tooth necklace",
+      "examine": "Raptor teeth strung between shells. Fierce-looking.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "neck", "bonuses": { "accuracy": { "melee": 2, "ranged": 2, "voodoo": 2 }, "strength": { "melee": 4 } } }
     },
     {
       "id": "raw_lungfish",

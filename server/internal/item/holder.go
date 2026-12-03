@@ -133,6 +133,9 @@ type Holder struct {
 	// kit is the version of the starting-kit top-ups this holder has had (Catalog.TopUp). Saved with
 	// the items.
 	kit int
+	// ids is the rename version (data/items.json renames) its item ids are at. Saved with the items,
+	// so the next load knows which renames it still needs (ADR 0021).
+	ids int
 }
 
 // Kit is the version of the starting-kit top-ups the holder has had.

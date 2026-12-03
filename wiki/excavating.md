@@ -10,7 +10,7 @@ Mine rocks for stone, flint, granite, basalt and obsidian, the stuff of [weapons
 
 ## How to mine
 
-1. Have a pick with you. It can be in your inventory or held in your hand. You start with a Antler pick.
+1. Have a pick with you. It can be in your inventory or held in your hand. You start with a Stone pick.
 2. Left-click a rock, or right-click it and choose **Mine**. You walk up to it and start.
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Excavating XP.
 4. You stop when your inventory is full, when the rock runs out, or when you walk away or use an item.
@@ -23,7 +23,7 @@ If you can't mine something, the chat box says why: you might need a higher leve
 
 ## Where to mine, and tools
 
-Better picks work faster, but each needs a Excavating level to use (and to hold).
+Better picks work faster, but each needs an Excavating level to use (and to hold). Make them with [Crafting](crafting.md).
 
 <!-- gathering-tables: generated from data/nodes/excavating.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Where | Level | XP | You get |
@@ -36,6 +36,10 @@ Better picks work faster, but each needs a Excavating level to use (and to hold)
 
 | Tool | Level | Speed |
 |---|---|---|
-| Antler pick | 1 | Normal |
+| Stone pick | 1 | Normal |
+| Bone pick | 10 | 1.05× as fast |
+| Flint pick | 20 | 1.1× as fast |
+| Granite pick | 30 | 1.2× as fast |
+| Basalt pick | 40 | 1.35× as fast |
 | Obsidian pick | 50 | 1.5× as fast |
 <!-- /gathering-tables -->

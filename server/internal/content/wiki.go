@@ -100,6 +100,18 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 				return nil, err
 			}
 		}
+		if gear := c.GearMarkdown(skill); gear != "" {
+			start, end := gearMarkers(skill)
+			if err := gen(c.SkillPage(skill), start, end, gear); err != nil {
+				return nil, err
+			}
+		}
+		if tools := c.ToolsMarkdown(skill); tools != "" {
+			start, end := toolMarkers(skill)
+			if err := gen(c.SkillPage(skill), start, end, tools); err != nil {
+				return nil, err
+			}
+		}
 		if potions := c.PotionsMarkdown(skill); potions != "" {
 			start, end := potionMarkers(skill)
 			if err := gen(c.SkillPage(skill), start, end, potions); err != nil {
@@ -277,19 +289,131 @@ func (c *Content) WeaponsMarkdown(skill string) string {
 			}
 			w, bon := d.Equip.Weapon, d.Equip.Bonuses
 			style := w.Style.String()
-			needs := "Nothing"
-			if len(d.Equip.Requirements) > 0 {
-				var parts []string
-				for _, req := range d.Equip.Requirements {
-					parts = append(parts, fmt.Sprintf("%s %d", c.skillName(req.Skill), req.Level))
-				}
-				needs = strings.Join(parts, ", ")
-			}
+			needs := c.requirementWords(d.Equip.Requirements)
 			fmt.Fprintf(&b, "| %s | %s | %s s | %+d | %+d | %s |\n", d.Name, strings.ToUpper(style[:1])+style[1:],
 				strconv.FormatFloat(float64(w.AttackSpeedMs)/1000, 'f', -1, 64), bon.Accuracy[item.Melee], bon.Strength[item.Melee], needs)
 		}
 	}
 	return b.String()
+}
+
+func gearMarkers(skill string) (start, end string) {
+	return "<!-- gear-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /gear-table -->"
+}
+
+// GearMarkdown is the table of things to wear that a processing skill makes (armour and jewellery:
+// equipment that's neither a weapon nor a tool), for its wiki page: each one's slot, its bonuses and
+// the levels needed to wear it, in recipe order. It's "" if the skill makes none.
+func (c *Content) GearMarkdown(skill string) string {
+	var b strings.Builder
+	for _, d := range c.madeBy(skill) {
+		if d.Equip == nil || d.Equip.Weapon != nil || d.Tool != nil {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("| Item | Worn on | Bonuses | Needs to wear |\n|---|---|---|---|\n")
+		}
+		slot := strings.ReplaceAll(d.Equip.Slot.String(), "_", " ")
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", d.Name, strings.ToUpper(slot[:1])+slot[1:], bonusWords(&d.Equip.Bonuses),
+			c.requirementWords(d.Equip.Requirements))
+	}
+	return b.String()
+}
+
+func toolMarkers(skill string) (start, end string) {
+	return "<!-- tool-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /tool-table -->"
+}
+
+// ToolsMarkdown is the table of gathering tools a processing skill makes, for its wiki page: which
+// skill each is for, the level needed to use it and how fast it is, in recipe order. It's "" if the
+// skill makes none.
+func (c *Content) ToolsMarkdown(skill string) string {
+	var b strings.Builder
+	for _, d := range c.madeBy(skill) {
+		if d.Tool == nil {
+			continue
+		}
+		if b.Len() == 0 {
+			b.WriteString("| Tool | For | Level to use | Speed |\n|---|---|---|---|\n")
+		}
+		fmt.Fprintf(&b, "| %s | %s | %d | %s |\n", d.Name, c.skillName(d.Tool.Skill), d.Tool.Level, speedWords(d.Tool.SpeedPct))
+	}
+	return b.String()
+}
+
+// madeBy is every item a processing skill's recipes make, once each, in recipe order.
+func (c *Content) madeBy(skill string) []*item.Def {
+	var out []*item.Def
+	seen := map[*item.Def]bool{}
+	for _, r := range c.Recipes.All() {
+		if r.SkillID != skill {
+			continue
+		}
+		for _, o := range r.Outputs {
+			if !seen[o.Def] {
+				seen[o.Def] = true
+				out = append(out, o.Def)
+			}
+		}
+	}
+	return out
+}
+
+// bonusWords says an item's combat bonuses: "+2 accuracy", or by class where they differ ("+2 melee
+// and ranged defence"); "None" if it has none.
+func bonusWords(bon *item.Bonuses) string {
+	classes := [item.NumClasses]string{"melee", "ranged", "voodoo"}
+	var parts []string
+	for _, kind := range []struct {
+		name string
+		by   [item.NumClasses]int
+	}{{"accuracy", bon.Accuracy}, {"strength", bon.Strength}, {"defence", bon.Defence}} {
+		if kind.by[item.Melee] != 0 && kind.by == [item.NumClasses]int{kind.by[0], kind.by[0], kind.by[0]} {
+			parts = append(parts, fmt.Sprintf("%+d %s", kind.by[0], kind.name))
+			continue
+		}
+		// Classes with the same bonus go together, in class order.
+		var values []int
+		byValue := map[int][]string{}
+		for cl, v := range kind.by {
+			if v == 0 {
+				continue
+			}
+			if byValue[v] == nil {
+				values = append(values, v)
+			}
+			byValue[v] = append(byValue[v], classes[cl])
+		}
+		for _, v := range values {
+			parts = append(parts, fmt.Sprintf("%+d %s %s", v, strings.Join(byValue[v], " and "), kind.name))
+		}
+	}
+	if len(parts) == 0 {
+		return "None"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// requirementWords lists the levels needed to equip an item ("Defence 10"), or "Nothing".
+func (c *Content) requirementWords(reqs []item.Requirement) string {
+	if len(reqs) == 0 {
+		return "Nothing"
+	}
+	var parts []string
+	for _, req := range reqs {
+		parts = append(parts, fmt.Sprintf("%s %d", c.skillName(req.Skill), req.Level))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// speedWords is a tool's speed: "Normal" at 100%, otherwise "1.5× as fast".
+func speedWords(pct int) string {
+	if pct == 100 {
+		return "Normal"
+	}
+	return strconv.FormatFloat(float64(pct)/100, 'f', -1, 64) + "× as fast"
 }
 
 func potionMarkers(skill string) (start, end string) {
@@ -448,11 +572,7 @@ func (c *Content) GatheringMarkdown(skill string) string {
 			b.WriteString("\n| Tool | Level | Speed |\n|---|---|---|\n")
 			tools = true
 		}
-		speed := "Normal"
-		if p := d.Tool.SpeedPct; p != 100 {
-			speed = strconv.FormatFloat(float64(p)/100, 'f', -1, 64) + "× as fast"
-		}
-		fmt.Fprintf(&b, "| %s | %d | %s |\n", d.Name, d.Tool.Level, speed)
+		fmt.Fprintf(&b, "| %s | %d | %s |\n", d.Name, d.Tool.Level, speedWords(d.Tool.SpeedPct))
 	}
 	return b.String()
 }

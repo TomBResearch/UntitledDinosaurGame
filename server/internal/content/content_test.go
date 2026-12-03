@@ -129,8 +129,8 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	if len(nodes) != 5 {
 		t.Errorf("expected the five nodes files, got %v", nodes)
 	}
-	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 3 {
-		t.Errorf("expected the weaponcrafting, herbology and cooking recipes, got %v", recipes)
+	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 4 {
+		t.Errorf("expected the crafting, weaponcrafting, herbology and cooking recipes, got %v", recipes)
 	}
 	// A nodes file that's gone from data/ goes from the client's copy too.
 	write(t, out, "nodes/old.json", "{}")
@@ -291,7 +291,7 @@ func TestItemsLoad(t *testing.T) {
 		t.Fatal("a new character should start wearing the pelt loincloth")
 	}
 	// The owner's answer of 2026-12-02: a tier 1 tool for each gathering skill (docs/design/items-and-bank.md).
-	for _, id := range []string{"flint_axe", "antler_pick", "bone_shovel"} {
+	for _, id := range []string{"stone_axe", "stone_pick", "stone_shovel"} {
 		if d := c.Items.Get(id); d == nil || start.Count(d) != 1 || d.Tool == nil || d.Tool.Tier != 1 {
 			t.Errorf("a new character should start with a tier 1 %s", id)
 		}

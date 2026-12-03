@@ -1,0 +1,295 @@
+{
+  "about": "Crafting recipes (docs/design/skills.md, \"Crafting in M4\"). Made at a workbench (data/stations.json) by a player with at least level in Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The gathering tools follow the tool ladder, one tier every 10 levels, each from that tier's wood and stone or bone; hide armour is the basic tier-10 armour; shell jewellery is early-game gear with tiny bonuses. What the items do (tool speeds, bonuses, the levels needed to use or wear them) is in data/items.json.",
+  "skill": "crafting",
+  "action": "Craft",
+  "recipes": [
+    {
+      "id": "stone_axe",
+      "station": "workbench",
+      "level": 1,
+      "xp": 15,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 1 }, { "item": "stone", "qty": 1 }],
+      "outputs": [{ "item": "stone_axe", "qty": 1 }]
+    },
+    {
+      "id": "stone_pick",
+      "station": "workbench",
+      "level": 1,
+      "xp": 15,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 1 }, { "item": "stone", "qty": 1 }],
+      "outputs": [{ "item": "stone_pick", "qty": 1 }]
+    },
+    {
+      "id": "stone_shovel",
+      "station": "workbench",
+      "level": 1,
+      "xp": 15,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 1 }, { "item": "stone", "qty": 1 }],
+      "outputs": [{ "item": "stone_shovel", "qty": 1 }]
+    },
+    {
+      "id": "wooden_fishing_spear",
+      "station": "workbench",
+      "level": 1,
+      "xp": 15,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 2 }],
+      "outputs": [{ "item": "wooden_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "shell_ring",
+      "station": "workbench",
+      "level": 5,
+      "xp": 20,
+      "action_ms": 3000,
+      "inputs": [{ "item": "shells", "qty": 15 }],
+      "outputs": [{ "item": "shell_ring", "qty": 1 }]
+    },
+    {
+      "id": "hide_boots",
+      "station": "workbench",
+      "level": 8,
+      "xp": 25,
+      "action_ms": 3000,
+      "inputs": [{ "item": "protoceratops_hide", "qty": 1 }],
+      "outputs": [{ "item": "hide_boots", "qty": 1 }]
+    },
+    {
+      "id": "hide_gloves",
+      "station": "workbench",
+      "level": 9,
+      "xp": 25,
+      "action_ms": 3000,
+      "inputs": [{ "item": "protoceratops_hide", "qty": 1 }],
+      "outputs": [{ "item": "hide_gloves", "qty": 1 }]
+    },
+    {
+      "id": "bone_axe",
+      "station": "workbench",
+      "level": 10,
+      "xp": 40,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "bone_axe", "qty": 1 }]
+    },
+    {
+      "id": "bone_pick",
+      "station": "workbench",
+      "level": 10,
+      "xp": 40,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "bone_pick", "qty": 1 }]
+    },
+    {
+      "id": "bone_shovel",
+      "station": "workbench",
+      "level": 10,
+      "xp": 40,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "bone_shovel", "qty": 1 }]
+    },
+    {
+      "id": "bone_fishing_spear",
+      "station": "workbench",
+      "level": 10,
+      "xp": 40,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "bone_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "hide_cap",
+      "station": "workbench",
+      "level": 10,
+      "xp": 30,
+      "action_ms": 3000,
+      "inputs": [{ "item": "protoceratops_hide", "qty": 1 }],
+      "outputs": [{ "item": "hide_cap", "qty": 1 }]
+    },
+    {
+      "id": "shell_necklace",
+      "station": "workbench",
+      "level": 12,
+      "xp": 40,
+      "action_ms": 3000,
+      "inputs": [{ "item": "shells", "qty": 30 }],
+      "outputs": [{ "item": "shell_necklace", "qty": 1 }]
+    },
+    {
+      "id": "hide_leggings",
+      "station": "workbench",
+      "level": 12,
+      "xp": 55,
+      "action_ms": 3000,
+      "inputs": [{ "item": "protoceratops_hide", "qty": 2 }],
+      "outputs": [{ "item": "hide_leggings", "qty": 1 }]
+    },
+    {
+      "id": "hide_tunic",
+      "station": "workbench",
+      "level": 14,
+      "xp": 80,
+      "action_ms": 3000,
+      "inputs": [{ "item": "protoceratops_hide", "qty": 3 }],
+      "outputs": [{ "item": "hide_tunic", "qty": 1 }]
+    },
+    {
+      "id": "flint_axe",
+      "station": "workbench",
+      "level": 20,
+      "xp": 65,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 1 }, { "item": "flint", "qty": 1 }],
+      "outputs": [{ "item": "flint_axe", "qty": 1 }]
+    },
+    {
+      "id": "flint_pick",
+      "station": "workbench",
+      "level": 20,
+      "xp": 65,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 1 }, { "item": "flint", "qty": 1 }],
+      "outputs": [{ "item": "flint_pick", "qty": 1 }]
+    },
+    {
+      "id": "flint_shovel",
+      "station": "workbench",
+      "level": 20,
+      "xp": 65,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 1 }, { "item": "flint", "qty": 1 }],
+      "outputs": [{ "item": "flint_shovel", "qty": 1 }]
+    },
+    {
+      "id": "flint_fishing_spear",
+      "station": "workbench",
+      "level": 20,
+      "xp": 65,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 1 }, { "item": "flint", "qty": 1 }],
+      "outputs": [{ "item": "flint_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "tooth_necklace",
+      "station": "workbench",
+      "level": 25,
+      "xp": 75,
+      "action_ms": 3000,
+      "inputs": [{ "item": "shells", "qty": 20 }, { "item": "small_tooth", "qty": 2 }],
+      "outputs": [{ "item": "tooth_necklace", "qty": 1 }]
+    },
+    {
+      "id": "granite_axe",
+      "station": "workbench",
+      "level": 30,
+      "xp": 95,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_axe", "qty": 1 }]
+    },
+    {
+      "id": "granite_pick",
+      "station": "workbench",
+      "level": 30,
+      "xp": 95,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_pick", "qty": 1 }]
+    },
+    {
+      "id": "granite_shovel",
+      "station": "workbench",
+      "level": 30,
+      "xp": 95,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_shovel", "qty": 1 }]
+    },
+    {
+      "id": "granite_fishing_spear",
+      "station": "workbench",
+      "level": 30,
+      "xp": 95,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "basalt_axe",
+      "station": "workbench",
+      "level": 40,
+      "xp": 130,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 1 }, { "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_axe", "qty": 1 }]
+    },
+    {
+      "id": "basalt_pick",
+      "station": "workbench",
+      "level": 40,
+      "xp": 130,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 1 }, { "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_pick", "qty": 1 }]
+    },
+    {
+      "id": "basalt_shovel",
+      "station": "workbench",
+      "level": 40,
+      "xp": 130,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 1 }, { "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_shovel", "qty": 1 }]
+    },
+    {
+      "id": "basalt_fishing_spear",
+      "station": "workbench",
+      "level": 40,
+      "xp": 130,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 1 }, { "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_axe",
+      "station": "workbench",
+      "level": 50,
+      "xp": 175,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 1 }, { "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_axe", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_pick",
+      "station": "workbench",
+      "level": 50,
+      "xp": 175,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 1 }, { "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_pick", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_shovel",
+      "station": "workbench",
+      "level": 50,
+      "xp": 175,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 1 }, { "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_shovel", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_fishing_spear",
+      "station": "workbench",
+      "level": 50,
+      "xp": 175,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 1 }, { "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_fishing_spear", "qty": 1 }]
+    }
+  ]
+}

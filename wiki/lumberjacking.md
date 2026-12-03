@@ -10,7 +10,7 @@ Chop trees for logs. Logs make the shafts and hafts of [weapons](weapon-crafting
 
 ## How to chop
 
-1. Have an axe with you. It can be in your inventory or held in your hand. You start with a Flint axe.
+1. Have an axe with you. It can be in your inventory or held in your hand. You start with a Stone axe.
 2. Left-click a tree, or right-click it and choose **Chop**. You walk up to it and start.
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Lumberjacking XP.
 4. You stop when your inventory is full, when the tree runs out, or when you walk away or use an item.
@@ -23,7 +23,7 @@ If you can't chop something, the chat box says why: you might need a higher leve
 
 ## Where to chop, and tools
 
-Better axes work faster, but each needs a Lumberjacking level to use (and to hold).
+Better axes work faster, but each needs a Lumberjacking level to use (and to hold). Make them with [Crafting](crafting.md).
 
 <!-- gathering-tables: generated from data/nodes/lumberjacking.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Where | Level | XP | You get |
@@ -37,6 +37,10 @@ Better axes work faster, but each needs a Lumberjacking level to use (and to hol
 
 | Tool | Level | Speed |
 |---|---|---|
-| Flint axe | 1 | Normal |
+| Stone axe | 1 | Normal |
+| Bone axe | 10 | 1.05× as fast |
+| Flint axe | 20 | 1.1× as fast |
+| Granite axe | 30 | 1.2× as fast |
+| Basalt axe | 40 | 1.35× as fast |
 | Obsidian axe | 50 | 1.5× as fast |
 <!-- /gathering-tables -->

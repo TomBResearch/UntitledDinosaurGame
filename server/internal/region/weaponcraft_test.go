@@ -250,8 +250,8 @@ func TestWieldingANewWeaponNeedsItsStrength(t *testing.T) {
 func TestTheNewTreesAndRocksCanBeGathered(t *testing.T) {
 	c, _ := testData(t)
 	for _, tc := range []struct{ node, tool, skill string }{
-		{"redwood_tree", "flint_axe", "lumberjacking"},
-		{"basalt_rock", "antler_pick", "excavating"},
+		{"redwood_tree", "stone_axe", "lumberjacking"},
+		{"basalt_rock", "stone_pick", "excavating"},
 	} {
 		t.Run(tc.node, func(t *testing.T) {
 			h := newNodesHarness(t)

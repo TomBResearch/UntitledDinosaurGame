@@ -258,9 +258,11 @@ type Requirement struct {
 
 // File is data/items.json.
 type File struct {
-	About string    `json:"about"`
-	Start StartFile `json:"start"`
-	Items []DefFile `json:"items"`
+	About string `json:"about"`
+	// Renames move saved items to new ids, by version (ADR 0021).
+	Renames []RenameFile `json:"renames,omitempty"`
+	Start   StartFile    `json:"start"`
+	Items   []DefFile    `json:"items"`
 }
 
 // StartFile is what a new character has: equipment by slot id, and inventory stacks in order, plus
@@ -365,6 +367,8 @@ type Catalog struct {
 	byID   map[string]*Def
 	start  Holder
 	topUps []topUp
+	// renames are data/items.json renames by version: renames[v-1] is version v's, old id to new.
+	renames []map[string]string
 }
 
 // topUp is one versioned addition to the starting kit.
@@ -451,7 +455,11 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 		c.byID[d.ID] = d
 	}
 	if len(problems) == 0 {
+		problems = c.buildRenames(f.Renames)
+	}
+	if len(problems) == 0 {
 		c.start, problems = c.buildStart(f.Start)
+		c.start.ids = len(c.renames)
 	}
 	return c, problems
 }

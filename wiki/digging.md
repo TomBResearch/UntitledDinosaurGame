@@ -1,7 +1,7 @@
 ---
 title: Digging
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Digging
@@ -10,7 +10,7 @@ Dig up bones, teeth and fossils from dig sites. Digging is a [gathering skill](s
 
 ## How to dig
 
-1. Have a shovel with you. It can be in your inventory or held in your hand. You start with a Bone shovel.
+1. Have a shovel with you. It can be in your inventory or held in your hand. You start with a Stone shovel.
 2. Left-click a dig site, or right-click it and choose **Dig**. You walk up to it and start.
 3. Your character keeps going on their own. Each try might get you something; the higher your level, the more often it works. Every success gives Digging XP.
 4. You stop when your inventory is full, when the dig site runs out, or when you walk away or use an item.
@@ -23,7 +23,7 @@ If you can't dig something, the chat box says why: you might need a higher level
 
 ## Where to dig, and tools
 
-Better shovels work faster, but each needs a Digging level to use (and to hold).
+Better shovels work faster, but each needs a Digging level to use (and to hold). Make them with [Crafting](crafting.md).
 
 <!-- gathering-tables: generated from data/nodes/digging.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Where | Level | XP | You get |
@@ -33,6 +33,10 @@ Better shovels work faster, but each needs a Digging level to use (and to hold).
 
 | Tool | Level | Speed |
 |---|---|---|
-| Bone shovel | 1 | Normal |
+| Stone shovel | 1 | Normal |
+| Bone shovel | 10 | 1.05× as fast |
+| Flint shovel | 20 | 1.1× as fast |
+| Granite shovel | 30 | 1.2× as fast |
+| Basalt shovel | 40 | 1.35× as fast |
 | Obsidian shovel | 50 | 1.5× as fast |
 <!-- /gathering-tables -->
