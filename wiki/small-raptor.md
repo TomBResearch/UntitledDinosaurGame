@@ -18,7 +18,7 @@ updated: 2026-12-02
 
 Small raptors wander around their patch of grass. Hit one and it bites back, chasing you if you run. Go far enough and it gives up, trots home and heals. Kill it and it drops its **bones**, and often something else, for you: only you can see them, for 2 minutes ([The bank](bank.md#dropping-things)). Another one turns up after a while.
 
-They're the first thing to fight: a new character with a [Bone club](combat.md#your-first-weapon) can take one on, though a few fights in a row will wear you down. See [Combat](combat.md).
+They're the first thing to fight: a new character with a [Bone club](combat.md#your-first-weapons) can take one on, though a few fights in a row will wear you down. See [Combat](combat.md).
 
 ## Drops
 

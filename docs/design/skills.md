@@ -7,7 +7,7 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 | Group | Skill (id) | How you train it | What it's for |
 |---|---|---|---|
 | Combat | **Strength** (`strength`) | Melee attacks | Melee accuracy and damage. Unlocks melee weapons. |
-| Combat | **Ranged** (`ranged`) | Slingshots, throwing spears, bolas | Ranged accuracy and damage. Unlocks ranged weapons. |
+| Combat | **Ranged** (`ranged`) | Slingshots firing shot (M5); throwing spears and bolas later | Ranged accuracy and damage. Unlocks slingshots and better shot ([combat.md](combat.md#ranged-owner-2026-12-03)). |
 | Combat | **Voodoo** (`voodoo`) | Casting with staffs and totems | Magic accuracy and damage, plus utility spells. Unlocks staffs. |
 | Combat | **Defence** (`defence`) | Any combat, in the Defend stance ([combat.md](combat.md)) | Reduces enemy hit chance. Unlocks armour. |
 | Combat | **Hitpoints** (`hitpoints`) | A third on top of all combat XP. Starts at level 10. | Raises your maximum HP (10 per level) |
@@ -16,7 +16,7 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 | Gathering | **Excavating** (`excavating`) | Rocks and ore | Flint, stone, obsidian and other minerals |
 | Gathering | **Angling** (`angling`) | Fishing spots | Raw fish (cooking) |
 | Processing | **Crafting** (`crafting`) | Making things at workbenches | Gathering tools, hide armour and shell jewellery (M4); clothing and better armour and jewellery later |
-| Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at knapping stones | Clubs, spears and daggers (M4); slingshots, voodoo staffs and ammo later |
+| Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at knapping stones | Clubs, spears and daggers (M4); slingshots and shot (M5); voodoo staffs later |
 | Processing | **Herbology** (`herbology`) | Gathering herbs and brewing | Potions: boosts, cures, utility |
 | Processing | **Cooking** (`cooking`) | Fires and cooking spots | Food, which is how you heal |
 | Other | **Hunting** (`hunting`) | Tasks from Hunt Masters ([below](#hunting)) | Some creatures can only be hunted at a high enough Hunting level, and special rewards |
@@ -86,7 +86,7 @@ Built in the M4 task "Weapon-Crafting". The weapon list (names, levels and input
 **Decided by the owner on 2026-12-03:**
 - **One station per skill.** Weapon-Crafting is done at a **Knapping stone** ("A flat anvil stone, littered with sharp flakes. Good for shaping weapons."; its option is **Make**). One sits by the spawn camp fire in the greybox.
 - **Nothing fails.** With the level and the inputs, every action makes the weapon.
-- **Melee only for now.** Ranged ammo, slingshots and Voodoo staffs wait for M5.
+- **Melee only for now.** Ranged ammo, slingshots and Voodoo staffs wait for M5. *(M5 added slingshots and shot: [below](#slingshots-and-shot-in-m5).)*
 - **Weapon bonuses are shown on the wiki** (the combat formulas stay private).
 
 It works like Cooking: click the stone, or Use a material on it (logs, bones, stone, flint, granite, basalt, obsidian and the Razor-sharp tooth have a `use` option), and the make-X box lists the recipes you have the inputs for, with what each uses. Each action takes 3 s, uses up every input and gives the weapon and the XP. Spears are stab and lean to accuracy; clubs are crush and lean to strength; both swing every 2.4 s. Wielding a weapon needs Strength (`equip.requirements` in `data/items.json`), set by its material; making it needs only Weapon-Crafting.
@@ -129,6 +129,13 @@ The Sharp-tooth dagger is the quick, rare one: its tooth is the small raptor's 1
 - The Ginkgo tree shares its name with Herbology's Ginkgo sapling on purpose: the leaf and the logs come from the same plant.
 - Digging and Angling get no new tiers for now.
 - The obsidian tools moved from level 30 to 50, to match the Obsidian rock and the [tool ladder](#material-tiers-and-the-tool-ladder) (owner, 2026-12-03). They keep 1.5×. Nothing made or dropped them, so no character is affected. The rest of the ladder is for the Crafting task.
+
+### Slingshots and shot in M5
+
+Built in M5's Ranged task and approved by the owner on 2026-12-03 ([combat.md](combat.md#ranged-owner-2026-12-03) has the numbers). At the same Knapping stone, with the same 3 s actions that never fail:
+- **Slingshots:** one per wood, from **2 logs** of it: Fern (1), Hardwood (12), Pine (22), Hornbeam (32), Ginkgo (42) and Redwood (52), each 2 levels above its wood's tier so they don't share a level with a spear or club. Wielding one needs Ranged at its wood's tier (Fern needs nothing).
+- **Shot:** one per rock, **1 rock makes 15**: Stone (1), Flint (20), Granite (30), Basalt (40) and Obsidian (50). Firing it needs Ranged at its rock's tier.
+- The Weapon-Crafting wiki page has generated slingshot and shot tables, and so does the Ranged page.
 
 ## Herbology in M4
 
