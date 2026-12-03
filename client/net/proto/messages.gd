@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x67df0bcd
+const PROTOCOL_HASH: int = 0xddf6f526
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -185,6 +185,15 @@ enum BoostNote {
 	WORN_OFF = 1,
 }
 
+## Why your ranged attack didn't start or stopped, sent only to you (ranged_message).
+enum RangedNote {
+	## You have no ammo in your ammo slot.
+	NO_AMMO = 0,
+	## The ammo in your ammo slot (`item_id`) is too good for your ranged weapon: it fires only ammo up
+	## to its own tier (its examine text says which).
+	AMMO_TOO_STRONG = 1,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -247,6 +256,8 @@ const MSG_RARE_DROP: int = 118
 const MSG_BOOSTS: int = 124
 const MSG_DRANK: int = 125
 const MSG_BOOST_MESSAGE: int = 126
+const MSG_PROJECTILE: int = 150
+const MSG_RANGED_MESSAGE: int = 151
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -650,6 +661,10 @@ static func new_message(id: int) -> Message:
 			return Drank.new()
 		MSG_BOOST_MESSAGE:
 			return BoostMessage.new()
+		MSG_PROJECTILE:
+			return Projectile.new()
+		MSG_RANGED_MESSAGE:
+			return RangedMessage.new()
 	return null
 
 
@@ -2563,4 +2578,62 @@ class BoostMessage extends Message:
 	func decode_body(r: Reader) -> void:
 		note = r.enum8(2) as BoostNote
 		skill = r.u8()
+		item_id = r.utf8(48)
+
+
+## Someone in view fired a ranged weapon at someone (the client draws the shot flying). Sent to
+## everyone who can see the attacker, just before the hit on the target. Each one used up one ammo.
+class Projectile extends Message:
+	var source: int = 0
+	var target: int = 0
+	## The ammo fired, from data/items.json.
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_PROJECTILE
+
+	func message_name() -> String:
+		return "projectile"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 59
+
+	func encode_body(w: Writer) -> void:
+		w.u32(source)
+		w.u32(target)
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		source = r.u32()
+		target = r.u32()
+		item_id = r.utf8(48)
+
+
+## Why your ranged attack didn't start or stopped. Sent only to you.
+class RangedMessage extends Message:
+	var note: RangedNote = RangedNote.NO_AMMO
+	## For ammo_too_strong: the ammo worn. Empty otherwise.
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_RANGED_MESSAGE
+
+	func message_name() -> String:
+		return "ranged_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 50
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 2)
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(2) as RangedNote
 		item_id = r.utf8(48)

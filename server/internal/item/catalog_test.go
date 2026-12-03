@@ -64,6 +64,23 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 		"weapon: off hand":       func(f *File) { f.Items[5].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 2400} },
 		"weapon: unknown style":  func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "tickle", AttackSpeedMs: 2400} },
 		"weapon: too fast":       func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 50} },
+		"ammo: no ammo block":    func(f *File) { f.Items[7].Ammo = nil },
+		"ammo: not worn as ammo": func(f *File) { f.Items[2].Ammo = &AmmoFile{Tier: 1} },
+		"ammo: tier zero":        func(f *File) { f.Items[7].Ammo.Tier = 0 },
+		"ranged: no range": func(f *File) {
+			f.Items[4].Equip.Weapon = &WeaponFile{Style: "ranged", AttackSpeedMs: 2400, AmmoTier: 1}
+		},
+		"ranged: too far": func(f *File) {
+			f.Items[4].Equip.Weapon = &WeaponFile{Style: "ranged", AttackSpeedMs: 2400, RangeM: MaxRangeM + 1, AmmoTier: 1}
+		},
+		"ranged: no ammo tier": func(f *File) {
+			f.Items[4].Equip.Weapon = &WeaponFile{Style: "ranged", AttackSpeedMs: 2400, RangeM: 10}
+		},
+		"ranged: nothing to fire": func(f *File) {
+			f.Items[4].Equip.Weapon = &WeaponFile{Style: "ranged", AttackSpeedMs: 2400, RangeM: 10, AmmoTier: 1}
+			f.Items[7].Ammo.Tier, f.Items[8].Ammo.Tier = 2, 3
+		},
+		"melee: a range": func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 2400, RangeM: 2} },
 		"bonus: too big":         func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Strength: ClassBonusFile{Melee: MaxBonus + 1}} },
 		"bonus: too small":       func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Defence: ClassBonusFile{Voodoo: MinBonus - 1}} },
 		"top-up: from 2": func(f *File) {

@@ -89,6 +89,8 @@ func samples() []sample {
 		{"skills_empty", []Message{&Skills{}}},
 		{"xp_gained_level_up", []Message{&XPGained{Skill: 6, Amount: 25, XP: 1830}, &LevelUp{Skill: 6, Level: 10}}},
 		{"rare_drop", []Message{&RareDrop{ItemID: "razor_sharp_tooth", Qty: 1}}},
+		{"ranged", []Message{&Projectile{Source: 3, Target: 70000, ItemID: "stone_shot"},
+			&RangedMessage{Note: RangedNoteAmmoTooStrong, ItemID: "obsidian_shot"}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},
