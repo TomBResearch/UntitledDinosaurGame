@@ -175,3 +175,16 @@ func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
 		t.Errorf("the food table:\n%s", md)
 	}
 }
+
+// A skill's wiki page comes from its display name; a skill that makes no weapons has no weapons table.
+func TestSkillPagesAndTheWeaponsTable(t *testing.T) {
+	c := mustLoad(t, repoData)
+	for skill, want := range map[string]string{"weaponcrafting": "weapon-crafting.md", "cooking": "cooking.md", "lumberjacking": "lumberjacking.md"} {
+		if got := c.SkillPage(skill); got != want {
+			t.Errorf("SkillPage(%q) = %q, want %q", skill, got, want)
+		}
+	}
+	if md := c.WeaponsMarkdown("cooking"); md != "" {
+		t.Errorf("cooking makes no weapons, but got:\n%s", md)
+	}
+}
