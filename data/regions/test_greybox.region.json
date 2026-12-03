@@ -2884,17 +2884,22 @@
     {"node_id":"fossil_bed","pos":[6.000,1.096,32.000]},
     {"node_id":"muddy_shallows","pos":[25.900,-0.600,20.500]},
     {"node_id":"muddy_shallows","pos":[26.100,-0.600,25.000]},
-    {"node_id":"deep_pool","pos":[16.000,-0.600,-13.000]}
+    {"node_id":"deep_pool","pos":[16.000,-0.600,-13.000]},
+    {"node_id":"horsetail_patch","pos":[-12.000,1.414,18.000]},
+    {"node_id":"horsetail_patch","pos":[-11.000,1.364,22.000]},
+    {"node_id":"ginkgo_sapling","pos":[-16.000,1.300,20.000]},
+    {"node_id":"magnolia_bush","pos":[-17.000,1.599,26.000]}
   ],
   "respawn_points": [
     {"pos":[-2.000,1.188,24.000]},
     {"pos":[-2.500,1.250,20.000]},
     {"pos":[18.000,0.750,22.000]}
   ],
-  "source_hash": "1ccf4a08e9409227b4025c6957944a8e70b251d3312e4567797c17123dfb6ddd",
+  "source_hash": "c9aefbbae76989382249e92e05a7103d9b4fbd946f131443d7c661413191de57",
   "stations": [
     {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
     {"pos":[20.000,0.688,22.500],"station":"camp_fire"},
-    {"pos":[3.000,1.156,22.000],"station":"knapping_stone"}
+    {"pos":[3.000,1.156,22.000],"station":"knapping_stone"},
+    {"pos":[-5.000,1.427,23.000],"station":"brewing_pot"}
   ]
 }
