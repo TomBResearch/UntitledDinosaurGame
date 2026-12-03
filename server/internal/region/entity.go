@@ -1,6 +1,7 @@
 package region
 
 import (
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ability"
 	"math"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
@@ -135,6 +136,21 @@ type entity struct {
 	// Players: the tick of their next HP regeneration (combat.go, regen). Attacking or being
 	// attacked pushes it back.
 	regenAt uint32
+	// Players: abilities (ability.go). abilityReady is the tick each key (1-4, at 0-3) is ready
+	// again. They can't be hit before invulnUntil (a dash), and take bracePct% of damage before
+	// braceUntil. A dash or leap is in the air until lungeUntil: pursuit leaves it alone. specialArmed:
+	// key 4 strikes their target as soon as it can.
+	abilityReady            [ability.Keys]uint32
+	invulnUntil, braceUntil uint32
+	bracePct                int
+	lungeUntil              uint32
+	specialArmed            bool
+	// Bleeding (anything that can be hit): hits left, the tick of the next one, how often, how much
+	// each, and who caused it.
+	bleedHits             int
+	bleedNext, bleedEvery uint32
+	bleedDamage           int
+	bleedBy               EntityID
 	// Creatures only.
 	creature *creatureState
 

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/shape"
 )
 
 // Dev commands: chat lines starting with "::" from dev players, when Config.DevCommands is on
@@ -16,6 +17,9 @@ import (
 //	::xp <skill id|all> <amount>   grant XP (e.g. "::xp lumberjacking 500")
 //	::hp <amount>                  set your HP, 1 to your maximum (e.g. "::hp 5", to try dying)
 //	::lucky                        the next creature whose loot is yours drops its rarest drop
+//	::shape <circle|cone|line|ring> [warn ms]
+//	                               a ground shape you're standing in, landing after the minimum warning
+//	                               (or longer) for devShapeDamage, from nobody: practice dashing out
 
 // devCommand runs a dev command line (without its "::"). It reports whether the line was one.
 func (r *Region) devCommand(e *entity, text []rune) bool {
@@ -49,5 +53,54 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 	if len(args) == 1 && args[0] == "lucky" {
 		e.devLucky = true
 	}
+	if (len(args) == 2 || len(args) == 3) && args[0] == "shape" && !e.dead {
+		r.devShape(e, args[1:])
+	}
 	return true
+}
+
+// The "::shape" dev command's shapes. They're a dev aid, not content: real attacks' shapes come from
+// their creatures' data.
+const (
+	devShapeDamage = 10
+	devCircleM     = 3.0
+	devConeM       = 5.0
+	devConeDeg     = 90
+	devLineM       = 8.0
+	devLineWidthM  = 2.0
+	devRingInnerM  = 2.0
+	devRingM       = 5.0
+)
+
+// devShape casts a dev shape that player e is standing in, facing +X: a circle round them, a cone and
+// a line from 2 m behind them, and a ring centred 3.5 m behind them, so they're in its band.
+func (r *Region) devShape(e *entity, args []string) {
+	kind, ok := shape.Parse(args[0])
+	if !ok {
+		return
+	}
+	warn := r.cfg.Abilities.MinWarnTicks
+	if len(args) == 2 {
+		ms, err := strconv.Atoi(args[1])
+		if err != nil || ms < 0 || ms > 60_000 {
+			return
+		}
+		warn = max(warn, uint32((ms*r.cfg.TickHz+999)/1000))
+	}
+	p := r.here(e)
+	s := shape.Shape{Kind: kind, Origin: p}
+	switch kind {
+	case shape.Circle:
+		s.Radius = devCircleM
+	case shape.Cone:
+		s.Origin.X -= 2
+		s.Radius, s.AngleDeg = devConeM, devConeDeg
+	case shape.Line:
+		s.Origin.X -= 2
+		s.Length, s.Width = devLineM, devLineWidthM
+	case shape.Ring:
+		s.Origin.X -= (devRingInnerM + devRingM) / 2
+		s.Radius, s.Inner = devRingM, devRingInnerM
+	}
+	_, _ = r.castShape(e, 0, s, warn, devShapeDamage) // valid by construction
 }

@@ -152,6 +152,22 @@ func (h *Holder) Bonuses() Bonuses {
 	return b
 }
 
+// Modifier is the sum of every worn item's modifiers of one stat of one ability, in percent.
+func (h *Holder) Modifier(ability, stat string) int {
+	n := 0
+	for _, st := range h.equip {
+		if st.Empty() {
+			continue
+		}
+		for _, m := range st.Def.Equip.Modifiers {
+			if m.Ability == ability && m.Stat == stat {
+				n += m.Value
+			}
+		}
+	}
+	return n
+}
+
 // Weapon is the weapon in the main hand, or nil (bare hands, or a main-hand item that isn't one).
 func (h *Holder) Weapon() *Weapon {
 	if st := h.equip[MainHand]; !st.Empty() {

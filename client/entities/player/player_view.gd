@@ -41,6 +41,9 @@ var target: int = 0
 var bar := HpBar.new()
 var _swing_s: float = -1.0
 var _fall_s: float = 0.0
+## The ring at their feet while an ability's effect lasts (show_ability), and how long it has left.
+var _aura: MeshInstance3D = null
+var _aura_s: float = 0.0
 
 @onready var _model: CavemanModel = $Model
 @onready var _label: Label3D = $Name
@@ -93,6 +96,43 @@ func set_combat_level(level: int) -> void:
 	combat_level = level
 	if is_node_ready():
 		_apply_label()
+
+
+## The ring an ability shows at their feet while its effect lasts, by ability id.
+const AURA_COLORS: Dictionary[String, Color] = {
+	"dash": Color(1.0, 1.0, 1.0, 0.6),
+	"leap": Color(1.0, 0.6, 0.2, 0.6),
+	"brace": Color(0.35, 0.65, 1.0, 0.6),
+	"bleed": Color(0.85, 0.1, 0.1, 0.6),
+}
+const AURA_RADIUS_M := 0.7
+## The shortest time a ring shows, so an instant one is still seen.
+const AURA_MIN_S := 0.3
+
+
+## They used an ability whose effect lasts `seconds`: a coloured ring at their feet until then.
+func show_ability(id: String, seconds: float) -> void:
+	if _aura == null:
+		_aura = MeshInstance3D.new()
+		_aura.name = "Aura"
+		var ring := TorusMesh.new()
+		ring.inner_radius = AURA_RADIUS_M * 0.85
+		ring.outer_radius = AURA_RADIUS_M
+		_aura.mesh = ring
+		_aura.position.y = 0.1
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_aura.material_override = mat
+		add_child(_aura)
+	(_aura.material_override as StandardMaterial3D).albedo_color = AURA_COLORS.get(id, Color(1, 1, 1, 0.6))
+	_aura_s = maxf(seconds, AURA_MIN_S)
+	_aura.visible = true
+
+
+## Whether an ability's ring is showing (tests).
+func aura_visible() -> bool:
+	return _aura != null and _aura.visible
 
 
 ## Plays the attack swing.
@@ -228,6 +268,9 @@ func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 	if dead:
 		_fall_s = minf(_fall_s + dt_ms / 1000.0, FALL_S)
 		_model.rotation.z = PI / 2.0 * _fall_s / FALL_S
+	if _aura != null and _aura.visible:
+		_aura_s -= dt_ms / 1000.0
+		_aura.visible = _aura_s > 0.0
 	bar.advance(dt_ms / 1000.0)
 	track.prune(t)
 

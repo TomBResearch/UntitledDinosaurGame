@@ -2,10 +2,10 @@ class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view (players and resource nodes), your items
 ## on the ground, your camera and the click marker, plus a HUD with connection status, the chat box,
-## the inventory, equipment, skills and combat panels, your HP, the bank panel, the make-X dialogue
-## and XP drops. It sends intents (move_to, gather, attack, set_stance, chat_say, item_action,
-## item_move, the bank's, ground_take, station_use, make) and draws what the server sends; nothing
-## here decides an outcome (CLAUDE.md rule 2).
+## the inventory, equipment, skills and combat panels, your HP, the bank panel, the make-X dialogue,
+## XP drops, the ability bar and attacks' shapes on the ground. It sends intents (move_to, gather,
+## attack, set_stance, chat_say, item_action, item_move, the bank's, ground_take, station_use, make,
+## use_ability) and draws what the server sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -123,6 +123,13 @@ var _hover_timer: float = 0.0
 var _hover_camera := Transform3D()
 ## How many times the hover label has raycast (tests check it doesn't every frame).
 var hover_looks: int = 0
+## The ability bar (keys 1-4), and attacks' shapes on the ground.
+var ability_bar := AbilityBar.new()
+var ground_shapes := GroundShapes.new()
+## Dash was picked from the bar (or with the mouse off the world): the next ground click or tap is
+## where to dash.
+var aiming_dash := false
+var _aim_label := Label.new()
 
 @onready var _entities: EntityManager = $Entities
 @onready var _ground: GroundItems = $GroundItems
@@ -206,6 +213,27 @@ func _ready() -> void:
 	$Hud.add_child(_creature_menu)
 	hover_label.name = "HoverLabel"
 	$Hud.add_child(hover_label)
+	# Bottom centre, 10 px up, growing out from there to fit its keys.
+	ability_bar.anchor_left = 0.5
+	ability_bar.anchor_right = 0.5
+	ability_bar.anchor_top = 1.0
+	ability_bar.anchor_bottom = 1.0
+	ability_bar.offset_top = -10.0
+	ability_bar.offset_bottom = -10.0
+	ability_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ability_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	ability_bar.bind(AbilityCatalog.shared())
+	ability_bar.tick_source = _now_tick
+	ability_bar.key_pressed.connect(func(key: int) -> void: use_ability_key(key, true))
+	$Hud.add_child(ability_bar)
+	_aim_label.name = "AimLabel"
+	_aim_label.text = "Dash: click or tap where to go"
+	_aim_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_aim_label.position.y = 48
+	_aim_label.visible = false
+	$Hud.add_child(_aim_label)
+	ground_shapes.name = "GroundShapes"
+	add_child(ground_shapes)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -260,6 +288,10 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 		_chat.add_notice(ChatLog.kit_added_text(m.items, ItemCatalog.shared())))
 	net.rare_drop.connect(func(m: Proto.RareDrop) -> void:
 		_chat.add_notice(ChatLog.rare_drop_text(m.item_id, m.qty, ItemCatalog.shared())))
+	net.abilities.connect(ability_bar.set_keys)
+	net.ability_used.connect(_on_ability_used)
+	net.ability_message.connect(func(m: Proto.AbilityMessage) -> void: _chat.add_system(ChatLog.ability_text(m.note)))
+	ground_shapes.attach(net)
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -319,6 +351,8 @@ func _on_welcomed(w: Proto.Welcome) -> void:
 	_click_tick = -INF
 	# A new connection starts with no boosts (they end on logging out).
 	skills.tick_hz = w.tick_hz
+	ability_bar.tick_hz = w.tick_hz
+	cancel_dash_aim()
 	var none: Array[Proto.Boost] = []
 	skills.set_boosts(none)
 	_draw_boosts()
@@ -506,6 +540,10 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null:
+		_on_key(key)
+		return
 	var motion := event as InputEventMouseMotion
 	if motion != null:
 		# No panel took it, so the mouse is over the world (a touch never counts).
@@ -524,6 +562,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	hover_label.hide_label()
 	_hover_moved = true # look again next frame: the click may have changed what's there
 	var p := pick(button.position)
+	if aiming_dash:
+		# The click (or tap) after picking Dash says where to dash; a right click cancels it.
+		cancel_dash_aim()
+		if p != null and button.button_index == MOUSE_BUTTON_LEFT:
+			dash_towards(p.point)
+		get_viewport().set_input_as_handled()
+		return
 	if p == null:
 		cancel_use()
 		return
@@ -567,6 +612,89 @@ func pick(screen_point: Vector2) -> Picked:
 		p.station = station.index_in(_region)
 	p.bank = _bank_index(collider)
 	return p
+
+
+## Keys 1-4 use the abilities; Escape stops aiming a dash. A focused chat box gets keys first, so
+## typing never uses one.
+func _on_key(key: InputEventKey) -> void:
+	if not key.pressed or key.echo:
+		return
+	var n := -1
+	match key.keycode:
+		KEY_1, KEY_KP_1:
+			n = 1
+		KEY_2, KEY_KP_2:
+			n = 2
+		KEY_3, KEY_KP_3:
+			n = 3
+		KEY_4, KEY_KP_4:
+			n = 4
+		KEY_ESCAPE:
+			if aiming_dash:
+				cancel_dash_aim()
+				get_viewport().set_input_as_handled()
+			return
+	if n < 0:
+		return
+	use_ability_key(n, false)
+	get_viewport().set_input_as_handled()
+
+
+## Uses ability key 1-4 (from_bar: a click or tap on the bar, so the mouse isn't over the world). The
+## server checks everything and answers.
+## - 1, Dash: towards the ground under the mouse, or, from the bar, wherever you click or tap next.
+## - 2, the utility (Leap): at the creature under the mouse, or else the one you're attacking.
+## - 3, Brace, and 4, your weapon's special: no aim needed.
+func use_ability_key(key: int, from_bar: bool) -> void:
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	match key:
+		1:
+			var p: Picked = null if from_bar or not _hover_in_world else pick(_hover_at)
+			if p == null:
+				begin_dash_aim()
+			else:
+				dash_towards(p.point)
+		2:
+			var target := 0
+			if not from_bar and _hover_in_world:
+				var p := pick(_hover_at)
+				if p != null:
+					target = p.creature
+			net.send_use_ability(2, target, Vector3i.ZERO)
+		3, 4:
+			net.send_use_ability(key, 0, Vector3i.ZERO)
+
+
+## Asks to dash towards a ground point.
+func dash_towards(point: Vector3) -> void:
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	var me := _entities.self_view
+	if me != null:
+		me.face_point(point)
+	net.send_use_ability(1, 0, Vector3i((point * 100.0).round()))
+
+
+func begin_dash_aim() -> void:
+	aiming_dash = true
+	_aim_label.visible = true
+
+
+func cancel_dash_aim() -> void:
+	aiming_dash = false
+	_aim_label.visible = false
+
+
+## Someone in view used an ability: a ring at their feet while it lasts.
+func _on_ability_used(m: Proto.AbilityUsed) -> void:
+	var v := _entities.view(m.entity)
+	if v == null:
+		return
+	var hz := maxi(ability_bar.tick_hz, 1)
+	v.show_ability(m.ability, (float(m.until_tick + 1) - _now_tick()) / hz)
+	if m.entity == net.entity_id and (m.ability == "dash" or m.ability == "leap"):
+		_marker.clear()
 
 
 ## What a left click on p does now (after Use on an item, it uses that item on p).
@@ -665,6 +793,8 @@ func hover_text(p: Picked) -> String:
 		return ""
 	if net == null or net.state != NetClient.State.IN_WORLD:
 		return ""
+	if aiming_dash:
+		return "Dash here"
 	return left_click_label(p)
 
 
@@ -1080,6 +1210,7 @@ func _on_kicked(reason: Proto.KickReason) -> void:
 
 
 func _on_disconnected(detail: String, was_kicked: bool) -> void:
+	cancel_dash_aim()
 	_entities.clear()
 	_ground.clear()
 	items.clear()

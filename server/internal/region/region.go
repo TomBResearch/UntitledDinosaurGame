@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ability"
 	"math"
 	"math/rand/v2"
 
@@ -198,6 +199,9 @@ type Config struct {
 	// Creatures is the creature types (data/creatures/). Required if the region file has creature
 	// spawns.
 	Creatures *combat.CreatureCatalog
+	// Abilities is the ability keys 1-4 and the ground shapes' minimum warning (data/abilities.json).
+	// Required.
+	Abilities *ability.Catalog
 
 	// RareDrops gets an audit row for each rare drop a saved character gets (persist.Saver). Nil
 	// audits nothing.
@@ -248,6 +252,7 @@ func ConfigFor(c *content.Content) Config {
 	cfg.EatTicks = uint32(c.Progression.Eating.DelayMs * hz / 1000)
 	cfg.Combat = c.Combat
 	cfg.Creatures = c.Creatures
+	cfg.Abilities = c.Abilities
 	return cfg
 }
 
@@ -293,6 +298,12 @@ type Stats struct {
 	RareDrops uint64
 	// Auto-retaliations started, and HP regenerations given.
 	Retaliations, Regens uint64
+	// Abilities: use_ability intents that weren't fair (a key that doesn't exist, a dash too far), keys
+	// that did nothing (ability_message), abilities used, bleed hits, and hits that did nothing because
+	// the player was dashing.
+	AbilityInvalid, AbilityRefused, AbilitiesUsed, BleedHits, Dodged uint64
+	// Ground shapes cast, landed, and players they hit.
+	ShapesCast, ShapesLanded, ShapeHits uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -324,14 +335,16 @@ type Region struct {
 	sessions map[SessionID]EntityID
 	grid     grid
 
-	pending  []EntityID // players with a move_to to start this tick, in arrival order
-	overflow []EntityID // players whose Deliver failed in this tick's flush
-	idle     []EntityID // players to log out for being idle this tick
-	expired  []EntityID // ground items that disappear this tick
-	revived  []EntityID // dead players who respawn this tick, and creature bodies that go
-	landing  []landing  // ground items to place this tick (ground.go)
-	pathBuf  []navmesh.Vec3
-	scratch  []byte // one encoded message, appended to every player who should get it
+	pending     []EntityID     // players with a move_to to start this tick, in arrival order
+	overflow    []EntityID     // players whose Deliver failed in this tick's flush
+	idle        []EntityID     // players to log out for being idle this tick
+	expired     []EntityID     // ground items that disappear this tick
+	revived     []EntityID     // dead players who respawn this tick, and creature bodies that go
+	landing     []landing      // ground items to place this tick (ground.go)
+	shapes      []groundAttack // ground shapes waiting to land (shapes.go)
+	nextShapeID uint32
+	pathBuf     []navmesh.Vec3
+	scratch     []byte // one encoded message, appended to every player who should get it
 
 	// Reused message structs, so encoding doesn't allocate.
 	mWelcome proto.Welcome
@@ -380,6 +393,10 @@ type Region struct {
 	mKit          proto.KitAdded
 	mRareDrop     proto.RareDrop
 	mRetaliate    proto.AutoRetaliateChanged
+	mAbilities    proto.Abilities
+	mAbilityUsed  proto.AbilityUsed
+	mAbilityMsg   proto.AbilityMessage
+	mShape        proto.GroundShape
 
 	drops []drops.Drop // a dying creature's drops, reused
 
@@ -410,6 +427,8 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, fmt.Errorf("region %s: no skills", rf.ID)
 	case cfg.Combat == nil:
 		return nil, fmt.Errorf("region %s: no combat rules", rf.ID)
+	case cfg.Abilities == nil:
+		return nil, fmt.Errorf("region %s: no abilities", rf.ID)
 	case !(cfg.Reach > 0) || cfg.GroundTicks == 0:
 		return nil, fmt.Errorf("region %s: reach and ground item time must be above 0", rf.ID)
 	case len(rf.ResourceNodes) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
@@ -608,6 +627,7 @@ func (r *Region) join(in Input) {
 	e.out = mustAppend(e.out, &r.mStance)
 	r.mRetaliate = proto.AutoRetaliateChanged{On: e.retaliate}
 	e.out = mustAppend(e.out, &r.mRetaliate)
+	r.sendAbilities(e)
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -829,6 +849,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.stanceIntent(e, m)
 	case *proto.SetAutoRetaliate:
 		r.retaliateIntent(e, m)
+	case *proto.UseAbility:
+		r.abilityIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)

@@ -193,6 +193,35 @@ enum BoostNote {
   worn_off = 1
 }
 
+# Why an ability key did nothing, sent only to you (ability_message). Nothing was used up.
+enum AbilityNote {
+  # It's still cooling down.
+  cooling_down = 0
+  # There's nothing on that key with what you're wielding: no special on your weapon, or no key-2
+  # ability for its class yet.
+  none = 1
+  # It needs a creature to aim at: attack one first, or have the mouse over one.
+  no_target = 2
+  # The creature is too far away.
+  too_far = 3
+  # You're already close enough to hit it.
+  too_close = 4
+  # Something is in the way: a dash or leap that couldn't go anywhere.
+  blocked = 5
+}
+
+# What shape an attack shown on the ground has (docs/design/combat.md, "Creatures and boss mechanics").
+enum ShapeKind {
+  # Everything within radius of the origin.
+  circle = 0
+  # A fan: within radius of the origin and within angle/2 of facing.
+  cone = 1
+  # A rectangle length long and width wide, from the origin towards facing.
+  line = 2
+  # Between inner and radius from the origin, safe in the middle.
+  ring = 3
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -248,6 +277,20 @@ struct Boost {
   amount: u8
   # The tick it ends on.
   ends_tick: u32
+}
+
+# One of your ability keys (docs/design/combat.md, "Abilities (keys 1-4)").
+struct AbilityKey {
+  # 1-4.
+  key: u8
+  # The ability's id in data/abilities.json, or empty: nothing on this key with what you're wielding.
+  ability: string<32>
+  # The first tick you can use it again: at or before now, it's ready.
+  ready_tick: u32
+  # Its whole cooldown in ticks, with your gear's modifiers, to draw the sweep.
+  cooldown_ticks: u32
+  # Key 4 only: your special will strike as soon as you're in range of your target.
+  armed: bool
 }
 
 ## Client -> server (intents) ##
@@ -378,6 +421,19 @@ message set_stance = 21 client {
 # attack back. Kept with your character.
 message set_auto_retaliate = 22 client {
   on: bool
+}
+
+# Use an ability key (docs/design/combat.md, "Abilities (keys 1-4)"). The server checks the cooldown
+# and everything else, and answers with abilities (and ability_used for everyone in view), or
+# ability_message if nothing happened. Rate limited with move_to.
+message use_ability = 50 client {
+  # 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target). 3:
+  # brace. 4: your weapon's special, at the creature you're attacking (pressed again: not now).
+  key: u8
+  # Key 2: the creature to leap at, or 0 for the one you're attacking.
+  target: u32
+  # Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
+  position: pos
 }
 
 ## Server -> client (events) ##
@@ -711,4 +767,48 @@ message boost_message = 126 server {
   skill: u8
   # For already_stronger: the potion. Empty otherwise.
   item_id: string<48>
+}
+
+# Your ability keys: straight after welcome, and whenever one changes (used, armed, or what you're
+# wielding changed what's on it). Sent only to you.
+message abilities = 140 server {
+  keys: list<AbilityKey, 4>
+}
+
+# Someone in view used an ability: the client shows it. Sent to everyone who can see them. A dash or
+# leap also starts a path (path_started) at its own speed.
+message ability_used = 141 server {
+  entity: u32
+  # The ability's id in data/abilities.json.
+  ability: string<32>
+  # When its effect ends: a dash's last tick they can't be hit, a brace's last tick, a leap's landing.
+  until_tick: u32
+}
+
+# Why an ability key did nothing. Sent only to you.
+message ability_message = 142 server {
+  note: AbilityNote
+}
+
+# An attack is coming down on the ground (docs/design/combat.md): show its shape until land_tick. On
+# that tick the server checks everyone's position against it. Sent to everyone who can see whoever
+# made it. Sizes are in centimetres.
+message ground_shape = 143 server {
+  # Unique in the region for as long as it's shown.
+  id: u32
+  kind: ShapeKind
+  origin: pos
+  # Cone and line: the direction, in hundredths of a degree from +X towards +Z (0-35999).
+  facing: u16
+  # Circle, cone and ring: the (outer) radius.
+  radius: u16
+  # Ring: the inner radius.
+  inner: u16
+  # Cone: the full width, in degrees.
+  angle: u16
+  # Line: its length and width.
+  length: u16
+  width: u16
+  # The tick it lands.
+  land_tick: u32
 }

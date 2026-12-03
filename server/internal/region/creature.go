@@ -141,6 +141,7 @@ func (r *Region) think(e *entity) {
 			// Home: heal fully, and forget who hurt it.
 			c.returning = false
 			c.damage = c.damage[:0]
+			e.bleedHits = 0
 			c.nextWander = r.tick + r.wanderWait(c.def)
 			if e.hp < e.maxHP {
 				e.hp = e.maxHP

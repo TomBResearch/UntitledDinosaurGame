@@ -17,8 +17,8 @@ func TestJoinSendsWelcomeThenSkillsThenSelf(t *testing.T) {
 	h.send(Input{Kind: InputJoin, Session: 1, Client: c, Name: "Ugg"})
 	h.r.Step()
 	msgs := c.take()
-	if len(msgs) != 6 {
-		t.Fatalf("want welcome, skills, own_hp, stance_changed, auto_retaliate_changed and entity_enter, got %v", msgs)
+	if len(msgs) != 7 {
+		t.Fatalf("want welcome, skills, own_hp, stance_changed, auto_retaliate_changed, abilities and entity_enter, got %v", msgs)
 	}
 	if hp, ok := msgs[2].(*proto.OwnHP); !ok || hp.HP != 100 || hp.MaxHP != 100 {
 		t.Fatalf("bad own_hp %+v", msgs[2])
@@ -29,7 +29,12 @@ func TestJoinSendsWelcomeThenSkillsThenSelf(t *testing.T) {
 	if ar, ok := msgs[4].(*proto.AutoRetaliateChanged); !ok || !ar.On {
 		t.Fatalf("bad auto_retaliate_changed %+v", msgs[4])
 	}
-	msgs = append(msgs[:2], msgs[5])
+	// Bare hands: dash, leap (melee) and brace, and no special.
+	if ab, ok := msgs[5].(*proto.Abilities); !ok || len(ab.Keys) != 4 || ab.Keys[0].Ability != "dash" ||
+		ab.Keys[1].Ability != "leap" || ab.Keys[2].Ability != "brace" || ab.Keys[3].Ability != "" || ab.Keys[3].Key != 4 {
+		t.Fatalf("bad abilities %+v", msgs[5])
+	}
+	msgs = append(msgs[:2], msgs[6])
 	w, ok := msgs[0].(*proto.Welcome)
 	if !ok || w.Region != "test_greybox" || w.ServerTick != 1 || int(w.TickHz) != h.hz || w.Entity == 0 {
 		t.Fatalf("bad welcome %+v", msgs[0])

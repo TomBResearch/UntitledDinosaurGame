@@ -1,0 +1,56 @@
+{
+  "about": "The ability keys 1-4 (docs/design/combat.md, 'Abilities (keys 1-4)'; the owner's answers of 2026-12-03). Key 1 is dash and key 3 is brace: everyone has them. Key 2 is the utility for your weapon's class: leap for melee (bare hands count), with the ranged knockback and the Voodoo root to come. Key 4 is your main-hand weapon's special, named by its weapon.special in items.json: only weapons that say so have one, so craftable gear has none. Times are in milliseconds and rounded to ticks. Worn items can change an ability through equip.modifiers in items.json: cooldown_pct for any ability, distance_pct for dash and leap, duration_pct for brace, and damage_pct for a bleed. ground_shapes.min_warn_ms is the shortest time any attack shape is shown before it lands. The client gets this file for the ability bar's names and descriptions.",
+  "ground_shapes": {
+    "min_warn_ms": 600
+  },
+  "abilities": [
+    {
+      "id": "dash",
+      "key": 1,
+      "name": "Dash",
+      "description": "Dash up to 4 m towards the mouse. You can't be hit while you dash.",
+      "cooldown_ms": 8000,
+      "dash": {
+        "distance_m": 4.0,
+        "duration_ms": 300,
+        "invulnerable_ms": 300
+      }
+    },
+    {
+      "id": "leap",
+      "key": 2,
+      "class": "melee",
+      "name": "Leap",
+      "description": "Leap at a creature up to 6 m away, landing ready to fight it.",
+      "cooldown_ms": 12000,
+      "leap": {
+        "range_m": 6.0,
+        "duration_ms": 400,
+        "land_m": 1.0
+      }
+    },
+    {
+      "id": "brace",
+      "key": 3,
+      "name": "Brace",
+      "description": "Take half damage for 2 seconds.",
+      "cooldown_ms": 20000,
+      "brace": {
+        "damage_taken_pct": 50,
+        "duration_ms": 2000
+      }
+    },
+    {
+      "id": "bleed",
+      "key": 4,
+      "name": "Bleed",
+      "description": "Strike at once, and leave a wound that bleeds three times over 3 seconds for a quarter of your max hit each time.",
+      "cooldown_ms": 15000,
+      "bleed": {
+        "hits": 3,
+        "every_ms": 1000,
+        "max_hit_pct": 25
+      }
+    }
+  ]
+}

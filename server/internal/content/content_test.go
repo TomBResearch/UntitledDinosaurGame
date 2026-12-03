@@ -110,7 +110,7 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "appearance.json,content_hash.txt,creatures.json,items.json,nodes,progression.json,recipes,skills.json,stations.json" {
+	if strings.Join(names, ",") != "abilities.json,appearance.json,content_hash.txt,creatures.json,items.json,nodes,progression.json,recipes,skills.json,stations.json" {
 		t.Errorf("unexpected client files: %v", names)
 	}
 	// The client knows a creature's name, look and level, never its stats (ADR 0008).
@@ -155,7 +155,7 @@ func copyData(t *testing.T) string {
 	}
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
 		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json", "nodes/herbology.json",
-		"recipes/cooking.json", "recipes/herbology.json", "combat.json", "creatures/small_raptor.json",
+		"recipes/cooking.json", "recipes/herbology.json", "combat.json", "abilities.json", "creatures/small_raptor.json",
 		"drops/small_raptor.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
@@ -518,6 +518,36 @@ func TestRejectsBadCombatData(t *testing.T) {
 		"bonus too big":  {"items.json", `"accuracy": { "melee": 8 }`, `"accuracy": { "melee": 9999 }`, "a bonus must be"},
 		"top-up version": {"items.json", `{ "version": 1,`, `{ "version": 2,`, "versions count up from 1"},
 		"top-up unknown": {"items.json", `[{ "item": "bone_club", "qty": 1 }]`, `[{ "item": "nothing", "qty": 1 }]`, "unknown item"},
+		// Abilities (data/abilities.json) and the items that name them.
+		"ability cooldown": {"abilities.json", `"cooldown_ms": 8000`, `"cooldown_ms": 10`, `"dash": cooldown_ms must be`},
+		"ability key":      {"abilities.json", `"key": 3,`, `"key": 1,`, `a brace goes on key 3, not 1`},
+		"ability two kinds": {"abilities.json", `"brace": {`, `"dash": { "distance_m": 1, "duration_ms": 100, "invulnerable_ms": 0 }, "brace": {`,
+			`"brace" needs exactly one of`},
+		"ability unknown field": {"abilities.json", `"id": "dash",`, `"id": "dash", "key_x": 0,`, "unknown field"},
+		"leap range":            {"abilities.json", `"range_m": 6.0`, `"range_m": 1.0`, "leap.range_m must be over the melee range"},
+		"leap land":             {"abilities.json", `"land_m": 1.0`, `"land_m": 2.0`, "leap.land_m"},
+		"key 2 class":           {"abilities.json", `"class": "melee",`, `"class": "magic",`, `unknown class "magic"`},
+		"key 2 no class":        {"abilities.json", `"class": "melee",`, ``, "key-2 abilities, and only they, name the weapon class"},
+		"brace pct":             {"abilities.json", `"damage_taken_pct": 50`, `"damage_taken_pct": 100`, "brace.damage_taken_pct"},
+		"bleed hits":            {"abilities.json", `"hits": 3`, `"hits": 0`, "bleed.hits"},
+		"min warn":              {"abilities.json", `"min_warn_ms": 600`, `"min_warn_ms": 100`, "ground_shapes.min_warn_ms"},
+		"unknown special":       {"items.json", `"special": "bleed"`, `"special": "backstab"`, `weapon.special "backstab" isn't a key-4 ability`},
+		"special not key 4":     {"items.json", `"special": "bleed"`, `"special": "dash"`, `weapon.special "dash" isn't a key-4 ability`},
+		"modifier ability": {"items.json", `"bonuses": { "defence": { "melee": 2, "ranged": 2 } }`,
+			`"bonuses": { "defence": { "melee": 2, "ranged": 2 } }, "modifiers": [{ "ability": "zoom", "stat": "cooldown_pct", "value": -10 }]`,
+			`modifies unknown ability "zoom"`},
+		"modifier stat": {"items.json", `"bonuses": { "defence": { "melee": 2, "ranged": 2 } }`,
+			`"bonuses": { "defence": { "melee": 2, "ranged": 2 } }, "modifiers": [{ "ability": "brace", "stat": "distance_pct", "value": 50 }]`,
+			`distance_pct doesn't apply to "brace"`},
+		"modifier unknown stat": {"items.json", `"bonuses": { "defence": { "melee": 2, "ranged": 2 } }`,
+			`"bonuses": { "defence": { "melee": 2, "ranged": 2 } }, "modifiers": [{ "ability": "dash", "stat": "speed_pct", "value": 50 }]`,
+			`unknown modifier stat "speed_pct"`},
+		"modifier value": {"items.json", `"bonuses": { "defence": { "melee": 2, "ranged": 2 } }`,
+			`"bonuses": { "defence": { "melee": 2, "ranged": 2 } }, "modifiers": [{ "ability": "dash", "stat": "distance_pct", "value": 1000 }]`,
+			"a modifier's value must be"},
+		"modifier twice": {"items.json", `"bonuses": { "defence": { "melee": 2, "ranged": 2 } }`,
+			`"bonuses": { "defence": { "melee": 2, "ranged": 2 } }, "modifiers": [{ "ability": "dash", "stat": "distance_pct", "value": 50 }, { "ability": "dash", "stat": "distance_pct", "value": 50 }]`,
+			"modifies dash distance_pct twice"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

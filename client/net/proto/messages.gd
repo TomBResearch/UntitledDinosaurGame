@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x67df0bcd
+const PROTOCOL_HASH: int = 0x448aa6f8
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -185,6 +185,35 @@ enum BoostNote {
 	WORN_OFF = 1,
 }
 
+## Why an ability key did nothing, sent only to you (ability_message). Nothing was used up.
+enum AbilityNote {
+	## It's still cooling down.
+	COOLING_DOWN = 0,
+	## There's nothing on that key with what you're wielding: no special on your weapon, or no key-2
+	## ability for its class yet.
+	NONE = 1,
+	## It needs a creature to aim at: attack one first, or have the mouse over one.
+	NO_TARGET = 2,
+	## The creature is too far away.
+	TOO_FAR = 3,
+	## You're already close enough to hit it.
+	TOO_CLOSE = 4,
+	## Something is in the way: a dash or leap that couldn't go anywhere.
+	BLOCKED = 5,
+}
+
+## What shape an attack shown on the ground has (docs/design/combat.md, "Creatures and boss mechanics").
+enum ShapeKind {
+	## Everything within radius of the origin.
+	CIRCLE = 0,
+	## A fan: within radius of the origin and within angle/2 of facing.
+	CONE = 1,
+	## A rectangle length long and width wide, from the origin towards facing.
+	LINE = 2,
+	## Between inner and radius from the origin, safe in the middle.
+	RING = 3,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -203,6 +232,7 @@ const MSG_MAKE: int = 31
 const MSG_ATTACK: int = 20
 const MSG_SET_STANCE: int = 21
 const MSG_SET_AUTO_RETALIATE: int = 22
+const MSG_USE_ABILITY: int = 50
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -247,6 +277,10 @@ const MSG_RARE_DROP: int = 118
 const MSG_BOOSTS: int = 124
 const MSG_DRANK: int = 125
 const MSG_BOOST_MESSAGE: int = 126
+const MSG_ABILITIES: int = 140
+const MSG_ABILITY_USED: int = 141
+const MSG_ABILITY_MESSAGE: int = 142
+const MSG_GROUND_SHAPE: int = 143
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -562,6 +596,8 @@ static func new_message(id: int) -> Message:
 			return SetStance.new()
 		MSG_SET_AUTO_RETALIATE:
 			return SetAutoRetaliate.new()
+		MSG_USE_ABILITY:
+			return UseAbility.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -650,6 +686,14 @@ static func new_message(id: int) -> Message:
 			return Drank.new()
 		MSG_BOOST_MESSAGE:
 			return BoostMessage.new()
+		MSG_ABILITIES:
+			return Abilities.new()
+		MSG_ABILITY_USED:
+			return AbilityUsed.new()
+		MSG_ABILITY_MESSAGE:
+			return AbilityMessage.new()
+		MSG_GROUND_SHAPE:
+			return GroundShape.new()
 	return null
 
 
@@ -773,6 +817,38 @@ class Boost extends RefCounted:
 		skill = r.u8()
 		amount = r.u8()
 		ends_tick = r.u32()
+
+
+## One of your ability keys (docs/design/combat.md, "Abilities (keys 1-4)").
+class AbilityKey extends RefCounted:
+	## 1-4.
+	var key: int = 0
+	## The ability's id in data/abilities.json, or empty: nothing on this key with what you're wielding.
+	var ability: String = ""
+	## The first tick you can use it again: at or before now, it's ready.
+	var ready_tick: int = 0
+	## Its whole cooldown in ticks, with your gear's modifiers, to draw the sweep.
+	var cooldown_ticks: int = 0
+	## Key 4 only: your special will strike as soon as you're in range of your target.
+	var armed: bool = false
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if armed:
+			f |= 1 << 0
+		w.flags(f, 1)
+		w.u8(key)
+		w.utf8(ability, 32)
+		w.u32(ready_tick)
+		w.u32(cooldown_ticks)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		key = r.u8()
+		ability = r.utf8(32)
+		ready_tick = r.u32()
+		cooldown_ticks = r.u32()
+		armed = (f & (1 << 0)) != 0
 
 
 ## The first message on a connection. Its id and first field never change, so a server can
@@ -1241,6 +1317,41 @@ class SetAutoRetaliate extends Message:
 	func decode_body(r: Reader) -> void:
 		var f: int = r.flags(1, 1)
 		on = (f & (1 << 0)) != 0
+
+
+## Use an ability key (docs/design/combat.md, "Abilities (keys 1-4)"). The server checks the cooldown
+## and everything else, and answers with abilities (and ability_used for everyone in view), or
+## ability_message if nothing happened. Rate limited with move_to.
+class UseAbility extends Message:
+	## 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target). 3:
+	## brace. 4: your weapon's special, at the creature you're attacking (pressed again: not now).
+	var key: int = 0
+	## Key 2: the creature to leap at, or 0 for the one you're attacking.
+	var target: int = 0
+	## Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
+	var position: Vector3i = Vector3i.ZERO
+
+	func message_id() -> int:
+		return MSG_USE_ABILITY
+
+	func message_name() -> String:
+		return "use_ability"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 21
+
+	func encode_body(w: Writer) -> void:
+		w.u8(key)
+		w.u32(target)
+		w.vec3(position)
+
+	func decode_body(r: Reader) -> void:
+		key = r.u8()
+		target = r.u32()
+		position = r.vec3()
 
 
 ## Reply to hello once the ticket is accepted.
@@ -2564,3 +2675,149 @@ class BoostMessage extends Message:
 		note = r.enum8(2) as BoostNote
 		skill = r.u8()
 		item_id = r.utf8(48)
+
+
+## Your ability keys: straight after welcome, and whenever one changes (used, armed, or what you're
+## wielding changed what's on it). Sent only to you.
+class Abilities extends Message:
+	var keys: Array[AbilityKey] = []
+
+	func message_id() -> int:
+		return MSG_ABILITIES
+
+	func message_name() -> String:
+		return "abilities"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 181
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(keys.size(), 4):
+			for item in keys:
+				if item == null:
+					w.fail("keys has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(4)):
+			var item := AbilityKey.new()
+			item.decode_body(r)
+			keys.append(item)
+
+
+## Someone in view used an ability: the client shows it. Sent to everyone who can see them. A dash or
+## leap also starts a path (path_started) at its own speed.
+class AbilityUsed extends Message:
+	var entity: int = 0
+	## The ability's id in data/abilities.json.
+	var ability: String = ""
+	## When its effect ends: a dash's last tick they can't be hit, a brace's last tick, a leap's landing.
+	var until_tick: int = 0
+
+	func message_id() -> int:
+		return MSG_ABILITY_USED
+
+	func message_name() -> String:
+		return "ability_used"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 43
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.utf8(ability, 32)
+		w.u32(until_tick)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		ability = r.utf8(32)
+		until_tick = r.u32()
+
+
+## Why an ability key did nothing. Sent only to you.
+class AbilityMessage extends Message:
+	var note: AbilityNote = AbilityNote.COOLING_DOWN
+
+	func message_id() -> int:
+		return MSG_ABILITY_MESSAGE
+
+	func message_name() -> String:
+		return "ability_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 6)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(6) as AbilityNote
+
+
+## An attack is coming down on the ground (docs/design/combat.md): show its shape until land_tick. On
+## that tick the server checks everyone's position against it. Sent to everyone who can see whoever
+## made it. Sizes are in centimetres.
+class GroundShape extends Message:
+	## Unique in the region for as long as it's shown.
+	var id: int = 0
+	var kind: ShapeKind = ShapeKind.CIRCLE
+	var origin: Vector3i = Vector3i.ZERO
+	## Cone and line: the direction, in hundredths of a degree from +X towards +Z (0-35999).
+	var facing: int = 0
+	## Circle, cone and ring: the (outer) radius.
+	var radius: int = 0
+	## Ring: the inner radius.
+	var inner: int = 0
+	## Cone: the full width, in degrees.
+	var angle: int = 0
+	## Line: its length and width.
+	var length: int = 0
+	var width: int = 0
+	## The tick it lands.
+	var land_tick: int = 0
+
+	func message_id() -> int:
+		return MSG_GROUND_SHAPE
+
+	func message_name() -> String:
+		return "ground_shape"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 38
+
+	func encode_body(w: Writer) -> void:
+		w.u32(id)
+		w.enum8(kind, 4)
+		w.vec3(origin)
+		w.u16(facing)
+		w.u16(radius)
+		w.u16(inner)
+		w.u16(angle)
+		w.u16(length)
+		w.u16(width)
+		w.u32(land_tick)
+
+	func decode_body(r: Reader) -> void:
+		id = r.u32()
+		kind = r.enum8(4) as ShapeKind
+		origin = r.vec3()
+		facing = r.u16()
+		radius = r.u16()
+		inner = r.u16()
+		angle = r.u16()
+		length = r.u16()
+		width = r.u16()
+		land_tick = r.u32()

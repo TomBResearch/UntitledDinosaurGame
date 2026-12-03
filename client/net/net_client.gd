@@ -82,6 +82,14 @@ signal kit_added(msg: Proto.KitAdded)
 ## A creature you killed dropped something rare (it's on the ground with the rest of its drop).
 signal rare_drop(msg: Proto.RareDrop)
 ## The server is closing the connection for this reason. disconnected follows.
+## What's on your ability keys and when each is ready (abilities, after welcome and on any change).
+signal abilities(msg: Proto.Abilities)
+## Someone in view used an ability (ability_used).
+signal ability_used(msg: Proto.AbilityUsed)
+## Why an ability key of yours did nothing (ability_message).
+signal ability_message(msg: Proto.AbilityMessage)
+## An attack is coming down on the ground: show its shape until it lands (ground_shape).
+signal ground_shape(msg: Proto.GroundShape)
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
 signal disconnected(detail: String, was_kicked: bool)
@@ -255,6 +263,16 @@ func send_make(recipe: String, count: int) -> void:
 
 
 ## Asks to attack a creature in view (its entity id): the server walks you there and fights.
+## Uses ability key 1-4: target is the creature for key 2 (0: the one you're attacking), and point
+## (centimetres) the ground to dash towards for key 1.
+func send_use_ability(key: int, target: int, point: Vector3i) -> void:
+	var m := Proto.UseAbility.new()
+	m.key = key
+	m.target = target
+	m.position = point
+	_send(m)
+
+
 func send_attack(entity: int) -> void:
 	var m := Proto.Attack.new()
 	m.entity = entity
@@ -436,6 +454,14 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			combat_level_changed.emit(m as Proto.CombatLevel)
 		Proto.MSG_COMBAT_MESSAGE:
 			combat_message.emit(m as Proto.CombatMessage)
+		Proto.MSG_ABILITIES:
+			abilities.emit(m as Proto.Abilities)
+		Proto.MSG_ABILITY_USED:
+			ability_used.emit(m as Proto.AbilityUsed)
+		Proto.MSG_ABILITY_MESSAGE:
+			ability_message.emit(m as Proto.AbilityMessage)
+		Proto.MSG_GROUND_SHAPE:
+			ground_shape.emit(m as Proto.GroundShape)
 		Proto.MSG_KIT_ADDED:
 			kit_added.emit(m as Proto.KitAdded)
 		Proto.MSG_RARE_DROP:
