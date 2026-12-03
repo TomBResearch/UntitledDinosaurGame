@@ -225,7 +225,7 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 			}
 		}
 		join.Items = &h
-		bank := &item.Bank{}
+		bank := cat.NewBank()
 		if c.Bank != nil {
 			if bank, err = cat.LoadBank(c.Bank); err != nil {
 				// The same: never lose what's in the bank.

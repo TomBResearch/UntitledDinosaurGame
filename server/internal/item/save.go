@@ -16,6 +16,9 @@ type saved struct {
 	// Kit is the starting-kit top-up version the holder has had; left out for 0 (saves from before
 	// top-ups existed).
 	Kit int `json:"kit,omitempty"`
+	// IDs is the rename version (data/items.json renames) the item ids are at; left out for 0 (saves
+	// from before renames).
+	IDs int `json:"ids,omitempty"`
 }
 
 type savedInv struct {
@@ -32,7 +35,7 @@ type savedEquip struct {
 
 // Marshal is the holder as saved in the database.
 func (h *Holder) Marshal() []byte {
-	s := saved{Inventory: []savedInv{}, Equipment: []savedEquip{}, Kit: h.kit}
+	s := saved{Inventory: []savedInv{}, Equipment: []savedEquip{}, Kit: h.kit, IDs: h.ids}
 	for i, st := range h.inv {
 		if !st.Empty() {
 			s.Inventory = append(s.Inventory, savedInv{Slot: i, Item: st.Def.ID, Qty: st.Qty})
@@ -52,7 +55,8 @@ func (h *Holder) Marshal() []byte {
 
 // Load reads a saved holder. It refuses anything it can't load exactly as saved (an item that's no
 // longer in data/items.json, a slot it can't be worn in, a broken stack), rather than lose items:
-// the world then refuses the join, and the data needs fixing.
+// the world then refuses the join, and the data needs fixing. Items saved under an old id are moved to
+// the new one first (data/items.json renames), and the holder is then at the latest rename version.
 func (c *Catalog) Load(raw []byte) (Holder, error) {
 	var h Holder
 	var s saved
@@ -61,7 +65,11 @@ func (c *Catalog) Load(raw []byte) (Holder, error) {
 	if err := dec.Decode(&s); err != nil {
 		return h, fmt.Errorf("item: saved items: %w", err)
 	}
+	if err := c.checkRenameVersion("items", s.IDs); err != nil {
+		return h, err
+	}
 	stack := func(id string, qty int32) (Stack, error) {
+		id = c.renamed(id, s.IDs)
 		d := c.byID[id]
 		switch {
 		case d == nil:
@@ -103,6 +111,6 @@ func (c *Catalog) Load(raw []byte) (Holder, error) {
 	if s.Kit < 0 || s.Kit > len(c.topUps) {
 		return Holder{}, fmt.Errorf("item: saved items: kit version %d, but the data has %d", s.Kit, len(c.topUps))
 	}
-	h.kit = s.Kit
+	h.kit, h.ids = s.Kit, len(c.renames)
 	return h, nil
 }

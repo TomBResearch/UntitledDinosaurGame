@@ -1,7 +1,7 @@
 ---
 title: Angling
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Angling
@@ -10,7 +10,7 @@ Catch fish from rivers and pools, then [cook](cooking.md) them to eat. Angling i
 
 ## How to fish
 
-1. Have a fishing spear with you. It can be in your inventory or held in your hand. You start with a Bone fishing spear.
+1. Have a fishing spear with you. It can be in your inventory or held in your hand. You start with a Wooden fishing spear.
 2. Find a fishing spot: ripples in the water near a river bank. Left-click it, or right-click it and choose **Fish**. You walk to the bank and start.
 3. Your character keeps going on their own. Each try might catch a fish; the higher your level, the more often it works. Every catch gives Angling XP.
 4. You stop when your inventory is full, when the fish move off, or when you walk away or use an item.
@@ -23,7 +23,7 @@ If you can't fish somewhere, the chat box says why: you might need a higher leve
 
 ## Where to fish, and tools
 
-Better spears work faster, but each needs an Angling level to use (and to hold).
+Better spears work faster, but each needs an Angling level to use (and to hold). Make them with [Crafting](crafting.md).
 
 <!-- gathering-tables: generated from data/nodes/angling.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Where | Level | XP | You get |
@@ -33,6 +33,10 @@ Better spears work faster, but each needs an Angling level to use (and to hold).
 
 | Tool | Level | Speed |
 |---|---|---|
-| Bone fishing spear | 1 | Normal |
+| Wooden fishing spear | 1 | Normal |
+| Bone fishing spear | 10 | 1.05× as fast |
+| Flint fishing spear | 20 | 1.1× as fast |
+| Granite fishing spear | 30 | 1.2× as fast |
+| Basalt fishing spear | 40 | 1.35× as fast |
 | Obsidian fishing spear | 50 | 1.5× as fast |
 <!-- /gathering-tables -->

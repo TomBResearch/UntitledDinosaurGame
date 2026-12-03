@@ -148,6 +148,7 @@ enum StationKind {
   camp_fire = 0
   knapping_stone = 1
   brewing_pot = 2
+  workbench = 3
 }
 
 # How making went, or why it didn't start or stopped, sent only to the maker (make_message). The

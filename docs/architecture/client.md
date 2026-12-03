@@ -208,6 +208,14 @@ The rules are the server's ([world-server.md](world-server.md#boosts-herbology),
   - The skills panel's "3/1".
   - The game screen sending drink, then showing the boost and clearing it when it wears off.
 
+### Crafting
+
+Crafting goes through the same make-X flow as cooking ([world-server.md](world-server.md#making-things-cooking)), with nothing per kind in the game screen.
+- **The Workbench** is a `StationMarker` scene (`regions/markers/workbench.tscn`: a log bench on two legs with a hide, shells and a stone on it, and a click shape on layer 2) with `station_id = "workbench"`. The station menu reads "Craft Workbench".
+- **Use:** hides and small teeth have the `use` option, for the workbench. Shells don't: they're the money, so a left click on them stays harmless (examine), and shell jewellery is made by clicking the workbench.
+- `make_text` gives "You craft a hide tunic." from the recipe's action.
+- **Tests** (`tests/test_crafting.gd`): the recipe, station and item data (the renamed starters included), and the greybox's workbench.
+
 ### The bank and ground items
 
 The rules are the server's ([world-server.md](world-server.md#the-bank)).

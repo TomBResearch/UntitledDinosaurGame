@@ -22,7 +22,7 @@ It's a little tougher than a small raptor, so a new character with a [Bone club]
 
 ## Drops
 
-Every protoceratops drops bones and a Protoceratops hide. Most also drop one more thing from the table below.
+Every protoceratops drops bones and a Protoceratops hide, which you can make into hide armour with [Crafting](crafting.md). Most also drop one more thing from the table below.
 
 <!-- drop-table: generated from data/drops/protoceratops.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Item | Quantity | Rarity |

@@ -18,6 +18,12 @@
       "name": "Brewing pot",
       "examine": "A big clay pot bubbling over hot stones. It smells of leaves.",
       "action": "Brew"
+    },
+    {
+      "id": "workbench",
+      "name": "Workbench",
+      "examine": "A sturdy log bench, scattered with hide scraps and shell grit.",
+      "action": "Craft"
     }
   ]
 }

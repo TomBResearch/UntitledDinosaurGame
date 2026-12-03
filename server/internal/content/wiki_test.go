@@ -117,7 +117,7 @@ func TestGatheringTablesComeFromTheData(t *testing.T) {
 	}
 	md := c.GatheringMarkdown("lumberjacking")
 	for _, want := range []string{"| Fern tree | 1 | 25 | Logs |\n", "| Hardwood tree | 10 | 40 | Hardwood logs |\n", "| Redwood tree | 50 | 150 | Redwood logs |\n",
-		"| Flint axe | 1 | Normal |\n", "| Obsidian axe | 50 | 1.5× as fast |\n"} {
+		"| Stone axe | 1 | Normal |\n", "| Obsidian axe | 50 | 1.5× as fast |\n"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("the lumberjacking tables have no row %q:\n%s", want, md)
 		}
@@ -162,7 +162,7 @@ func TestDropTablesComeFromTheData(t *testing.T) {
 
 func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
 	c := mustLoad(t, repoData)
-	if got := c.processingSkills(); strings.Join(got, ",") != "weaponcrafting,herbology,cooking" {
+	if got := c.processingSkills(); strings.Join(got, ",") != "crafting,weaponcrafting,herbology,cooking" {
 		t.Fatalf("processing skills with recipes: %v", got)
 	}
 	md := c.RecipeMarkdown("cooking")
@@ -202,5 +202,35 @@ func TestSkillPagesAndTheWeaponsTable(t *testing.T) {
 	}
 	if strings.Contains(recipes, "fails") {
 		t.Errorf("nothing in Weapon-Crafting fails, but the table has a fail column:\n%s", recipes)
+	}
+}
+
+// Crafting's page has its tool and gear tables, from the recipes and the items; skills that make
+// no tools or gear have neither.
+func TestCraftingToolAndGearTables(t *testing.T) {
+	c := mustLoad(t, repoData)
+	if got := c.SkillPage("crafting"); got != "crafting.md" {
+		t.Errorf("SkillPage(crafting) = %q", got)
+	}
+	tools, gear := c.ToolsMarkdown("crafting"), c.GearMarkdown("crafting")
+	for _, want := range []string{"| Stone axe | Lumberjacking | 1 | Normal |\n", "| Bone fishing spear | Angling | 10 | 1.05× as fast |\n",
+		"| Obsidian pick | Excavating | 50 | 1.5× as fast |\n"} {
+		if !strings.Contains(tools, want) {
+			t.Errorf("the tool table has no row %q:\n%s", want, tools)
+		}
+	}
+	for _, want := range []string{"| Shell ring | Ring | +1 accuracy | Nothing |\n", "| Shell necklace | Neck | +1 accuracy, +1 defence | Nothing |\n",
+		"| Hide tunic | Body | +9 melee and ranged defence | Defence 10 |\n", "| Tooth necklace | Neck | +2 accuracy, +4 melee strength | Nothing |\n"} {
+		if !strings.Contains(gear, want) {
+			t.Errorf("the gear table has no row %q:\n%s", want, gear)
+		}
+	}
+	if strings.Contains(gear, "axe") || strings.Contains(tools, "Hide") {
+		t.Errorf("tools and gear mixed up:\n%s\n%s", tools, gear)
+	}
+	for _, skill := range []string{"weaponcrafting", "herbology", "cooking"} {
+		if c.ToolsMarkdown(skill) != "" || c.GearMarkdown(skill) != "" {
+			t.Errorf("%s has a tool or gear table", skill)
+		}
 	}
 }

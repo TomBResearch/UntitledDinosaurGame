@@ -2908,11 +2908,12 @@
     {"pos":[-2.500,1.250,20.000]},
     {"pos":[18.000,0.750,22.000]}
   ],
-  "source_hash": "b64ea134792267794cfba0c995388588236bceb6423dd1a83099e9c583f22b22",
+  "source_hash": "9e6db6d684f7df9f047fcd15d7f77cb7f8efa987ac9f305fd0d4340678ff5938",
   "stations": [
     {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
     {"pos":[20.000,0.688,22.500],"station":"camp_fire"},
     {"pos":[3.000,1.156,22.000],"station":"knapping_stone"},
-    {"pos":[-5.000,1.427,23.000],"station":"brewing_pot"}
+    {"pos":[-5.000,1.427,23.000],"station":"brewing_pot"},
+    {"pos":[6.500,1.016,23.000],"station":"workbench"}
   ]
 }

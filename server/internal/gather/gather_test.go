@@ -90,7 +90,7 @@ func TestPickFollowsWeights(t *testing.T) {
 func TestBestTool(t *testing.T) {
 	c := data(t)
 	tree := node(t, "fern_tree")
-	flint, obsidian, pick := c.Items.Get("flint_axe"), c.Items.Get("obsidian_axe"), c.Items.Get("antler_pick")
+	flint, obsidian, pick := c.Items.Get("stone_axe"), c.Items.Get("obsidian_axe"), c.Items.Get("stone_pick")
 	add := func(h *item.Holder, d *item.Def) {
 		if err := h.Add(d, 1, item.ReasonTest, nil); err != nil {
 			t.Fatal(err)

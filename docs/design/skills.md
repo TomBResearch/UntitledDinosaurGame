@@ -15,7 +15,7 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 | Gathering | **Lumberjacking** (`lumberjacking`) | Trees | Logs (crafting, weapons, fires) |
 | Gathering | **Excavating** (`excavating`) | Rocks and ore | Flint, stone, obsidian and other minerals |
 | Gathering | **Angling** (`angling`) | Fishing spots | Raw fish (cooking) |
-| Processing | **Crafting** (`crafting`) | Making things at workbenches | Clothing, armour, jewellery, tools |
+| Processing | **Crafting** (`crafting`) | Making things at workbenches | Gathering tools, hide armour and shell jewellery (M4); clothing and better armour and jewellery later |
 | Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at knapping stones | Clubs, spears and daggers (M4); slingshots, voodoo staffs and ammo later |
 | Processing | **Herbology** (`herbology`) | Gathering herbs and brewing | Potions: boosts, cures, utility |
 | Processing | **Cooking** (`cooking`) | Fires and cooking spots | Food, which is how you heal |
@@ -29,7 +29,7 @@ That's **14 skills** in total. Defence and Hitpoints were added by the owner on 
 - **Processing:** use an item on a station (a workbench, fire or brewing pot), or with another item. A "make X" dialogue then repeats the action. Each action takes `action_ticks`. Low-level cooking can burn food, and the chance falls as your level rises.
 - **Tools:** gathering needs a tool (axe, pick, shovel, fishing spear). A better tool tier is faster, and each tier needs a level.
   - **Decided by the owner on 2026-12-02:** a tool works whether it's held in the main hand or just carried in the inventory, and the best tool you have the level for is the one used. A tool needs the same level to wield as to use.
-  - **First tools (owner, 2026-12-02):** a new character starts with a Flint axe, an Antler pick, a Bone shovel and a Bone fishing spear in the inventory ([items-and-bank.md](items-and-bank.md#inventory)). The spear was added with M3's Angling.
+  - **First tools (owner, 2026-12-02):** a new character starts with a Flint axe, an Antler pick, a Bone shovel and a Bone fishing spear in the inventory ([items-and-bank.md](items-and-bank.md#inventory)). The spear was added with M3's Angling. *(M4 Crafting renamed them the Stone axe, Stone pick, Stone shovel and Wooden fishing spear, the bottom of the [tool ladder](#material-tiers-and-the-tool-ladder).)*
 
 ## Gathering in M2
 
@@ -41,7 +41,7 @@ Accepted as proposed by the owner on 2026-12-02 (M4 added trees and rocks and mo
 | Excavating | Rock (1), Flint rock (10; 20 from M4), Obsidian rock (30; 50 from M4) | Stone, Flint, Obsidian | Antler pick (1), Obsidian pick (30, 1.5×; 50 from M4) |
 | Digging | Bone pit (1), Fossil bed (15) | Bones and sometimes a Small tooth; Fossil fragments and sometimes an Ammonite fossil | Bone shovel (1), Obsidian shovel (30, 1.5×; 50 from M4) |
 
-The tools are the first and last steps of the [tool ladder](#material-tiers-and-the-tool-ladder); the tiers between come with Crafting. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
+The tools are the first and last steps of the [tool ladder](#material-tiers-and-the-tool-ladder); the tiers between came with Crafting ([below](#crafting-in-m4)), which also renamed the starters to Stone and wood. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
 - **XP** is given per successful action, by the amount set in `data/`.
 - **Everything lives in data files:** the level needed, the XP, the timing and the items in and out (`data/nodes/`, `data/recipes/`).
 
@@ -50,7 +50,7 @@ The tools are the first and last steps of the [tool ladder](#material-tiers-and-
 Built in the M3 task "Angling, Cooking and eating". The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/nodes/angling.json`, `data/recipes/cooking.json` and `data/items.json`.
 
 **Decided by the owner on 2026-12-02:**
-- New characters also start with a **Bone fishing spear**, the tier-1 Angling tool (starting-kit top-up 2, so characters made earlier get it too).
+- New characters also start with a **Bone fishing spear**, the tier-1 Angling tool (starting-kit top-up 2, so characters made earlier get it too). *(Renamed the Wooden fishing spear in M4's Crafting task.)*
 - The names and levels below were accepted as proposed. The numbers are still first guesses.
 - **Cooking happens at fixed camp fires** placed in the region (a `CampFire` marker in Godot). Lighting your own fire from logs comes later.
 
@@ -165,12 +165,68 @@ Weapon-Crafting's weapons follow it (the Bone club and Hardwood bone weapons at 
 | Basalt | 40 | 1.35× |
 | Obsidian | 50 | 1.5× |
 
-- **Built so far:** the obsidian tools moved from level 30 to 50 in M4's Weapon-Crafting task, keeping 1.5×. Nothing made or dropped them, so no character had one.
-- **To be built by the Crafting task** (at the Workbench):
-  - the Bone, Flint, Granite and Basalt tools;
-  - **the starters becoming Stone and wood**: a Stone axe, a Stone pick, a Stone shovel and a Wooden fishing spear. Characters' existing starters are renamed in place ([items-and-bank.md](items-and-bank.md#inventory)).
-  - This needs care with ids. Today's starters are `flint_axe`, `antler_pick`, `bone_shovel` and `bone_fishing_spear`, but Bone and Flint become real tiers, so the Crafting task decides how saved items move to new ids.
-- Until then the starters keep their current names and level 1, and the wiki still calls them by those names.
+- **Built:**
+  - The obsidian tools moved from level 30 to 50 in M4's Weapon-Crafting task, keeping 1.5×. Nothing made or dropped them, so no character had one.
+  - The rest came with M4's Crafting task ([below](#crafting-in-m4)): every tier made at the Workbench, and the starters renamed to Stone and wood.
+- **Tool tiers** in `data/items.json` count 1 to 6 up the ladder (Stone and wood 1, Obsidian 6). A node can need a minimum tier, but none does yet.
+
+## Crafting in M4
+
+Built in the M4 task "Crafting". The tool ladder is the owner's ([above](#material-tiers-and-the-tool-ladder)). The recipes, the hide armour and the shell jewellery were proposed in the task and accepted by the owner on 2026-12-03, with the changes noted below. The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/recipes/crafting.json` and `data/items.json`.
+
+**Decided by the owner on 2026-12-03:**
+- **The Workbench** is Crafting's station (one station per skill): "A sturdy log bench, scattered with hide scraps and shell grit.", with the option **Craft**. One stands a few steps from the knapping stone in the greybox.
+- **Crafting makes every gathering tool.** Making one needs only Crafting; using it needs its level in the gathering skill.
+- **Nothing fails**, and every action takes 3 s.
+- **Hide armour is the basic tier-10 armour.** The owner's words: it "should be tier 10 armour". It needs Defence 10 to wear, and is made from Crafting 8 to 14.
+- **Shell jewellery gives only very tiny bonuses**, since it's super early-game gear (the owner cut the proposed +2 to +1). The Tooth necklace was accepted as proposed.
+- **Higher tiers of armour and jewellery come later.** This is a known gap: there's nothing to wear past the hide set and the Tooth necklace ([open-questions.md](../open-questions.md)).
+
+It works like the other processing skills: click the workbench, or Use a hide or small tooth on it, and the make-X box lists what you have the inputs for.
+- **Shells have no Use option**, because they're the money and a left click on them should stay harmless (examine). Shell jewellery is made by clicking the workbench.
+- Each action uses up every input and gives one item and the XP.
+
+**Tools:** one recipe per tier for each of the axe, pick, shovel and fishing spear, made at the tier's level from that tier's materials:
+
+| Tier | Crafting level | Inputs (each tool) | XP | Use level | Speed |
+|---|---|---|---|---|---|
+| Stone and wood | 1 | Logs, Stone (the Wooden fishing spear: 2 Logs) | 15 | 1 | 1.0× |
+| Bone | 10 | Hardwood logs, Bones | 40 | 10 | 1.05× |
+| Flint | 20 | Pine logs, Flint | 65 | 20 | 1.1× |
+| Granite | 30 | Hornbeam logs, Granite | 95 | 30 | 1.2× |
+| Basalt | 40 | Ginkgo logs, Basalt | 130 | 40 | 1.35× |
+| Obsidian | 50 | Redwood logs, Obsidian | 175 | 50 | 1.5× |
+
+- The tools are named after the material: Stone axe, Bone pick, Flint shovel, Granite fishing spear and so on.
+- The obsidian tools had no recipe until now, so nothing could make them.
+
+**Hide armour** (melee and ranged defence; Defence 10 to wear):
+
+| Piece | Slot | Crafting level | Hides | XP | Defence bonus |
+|---|---|---|---|---|---|
+| Hide boots | feet | 8 | 1 | 25 | +2 |
+| Hide gloves | hands | 9 | 1 | 25 | +2 |
+| Hide cap | head | 10 | 1 | 30 | +3 |
+| Hide leggings | legs | 12 | 2 | 55 | +6 |
+| Hide tunic | body | 14 | 3 | 80 | +9 |
+
+- A full set takes 8 hides and gives +22 defence. At Defence 10 that makes you about 25% harder to hit, in line with the tier-10 weapons' +16 accuracy.
+- The leggings take the pelt loincloth's slot.
+
+**Shell jewellery** (nothing needed to wear):
+
+| Item | Slot | Crafting level | Inputs | XP | Bonuses |
+|---|---|---|---|---|---|
+| Shell ring | ring | 5 | 15 Shells | 20 | +1 accuracy, all classes |
+| Shell necklace | neck | 12 | 30 Shells | 40 | +1 accuracy and +1 defence, all classes |
+| Tooth necklace | neck | 25 | 20 Shells, 2 Small teeth | 75 | +2 accuracy (all classes), +4 melee strength |
+
+The jewellery also takes some shells, the money, out of the game.
+
+**The starters became Stone and wood** (owner, 2026-12-03):
+- A new character gets a Stone axe, a Stone pick and a Stone shovel, and the Wooden fishing spear as top-up 2.
+- Characters made earlier keep theirs, renamed. The old ids (`flint_axe`, `antler_pick`, `bone_shovel`, `bone_fishing_spear`) move to the new ones when a save is loaded, and the freed ids are the new Bone and Flint tools ([ADR 0021](../decisions/0021-item-renames-on-load.md), [world-server.md](../architecture/world-server.md#item-renames)).
+- Nobody gains or loses a tool, and nobody who already had the fishing spear gets a second.
 
 ## Hunting
 

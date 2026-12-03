@@ -95,7 +95,7 @@ func test_a_fishing_spot_ripples_until_the_fish_move_off() -> void:
 func test_the_make_dialogue_lists_several_inputs() -> void:
 	var stations := {"stations": [{"id": "camp_fire", "name": "Camp fire"}, {"id": "knapping_stone", "name": "Knapping stone", "action": "Make"}]}
 	var file := {"skill": "weaponcrafting", "action": "Make", "recipes": [
-		{"id": "pick_club", "station": "knapping_stone", "level": 1, "inputs": [{"item": "logs", "qty": 2}, {"item": "bones", "qty": 1}], "outputs": [{"item": "antler_pick", "qty": 1}]},
+		{"id": "pick_club", "station": "knapping_stone", "level": 1, "inputs": [{"item": "logs", "qty": 2}, {"item": "bones", "qty": 1}], "outputs": [{"item": "stone_pick", "qty": 1}]},
 		{"id": "two_bones", "station": "knapping_stone", "level": 1, "inputs": [{"item": "bones", "qty": 2}], "outputs": [{"item": "bone_club", "qty": 1}]},
 	]}
 	var catalog := RecipeCatalog.from_dicts(stations, [file] as Array[Dictionary])
@@ -116,7 +116,7 @@ func test_the_make_dialogue_lists_several_inputs() -> void:
 	var m := Proto.MakeMessage.new()
 	m.recipe = "pick_club"
 	m.note = Proto.MakeNote.MADE
-	assert_eq(ChatLog.make_text(m, catalog, ItemCatalog.shared()), "You make an antler pick.")
+	assert_eq(ChatLog.make_text(m, catalog, ItemCatalog.shared()), "You make a stone pick.")
 
 
 ## Weapon-Crafting at the knapping stone: its menu, the game screen sending station_use for it, and
@@ -224,7 +224,7 @@ func test_the_game_screen_cooks_and_eats() -> void:
 	assert_eq(net.station_uses[1], [Proto.StationKind.CAMP_FIRE, 0, 4, "raw_lungfish"])
 	# Use on another item: nothing happens.
 	g._on_item_action(Proto.ItemContainer.INVENTORY, 4, "raw_lungfish", "use")
-	g._on_item_action(Proto.ItemContainer.INVENTORY, 5, "bone_fishing_spear", "equip")
+	g._on_item_action(Proto.ItemContainer.INVENTORY, 5, "wooden_fishing_spear", "equip")
 	assert_eq(g.use_item, "")
 	assert_eq(net.actions.size(), 0)
 	assert_string_contains(chat.shown_text(), "Nothing interesting happens.")

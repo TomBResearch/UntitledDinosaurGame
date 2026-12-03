@@ -110,7 +110,7 @@ func TestTheRegionHasFishingSpotsAndCampFires(t *testing.T) {
 	}
 	// stations.json is in StationKind order.
 	want := map[string]proto.StationKind{"camp_fire": proto.StationKindCampFire, "knapping_stone": proto.StationKindKnappingStone,
-		"brewing_pot": proto.StationKindBrewingPot}
+		"brewing_pot": proto.StationKindBrewingPot, "workbench": proto.StationKindWorkbench}
 	st := c.Recipes.Stations()
 	if len(st) != len(want) {
 		t.Fatalf("%d stations in data/stations.json, %d in the StationKind enum", len(st), len(want))
@@ -195,7 +195,7 @@ func TestTheDeepPoolNeedsItsLevel(t *testing.T) {
 func TestClickingAFireWalksThereAndShowsWhatYouCanCook(t *testing.T) {
 	c, _ := testData(t)
 	h := newHarness(t)
-	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "bone_fishing_spear", "raw_lungfish", "raw_coelacanth"))
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "wooden_fishing_spear", "raw_lungfish", "raw_coelacanth"))
 	e := h.entity(1)
 	h.useStation(1, 0, 0, "")
 	h.r.Step()
@@ -229,7 +229,7 @@ func TestClickingAFireWalksThereAndShowsWhatYouCanCook(t *testing.T) {
 		t.Fatal("making something above their level")
 	}
 	// Nothing to cook: the spear isn't food.
-	h.useStation(1, 0, 0, "bone_fishing_spear")
+	h.useStation(1, 0, 0, "wooden_fishing_spear")
 	h.r.Step()
 	if h.entity(1) == nil || h.clients[1].gone != 0 {
 		t.Fatal("using a spear on the fire was treated as more than invalid")
@@ -249,7 +249,7 @@ func TestCookingMakesOneEveryActionUntilTheFishRunOut(t *testing.T) {
 	ledger := &itemLedger{}
 	h.r.cfg.Ledger = ledger
 	const fish = 6
-	grug, _ := h.joinWithItems(1, "Grug", fill(t, c, fish+1, "bone_fishing_spear", "raw_lungfish"))
+	grug, _ := h.joinWithItems(1, "Grug", fill(t, c, fish+1, "wooden_fishing_spear", "raw_lungfish"))
 	e := h.entity(1)
 	before := map[*item.Def]int64{}
 	for _, d := range c.Items.All() {
@@ -367,13 +367,13 @@ func TestEverythingElseStopsCooking(t *testing.T) {
 		"the bank":   func(h *harness) { h.bankIntent(1, &proto.BankOpen{Bank: 0}) },
 		"dropping":   func(h *harness) { h.itemAction(1, proto.ItemContainerInventory, 0, "lungfish", proto.ItemOptionDrop) },
 		"equip spear": func(h *harness) {
-			h.itemAction(1, proto.ItemContainerInventory, 1, "bone_fishing_spear", proto.ItemOptionEquip)
+			h.itemAction(1, proto.ItemContainerInventory, 1, "wooden_fishing_spear", proto.ItemOptionEquip)
 		},
 	}
 	for name, do := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := newNodesHarness(t)
-			grug, _ := h.joinWithItems(1, "Grug", fill(t, c, 10, "lungfish", "bone_fishing_spear", "raw_lungfish"))
+			grug, _ := h.joinWithItems(1, "Grug", fill(t, c, 10, "lungfish", "wooden_fishing_spear", "raw_lungfish"))
 			e := h.entity(1)
 			h.nearFire(1, 0)
 			h.menuAt(1, grug, 2, "raw_lungfish")
@@ -431,14 +431,14 @@ func TestBadMakeIntentsAreInvalid(t *testing.T) {
 		"unknown recipe":     &proto.Make{Recipe: "roast_raptor", Count: 1},
 		"none":               &proto.Make{Recipe: "lungfish", Count: 0},
 		"eat raw fish":       &proto.ItemAction{Container: proto.ItemContainerInventory, Slot: 0, ItemID: "raw_lungfish", Option: proto.ItemOptionEat},
-		"eat the spear":      &proto.ItemAction{Container: proto.ItemContainerInventory, Slot: 2, ItemID: "bone_fishing_spear", Option: proto.ItemOptionEat},
+		"eat the spear":      &proto.ItemAction{Container: proto.ItemContainerInventory, Slot: 2, ItemID: "wooden_fishing_spear", Option: proto.ItemOptionEat},
 		"eat what's worn":    &proto.ItemAction{Container: proto.ItemContainerEquipment, Slot: uint8(item.Legs), ItemID: "pelt_loincloth", Option: proto.ItemOptionEat},
 	}
 	for name, msg := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
 			h.r.cfg.InvalidLimit = Limit{PerMinute: 1, Burst: 1}
-			h.joinWithItems(1, "Grug", kit(t, c, "raw_lungfish", "lungfish", "bone_fishing_spear"))
+			h.joinWithItems(1, "Grug", kit(t, c, "raw_lungfish", "lungfish", "wooden_fishing_spear"))
 			loin := c.Items.Get("pelt_loincloth")
 			_ = h.entity(1).items.Add(loin, 1, item.ReasonTest, nil)
 			_ = h.entity(1).items.Equip(3, item.FixedLevels(1))

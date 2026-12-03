@@ -26,5 +26,6 @@ Each significant technical choice gets a short record: the context, the decision
 | [0018](0018-item-module-and-saved-items.md) | One item module that works on copies, and items saved as one jsonb value | Proposed |
 | [0019](0019-combat-data-and-kit-top-ups.md) | Server-only combat rules, a client subset of creatures, and kit top-ups saved with the items | Proposed |
 | [0020](0020-drop-tables-and-rare-drop-audit.md) | Drop tables as weights out of a stated total, and rare drops audited by the world, insert-only | Proposed |
+| [0021](0021-item-renames-on-load.md) | Saved items move to new ids when they're loaded, by a rename version saved with them | Proposed |
 
 Template: [0000-template.md](0000-template.md)

@@ -17,7 +17,7 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
 | Other | ability modifiers (for example "Dash distance +100%") |
 
 - **Combat XP** is earned per point of damage dealt, and goes by **stance** (owner, 2026-12-02): **Attack** gives it to the skill matching your style (Strength for melee); **Defend** gives it to Defence instead. **Hitpoints always gets a third on top.** **Hunting** gets XP if you're on a task (M6).
-- **Your maximum HP** comes from your Hitpoints level, and your chance to avoid being hit comes from Defence plus your armour bonuses.
+- **Your maximum HP** comes from your Hitpoints level, and your chance to avoid being hit comes from Defence plus your armour bonuses. The first armour is Crafting's hide armour (M4, Defence 10 to wear, +22 melee and ranged defence for the full set; [skills.md](skills.md#crafting-in-m4)).
 - **Healing** comes from eating cooked food ([below](#healing)). Eating has a short delay, which also delays your next attack.
 - **Boosts** from Herbology's tonics (M4, [herbology.md](herbology.md#boost-rules)) raise Strength or Defence for 5 minutes.
   - Combat rolls use the boosted level: accuracy, max hit and the defence roll. It can go past 100.
@@ -69,7 +69,7 @@ With these, a new character with the club kills a raptor in about 20–30 s and 
 
 ## The Protoceratops (owner, 2026-12-03)
 
-M4's hide creature. It's where Protoceratops hides come from, for Crafting's hide armour at a Workbench (later in M4). Proposed in the M4 Protoceratops task and approved by the owner as proposed:
+M4's hide creature. It's where Protoceratops hides come from, for Crafting's hide armour at a Workbench ([skills.md](skills.md#crafting-in-m4)). Proposed in the M4 Protoceratops task and approved by the owner as proposed:
 - **A sheep-sized, frilled herbivore** that grazes in a small herd: one spawn site with four, sharing a home, in the greybox a walk north of the player spawn (away from the raptors).
 - **Passive, like the raptor:** it fights back only when attacked, chases to its 12 m leash, then walks home and heals. **No herd defence:** only the one you hit fights back; the rest keep grazing.
 - **A little tougher, but slower:** combat level 8 (2 + 2 + 4) against the raptor's 6, with 40 HP, Defence 2 and fewer, heavier hits (max hit 7 every 3.0 s, about the raptor's damage per second). It walks at 1.5 m/s and runs at 3 m/s, so a player outruns it. All of this is data in `data/creatures/protoceratops.json`; its AI is the raptor's.
