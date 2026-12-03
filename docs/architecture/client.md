@@ -76,7 +76,7 @@ With a platform session, `main.gd`'s `_on_signed_in()` goes: character list → 
 |---|---|
 | Left click on ground | `move_to` |
 | Left click on an entity | Its default option (attack a creature, chop a tree, talk to an NPC, take an item) |
-| Right click | Context menu of every option, like RuneScape |
+| Right click | Context menu of every option, like RuneScape (see [right-click menus](#right-click-menus)) |
 | Keys 1–4 | Abilities: 1 Dash/Dodge, 2 (to be decided), 3 Defensive, 4 Weapon special |
 | Middle drag | Orbit the camera (third person, following you). Right click is kept for the context menu. |
 | Arrow keys | Orbit the camera smoothly: left and right turn it, up raises it to look down more, down lowers it. Ignored while a text field (chat) has the keyboard. |
@@ -84,6 +84,15 @@ With a platform session, `main.gd`'s `_on_signed_in()` goes: character list → 
 | Enter | Chat |
 
 Clicks pick entities by raycasting against simple collision shapes on the entity scenes. Ground clicks raycast against the terrain collision.
+
+### Right-click menus
+
+Every right-click menu (ground items, nodes, stations and creatures in the game screen; the inventory, equipment and bank panels' item menus) is a `ContextMenu` (`ui/context_menu/`), a `PopupMenu` that:
+
+- **Closes when the mouse moves off it**: more than `LEAVE_MARGIN` (16 px) past any edge, so a slip or an overshoot towards the bottom option doesn't close it. An open popup gets every mouse motion through its `window_input` signal, inside it or not, in its own coordinates. Closing this way picks nothing and sends nothing.
+- **Is touch-safe:** mouse motions that Godot makes up from touches (`InputEvent.DEVICE_ID_EMULATION`) never close it, since a touch screen has no hover. It still closes on a tap outside or Escape, as any popup does.
+- **Swallows the click that closes it:** Godot passes a click outside an open popup on to `_unhandled_input` in the same frame as it closes the popup, so the game screen ignores a left click while any `ContextMenu` is open or closed during that frame (`ContextMenu.any_open`). The click closes the menu and doesn't walk, attack or take. Right clicks are handled as before. GUI controls (inventory slots, buttons) still get a click that closes a menu.
+- **Tests** (`tests/test_context_menu.gd`): staying open near the menu, closing off it without picking anything (directly and through Godot's input routing), touches never closing it, every right-click menu being a `ContextMenu`, and the closing click not reaching the world.
 
 ## Client core (M0)
 

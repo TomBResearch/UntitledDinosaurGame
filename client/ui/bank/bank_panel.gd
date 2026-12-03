@@ -26,7 +26,7 @@ var mode: String = "1"
 var x_amount: int = 0
 
 var _views: Array[ItemSlotView] = []
-var _menu := PopupMenu.new()
+var _menu := ContextMenu.new()
 var _entries: Array[Array] = []
 var _buttons: Dictionary[String, Button] = {}
 

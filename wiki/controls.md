@@ -1,7 +1,7 @@
 ---
 title: Controls
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Controls
@@ -23,5 +23,6 @@ You play with the mouse, and the keyboard for chat.
 | Eat | Left-click cooked food in your inventory ([Cooking](cooking.md#eating)) |
 | Use an item | Left-click it in your inventory or equipment, or right-click it for every option ([Inventory and equipment](inventory-and-equipment.md)) |
 | Move an item | Drag it to another space in your inventory |
+| Close a right-click menu | Move the mouse off it, or click anywhere else. Clicking elsewhere only closes the menu: you don't walk there. |
 
 Your character finds its own way around rocks and up slopes, and walks at the same pace for everyone, so other players see you exactly where you are.

@@ -61,14 +61,14 @@ var items := PlayerItems.new()
 ## Your bank, while it's open.
 var bank := PlayerBank.new()
 ## The ground item menu: Take, Examine, Cancel (entries: [entity, item id, option]).
-var _ground_menu := PopupMenu.new()
+var _ground_menu := ContextMenu.new()
 var _ground_entries: Array[Array] = []
 ## The right-click menu for a resource node, and the node it's open for.
-var _node_menu := PopupMenu.new()
+var _node_menu := ContextMenu.new()
 var _menu_node: int = 0
 ## The right-click menu for a station, and the station it's open for (its Proto.StationKind and its
 ## number among that kind).
-var _station_menu := PopupMenu.new()
+var _station_menu := ContextMenu.new()
 var _menu_station_kind: int = -1
 var _menu_station: int = -1
 ## "Use" picked on an inventory item: the slot and item, until the next click uses it on something
@@ -79,7 +79,7 @@ var use_item: String = ""
 var make_dialog := MakeDialog.new()
 var _use_label := Label.new()
 ## The right-click menu for a creature, and the creature it's open for.
-var _creature_menu := PopupMenu.new()
+var _creature_menu := ContextMenu.new()
 var _menu_creature: int = 0
 ## Your HP and maximum, as the server last said.
 var hp: int = 0
@@ -447,6 +447,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if button == null or not button.pressed:
 		return
 	if button.button_index != MOUSE_BUTTON_LEFT and button.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	if button.button_index == MOUSE_BUTTON_LEFT and ContextMenu.any_open(get_tree()):
+		# A left click outside an open right-click menu only closes it: no walk, no attack.
+		get_viewport().set_input_as_handled()
 		return
 	make_dialog.close_dialog()
 	var hit := _pick(button.position)

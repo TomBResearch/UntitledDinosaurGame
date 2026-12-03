@@ -17,7 +17,7 @@ const DROP := "drop"
 var items: PlayerItems = null
 var catalog: ItemCatalog = null
 
-var _menu := PopupMenu.new()
+var _menu := ContextMenu.new()
 ## The menu's entries: [slot, item id, option] by index; Cancel has none.
 var _entries: Array[Array] = []
 
