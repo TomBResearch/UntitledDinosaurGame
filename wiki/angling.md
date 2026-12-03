@@ -34,5 +34,5 @@ Better spears work faster, but each needs an Angling level to use (and to hold).
 | Tool | Level | Speed |
 |---|---|---|
 | Bone fishing spear | 1 | Normal |
-| Obsidian fishing spear | 30 | 1.5× as fast |
+| Obsidian fishing spear | 50 | 1.5× as fast |
 <!-- /gathering-tables -->
