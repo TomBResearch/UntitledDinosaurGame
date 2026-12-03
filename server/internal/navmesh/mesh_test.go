@@ -149,9 +149,10 @@ func TestAcceptsCollinearVertices(t *testing.T) {
 }
 
 const goodRegion = `{
-  "format": 1, "region_id": "tiny", "source_hash": "` + "abababababababababababababababababababababababababababababababab" + `",
+  "format": 2, "region_id": "tiny", "source_hash": "` + "abababababababababababababababababababababababababababababababab" + `",
   "navmesh": {"vertices": [[0,0,0],[4,0,0],[4,0,4],[0,0,4]], "polygons": [[0,1,2,3]]},
-  "player_spawns": [{"pos": [1,0,1]}], "respawn_points": [], "creature_spawns": [], "resource_nodes": [], "exits": [], "entry_points": []
+  "player_spawns": [{"pos": [1,0,1]}], "respawn_points": [],
+  "stations": [{"station": "camp_fire", "pos": [2,0,2]}, {"station": "knapping_stone", "pos": [3,0,1]}, {"station": "camp_fire", "pos": [1,0,3]}], "creature_spawns": [], "resource_nodes": [], "exits": [], "entry_points": []
 }`
 
 func TestParseRegion(t *testing.T) {
@@ -162,12 +163,22 @@ func TestParseRegion(t *testing.T) {
 	if r.ID != "tiny" || r.Mesh.PolygonCount() != 1 || r.PlayerSpawns[0] != (Vec3{1, 0, 1}) {
 		t.Errorf("unexpected region %+v", r)
 	}
+	// Stations are numbered per kind, in file order.
+	if got := r.StationsOf("camp_fire"); len(got) != 2 || got[0] != (Vec3{2, 0, 2}) || got[1] != (Vec3{1, 0, 3}) {
+		t.Errorf("camp fires %v", got)
+	}
+	if got := r.StationsOf("knapping_stone"); len(got) != 1 || got[0] != (Vec3{3, 0, 1}) {
+		t.Errorf("knapping stones %v", got)
+	}
 }
 
 func TestRejectsBadRegionFiles(t *testing.T) {
 	cases := []struct{ name, from, to, want string }{
-		{"wrong format", `"format": 1`, `"format": 2`, "format 2, but this server reads format 1"},
-		{"no format", `"format": 1,`, ``, `no "format"`},
+		{"wrong format", `"format": 2`, `"format": 1`, "format 1, but this server reads format 2"},
+		{"no format", `"format": 2,`, ``, `no "format"`},
+		{"old camp_fires field", `"stations"`, `"camp_fires"`, `unknown field "camp_fires"`},
+		{"bad station id", `"knapping_stone"`, `"Knapping Stone"`, "stations[1] has a bad station id"},
+		{"station off the mesh", `[3,0,1]`, `[3,0,30]`, "stations[1]"},
 		{"unknown field", `"exits": []`, `"exits": [], "colour": "red"`, `unknown field "colour"`},
 		{"misspelt entry_points", `"entry_points"`, `"entry_point"`, `unknown field "entry_point"`},
 		{"unknown navmesh field", `"polygons"`, `"adjacency": [], "polygons"`, `unknown field "adjacency"`},

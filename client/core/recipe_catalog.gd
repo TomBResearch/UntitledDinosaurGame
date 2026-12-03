@@ -69,6 +69,11 @@ func station_id(kind: int) -> String:
 	return _station_ids[kind] if kind >= 0 and kind < _station_ids.size() else ""
 
 
+## The Proto.StationKind of a station id, or -1 if this client doesn't know it.
+func kind_of(id: String) -> int:
+	return _station_ids.find(id) if id != "" else -1
+
+
 func _station(kind: int) -> Dictionary:
 	return _stations.get(station_id(kind), {})
 

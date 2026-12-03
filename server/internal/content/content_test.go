@@ -90,7 +90,7 @@ func TestValidatesRegions(t *testing.T) {
 	}
 
 	write(t, dir, "regions/misnamed.region.json", fixture)
-	write(t, dir, "regions/broken.region.json", strings.Replace(fixture, `"format": 1`, `"format": 9`, 1))
+	write(t, dir, "regions/broken.region.json", strings.Replace(fixture, `"format": 2`, `"format": 9`, 1))
 	_, err := Load(dir)
 	for _, want := range []string{"regions/misnamed.region.json: region_id \"corridor\" doesn't match", "regions/broken.region.json: region file: format 9"} {
 		if err == nil || !strings.Contains(err.Error(), want) {

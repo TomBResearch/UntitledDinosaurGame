@@ -49,6 +49,7 @@ radius = 0.7
 
 [node name="CampFire" type="Marker3D" unique_id=799108961]
 script = ExtResource("1_40cc1")
+station_id = "camp_fire"
 
 [node name="Stones" type="MeshInstance3D" parent="." unique_id=1669497328]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)

@@ -11,7 +11,8 @@ import (
 )
 
 // Making things at stations (docs/architecture/world-server.md, "Cooking"; the rules are
-// docs/design/skills.md): cooking at camp fires now, crafting at workbenches in M4.
+// docs/design/skills.md): cooking at camp fires, Weapon-Crafting at knapping
+// stones, and any other station in data/stations.json.
 //
 // Stations are fixed points from the region file, numbered per kind in scene-tree order. A player
 // who sends station_use walks up to one like to anything else (goalStation, in interact.go), and
@@ -30,11 +31,8 @@ type stationRef struct {
 
 // stationPos is where a station is, and false if the region has no such station.
 func (r *Region) stationPos(kind proto.StationKind, index int) (navmesh.Vec3, bool) {
-	switch kind {
-	case proto.StationKindCampFire:
-		if index >= 0 && index < len(r.fires) {
-			return r.fires[index], true
-		}
+	if int(kind) < len(r.stations) && index >= 0 && index < len(r.stations[kind]) {
+		return r.stations[kind][index], true
 	}
 	return navmesh.Vec3{}, false
 }

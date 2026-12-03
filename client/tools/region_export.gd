@@ -1,13 +1,13 @@
 class_name RegionExport
 extends RefCounted
-## Turns a region scene into the server's region file, format 1 (ADR 0004,
+## Turns a region scene into the server's region file, format 2 (ADR 0004,
 ## docs/architecture/content-pipeline.md). Pure functions only, so GUT can test them without files;
 ## export_region.gd is the command-line wrapper that loads scenes and writes files.
 ##
 ## The output is deterministic: keys sorted, numbers in metres to 3 decimals, markers in scene-tree
 ## order. Re-exporting an unchanged scene gives a byte-identical file.
 
-const FORMAT := 1
+const FORMAT := 2
 
 ## The navmesh agent the whole game uses (content-pipeline.md). The exporter refuses a navmesh baked
 ## with anything else, so the server and every region agree on who fits where.
@@ -40,7 +40,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 	var exits: Array[Dictionary] = []
 	var entry_points: Array[Dictionary] = []
 	var banks: Array[Dictionary] = []
-	var camp_fires: Array[Dictionary] = []
+	var stations: Array[Dictionary] = []
 	var nav_regions: Array[NavigationRegion3D] = []
 	var entry_ids := {}
 
@@ -76,8 +76,14 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 		elif node is BankMarker:
 			var xf_bank := region_transform(node as Node3D, root)
 			banks.append({"pos": vec3(xf_bank.origin), "yaw": yaw_of(xf_bank.basis)})
-		elif node is CampFire:
-			camp_fires.append({"pos": vec3(region_transform(node as Node3D, root).origin)})
+		elif node is StationMarker:
+			var station := node as StationMarker
+			if station.station_id == "":
+				result.errors.append("%s: station has no station_id" % where)
+			stations.append({
+				"station": station.station_id,
+				"pos": vec3(region_transform(station, root).origin),
+			})
 		elif node is EntryPoint:
 			var entry := node as EntryPoint
 			if entry.entry_id == "":
@@ -110,7 +116,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 		"player_spawns": player_spawns,
 		"respawn_points": respawn_points,
 		"banks": banks,
-		"camp_fires": camp_fires,
+		"stations": stations,
 		"creature_spawns": creature_spawns,
 		"resource_nodes": resource_nodes,
 		"exits": exits,

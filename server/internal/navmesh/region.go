@@ -11,7 +11,7 @@ import (
 )
 
 // RegionFormat is the region file format version this loader reads.
-const RegionFormat = 1
+const RegionFormat = 2
 
 // Region is one data/regions/<region_id>.region.json file, written by client/tools/export_region.gd.
 // Never edit these by hand: change the scene and re-export (ADR 0004).
@@ -25,9 +25,9 @@ type Region struct {
 	// Banks are where players stand to use a bank (a Stash Cave), in scene-tree order: a client names
 	// one by its index here.
 	Banks []Vec3
-	// CampFires are where each camp fire (a cooking station) is, in scene-tree order: a client names
-	// one by its index here.
-	CampFires []Vec3
+	// Stations are the things players make things at (camp fires, knapping stones; data/stations.json),
+	// in scene-tree order. A client names one by its kind and its index among the stations of that kind.
+	Stations []Station
 	// ResourceNodes are the trees, rocks and dig sites: a node type (data/nodes/) at a point within the
 	// snap radius of the navmesh.
 	ResourceNodes []ResourceNode
@@ -39,6 +39,26 @@ type Region struct {
 	Exits       []json.RawMessage
 	EntryPoints []json.RawMessage
 }
+
+// Station is a station marker: which kind (a data/stations.json id) stands where.
+type Station struct {
+	Station string
+	Pos     Vec3
+}
+
+// StationsOf is where every station of one kind is, in scene-tree order.
+func (r *Region) StationsOf(id string) []Vec3 {
+	var out []Vec3
+	for _, s := range r.Stations {
+		if s.Station == id {
+			out = append(out, s.Pos)
+		}
+	}
+	return out
+}
+
+// MaxStationsPerKind is the most stations of one kind a region can have: a client names one with a u8.
+const MaxStationsPerKind = 256
 
 // CreatureSpawn is a creature spawn marker.
 type CreatureSpawn struct {
@@ -63,7 +83,7 @@ type regionFileV1 struct {
 	PlayerSpawns   []spawnV1         `json:"player_spawns"`
 	RespawnPoints  []spawnV1         `json:"respawn_points"`
 	Banks          []bankV1          `json:"banks"`
-	CampFires      []spawnV1         `json:"camp_fires"`
+	Stations       []stationV1       `json:"stations"`
 	CreatureSpawns []creatureSpawnV1 `json:"creature_spawns"`
 	ResourceNodes  []resourceNodeV1  `json:"resource_nodes"`
 	Exits          []json.RawMessage `json:"exits"`
@@ -77,6 +97,11 @@ type spawnV1 struct {
 type bankV1 struct {
 	Pos []float64 `json:"pos"`
 	Yaw float64   `json:"yaw"`
+}
+
+type stationV1 struct {
+	Station string    `json:"station"`
+	Pos     []float64 `json:"pos"`
 }
 
 type creatureSpawnV1 struct {
@@ -116,7 +141,7 @@ func LoadRegion(path string) (*Region, error) {
 	return r, nil
 }
 
-// ParseRegion decodes and validates a region file: strict JSON (unknown fields are errors), format 1,
+// ParseRegion decodes and validates a region file: strict JSON (unknown fields are errors), format 2,
 // a valid navmesh, and spawn points on it.
 func ParseRegion(raw []byte) (*Region, error) {
 	// Check the version first, so a newer file gets a clear message rather than "unknown field".
@@ -201,9 +226,18 @@ func ParseRegion(raw []byte) (*Region, error) {
 	if len(r.Banks) > 256 {
 		bad("%d banks: a client names one with a u8, so at most 256", len(r.Banks))
 	}
-	r.CampFires = points("camp_fires", f.CampFires)
-	if len(r.CampFires) > 256 {
-		bad("%d camp fires: a client names one with a u8, so at most 256", len(r.CampFires))
+	perKind := map[string]int{}
+	for i, st := range f.Stations {
+		if !regionIDPattern.MatchString(st.Station) {
+			bad("stations[%d] has a bad station id %q", i, st.Station)
+		}
+		if perKind[st.Station]++; perKind[st.Station] == MaxStationsPerKind+1 {
+			bad("more than %d %s stations: a client names one with a u8", MaxStationsPerKind, st.Station)
+		}
+		p := points(fmt.Sprintf("stations[%d]", i), []spawnV1{{Pos: st.Pos}})
+		if len(p) == 1 {
+			r.Stations = append(r.Stations, Station{Station: st.Station, Pos: p[0]})
+		}
 	}
 	for i, n := range f.ResourceNodes {
 		if n.NodeID == "" {
