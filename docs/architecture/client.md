@@ -25,6 +25,7 @@ Rows marked *(planned)* don't exist yet.
 | `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
 | `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
 | `core/recipe_catalog.gd` | `RecipeCatalog`: the stations from `data/stations.json` and the recipes from `data/recipes/` (names, actions, levels, outputs) |
+| `core/ability_catalog.gd` | `AbilityCatalog`: the abilities' names and descriptions from `data/abilities.json` (what's on each key and every number are the server's) |
 | `core/creature_catalog.gd` | `CreatureCatalog`: every creature from the generated `creatures.json` (names, examine text, combat levels, greybox looks; no stats) |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
@@ -33,7 +34,7 @@ Rows marked *(planned)* don't exist yet.
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures |
 | `entities/creature/` | `CreatureView`: a greybox raptor or protoceratops from its data, with its name and level, an HP bar, an attack lunge, a fall when it dies, and a click shape |
 | `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/make/`: the `MakeDialog` (make-X). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/make/`: the `MakeDialog` (make-X). `ui/abilities/`: the `AbilityBar`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
@@ -78,7 +79,8 @@ With a platform session, `main.gd`'s `_on_signed_in()` goes: character list → 
 | Left click on an entity | Its default option (attack a creature, chop a tree, talk to an NPC, take an item) |
 | Hover over an entity | A [hover label](#hover-label) by the mouse says what a left click would do |
 | Right click | Context menu of every option, like RuneScape (see [right-click menus](#right-click-menus)) |
-| Keys 1–4 | Abilities: 1 Dash/Dodge, 2 (to be decided), 3 Defensive, 4 Weapon special |
+| Keys 1–4 (or the keypad) | Abilities ([below](#abilities-and-ground-shapes)): 1 Dash towards the ground under the mouse, 2 the utility (melee: Leap at the creature under the mouse, or the one you're attacking), 3 Brace, 4 the weapon special. The ability bar's buttons do the same by click or tap. |
+| Esc | Stops aiming a dash |
 | Middle drag | Orbit the camera (third person, following you). Right click is kept for the context menu. |
 | Arrow keys | Orbit the camera smoothly: left and right turn it, up raises it to look down more, down lowers it. Ignored while a text field (chat) has the keyboard. |
 | Mouse wheel | Camera zoom |
@@ -194,6 +196,17 @@ The rules are the server's ([world-server.md](world-server.md#combat)); the clie
 - **Combat panel** (`CombatPanel`, the Combat tab beside Skills): combat level, Hitpoints (exact, from `own_hp`), your weapon ("Bone club (crush, every 2.4 s)", from the item data's `weapon` block), the Attack and Defend stance buttons, and an Auto retaliate toggle. A button only sends `set_stance` (the toggle `set_auto_retaliate`); each shows what the server last sent (`stance_changed`, `auto_retaliate_changed`). HP also shows at the bottom right, over the tabs.
 - **Messages:** `combat_message` ("You can't reach that.", "It's already dead.") in red; `kit_added` ("You've been given some new starting gear: Bone club.") as a green notice.
 - **Tests** (`tests/test_combat.gd`): the catalog (and that its file has no stats), creature views, HP bars and splats, combat levels on labels, the entity manager following a fight, a death and a respawn, dispatch of the new messages, and the game screen attacking, examining, the menu, HP, the stance toggle, the weapon line and the chat lines.
+
+### Abilities and ground shapes
+
+The rules are the server's ([world-server.md](world-server.md#abilities)); the client shows the keys and their cooldowns, sends `use_ability`, and draws what comes back.
+
+- **Ability bar** (`AbilityBar`, bottom centre of the HUD): four buttons, "1 Dash", "2 Leap", "3 Brace", "4 Bleed", each showing what the server last said is on that key (`abilities`), named from `AbilityCatalog`, with its description as a tooltip. A key with nothing on it (key 4 without the dagger) shows "-" and is disabled. While a key cools down a dark shade covers it, draining from the top, with the whole seconds left (rounded up), worked out from its `ready_tick` and `cooldown_ticks` against the estimated server tick. An armed special glows gold. The buttons never take keyboard focus, so 1–4 always reach the game. A cooling-down key can still be pressed: the server says no.
+- **Keys and clicks only ask** (`use_ability_key`): key 1 sends the ground point under the mouse (in centimetres); key 2 the creature under the mouse, or 0 for the one you're attacking; keys 3 and 4 nothing more. Holding a key down doesn't repeat it.
+- **Aiming a dash:** with the mouse off the world, or from the bar's button (touch), key 1 starts aiming instead: a label near the top says "Dash: click or tap where to go", the hover label says "Dash here", and the next left click or tap on the ground sends it. Esc or a right click stops aiming.
+- **Feedback:** `ability_used` puts a coloured ring round that entity's feet for its effect (at least 0.3 s): white for a dash, orange for a leap, blue while bracing, red for a bleed strike. Your own dash or leap clears the click marker. `ability_message` notes show in red in chat ("That isn't ready yet.", "Pick a creature to fight first.", "That's too far away.", "You're already close enough.", "Something's in the way.", and "You have nothing on that key with what you're wielding."). A dash or leap moves you by its `path_started` like any walk.
+- **Ground shapes** (`GroundShapes`, under the world): each `ground_shape` is drawn flat just above the ground at its origin, turned to its facing, as a faint red area with a brighter fill that grows from the origin (along its length, for a line) until its land tick, then it's removed. Circles and cones are fans, rings a band with an empty middle, lines a strip starting at the origin. Who it hits is the server's.
+- **Tests** (`tests/test_abilities.gd`): the catalog; the bar's keys, cooldown shade and seconds, an empty key 4 and an armed one; keys, the keypad and the bar sending only `use_ability` (no repeats); aiming a dash and cancelling it; an aimed click sending the point under it; the ability notes and the bracing ring; a shape's place, facing, fill and removal on its land tick, and every kind's mesh. `test_proto_roundtrip.gd` covers the new messages.
 
 ### Cooking and eating
 

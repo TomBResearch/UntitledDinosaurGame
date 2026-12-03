@@ -10,6 +10,12 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Abilities** are here, on keys **1–4** and a new ability bar at the bottom of the screen (click or tap a button to use it). See [Abilities](abilities.md).
+  - **Dash** (1, every 8 s): dash up to 4 m towards the mouse. Nothing can hurt you while you dash.
+  - **Leap** (2, every 12 s): with a melee weapon or bare hands, leap at a creature up to 6 m away and start fighting it.
+  - **Brace** (3, every 20 s): take half damage for 2 seconds.
+  - **Weapon specials** (4): the **Sharp-tooth dagger** has **Bleed** (every 15 s), a strike in place of your next swing that leaves a wound bleeding three times over 3 seconds, even if the strike misses. Spears and clubs have no special.
+  - Some attacks will now show a **red shape on the ground** before they land: get out of it, or dash as it lands.
 - **Right-click menus close when you move the mouse off them**, so you no longer need to click somewhere else to get rid of one. If you do click elsewhere to close a menu, that click no longer walks you there.
 - **A label by the mouse shows what a left click will do** when you point at something you can click, like "Chop Fern tree", "Attack Small raptor" or "Use Bones on Workbench".
 - **Crafting** is here. Make things at the new **workbench**, a few steps from the knapping stone near where you start: click it, or use a hide on it, and choose how many. Crafting never fails. See [Crafting](crafting.md).

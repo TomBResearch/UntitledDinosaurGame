@@ -19,6 +19,10 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-03 | M5 weapon specials (key 4) | Only the **Sharp-tooth dagger** has one: **Bleed**, 3 hits of a quarter of your max hit over 3 s, 15 s cooldown. It's an immediate attack in place of the next swing, and the bleed applies even on a miss. Craftable weapons (spears, clubs, and later slingshots and staffs) have no special, so key 4 is greyed out with them. The club stun is dropped. Ranged and Voodoo specials come later ([design/combat.md](design/combat.md#abilities-keys-14)). |
+| 2026-12-03 | M5 gear modifiers | Both examples ("Raptor-hide sandals", "Vine bracers") are dropped. The engine supports modifiers, proved with test data only; no item has one yet. |
+| 2026-12-03 | M5 Dash, leap, cooldowns and shape tests | As recommended: Dash goes towards the ground point under the mouse (on touch, tap the bar button, then the ground); the leap is a gap-closer only; cooldowns 8, 12 and 20 s with no shared cooldown; shapes proved by tick-stepped tests and a dev-only `::shape` command, with the Protoceratops unchanged. |
+| 2026-12-03 | M5 key 2 by class | A gap-closer for melee, a knockback for ranged and a short root for Voodoo. Melee is built first, with clear places for the other two. |
 | 2026-12-03 | C4: What Voodoo uses up | **Charm stones**, one per cast. For now three kinds: bone, shell and tooth charm stones, made at the Workbench with Crafting, where 1 Stone and 1 secondary (Bones, Shells or a Small tooth) make 20 charm stones. Levels, XP and spell strengths are for the Voodoo task to propose. |
 | 2026-12-03 | M5 abilities | As designed in [design/combat.md](design/combat.md#abilities-keys-14): Dash/Dodge, the style utility, the damage-reduction defensive and the weapon special, cooldowns as first guesses, with one or two example gear modifiers. |
 | 2026-12-03 | M5 mini-boss | A **Raptor matriarch**: a big pack leader whose pounces land in circles, with a tail sweep in a ring, and who calls two small raptors to help. Stats, lair and drops are for the mini-boss task to propose. |

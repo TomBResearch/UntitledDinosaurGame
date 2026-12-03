@@ -59,4 +59,6 @@ Spears stab and are the more accurate; clubs crush and hit harder. Each material
 | Obsidian club | Crush | 2.4 s | +34 | +48 | Strength 50 |
 <!-- /weapon-table -->
 
+The Sharp-tooth dagger also has a special attack on key 4, **Bleed**. The other weapons here have none. See [Abilities](abilities.md#weapon-specials).
+
 Accuracy makes you miss less, and strength raises your best hit.

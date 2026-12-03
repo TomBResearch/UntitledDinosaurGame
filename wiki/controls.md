@@ -6,7 +6,7 @@ updated: 2026-12-03
 
 # Controls
 
-You play with the mouse, and the keyboard for chat.
+You play with the mouse, and the keyboard for chat and abilities.
 
 | To… | Do this |
 |---|---|
@@ -17,6 +17,7 @@ You play with the mouse, and the keyboard for chat.
 | Chop, mine or dig | Left-click a tree, rock or dig site. Right-click it to choose **Chop**, **Mine** or **Dig**, or **Examine** ([Lumberjacking](lumberjacking.md), [Excavating](excavating.md), [Digging](digging.md)). |
 | Attack a creature | Left-click it. Right-click it for **Attack** or **Examine** ([Combat](combat.md)). |
 | Change stance | Open the **Combat** tab and pick **Attack** or **Defend** ([Combat](combat.md#stances)) |
+| Use an ability | Press **1**–**4**, or click or tap its button on the ability bar. **1** dashes towards the mouse; from the button, tap where to dash. Press **Esc** to stop aiming ([Abilities](abilities.md)). |
 | Fight back on your own | Turn **Auto retaliate** on or off in the **Combat** tab ([Combat](combat.md#auto-retaliate)) |
 | Fish | Left-click a fishing spot in the river, or right-click it to choose **Fish** ([Angling](angling.md)) |
 | Cook | Left-click a camp fire, or pick **Use** on a raw fish and then click the fire ([Cooking](cooking.md)) |

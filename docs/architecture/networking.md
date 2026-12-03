@@ -77,7 +77,7 @@ Checked by the server per player; a message over its limit is dropped and counte
 
 | What | Limit | Where |
 |---|---|---|
-| `move_to`, `gather` and `attack` | 10 a second, burst 10, shared | region, counted in ticks so tests are exact |
+| `move_to`, `gather`, `attack` and `use_ability` | 10 a second, burst 10, shared | region, counted in ticks so tests are exact |
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
 | `item_action`, `item_move`, the bank intents, `ground_take`, `set_stance` and `set_auto_retaliate` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
@@ -121,7 +121,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `attack` **(M3)** | a creature's entity id: walk into melee range and keep attacking ([world-server.md](world-server.md#combat)) | 10/s with `move_to` |
 | `set_stance` **(M3)** | `attack` or `defend` | 10/s with the item intents |
 | `set_auto_retaliate` **(M3)** | on or off | 10/s with the item intents |
-| `ability` | slot (1–4), direction or target | 4/s |
+| `use_ability` **(M5)** | key (1–4), a creature's entity id (the leap's target; 0 for the one you're attacking) and a ground point (the dash's direction). What's on the key is the server's to work out ([world-server.md](world-server.md#abilities)). | 10/s with `move_to` |
 | `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`, `eat` **(M3)**, `drink` **(M4)**). Eating during the eat delay is ignored. A drink whose boosts are all smaller than yours is refused with `boost_message`, and you keep it. | 10/s with `item_move` |
 | `item_move` **(M2)** | from and to inventory slot (swaps) | 10/s with `item_action` |
 | `bank_open` **(M2)** | which bank (its index in the region, in scene-tree order). The server walks you there and sends `bank_opened` once you're in reach. | 10/s with the item intents |
@@ -139,7 +139,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 
 | Message | Fields |
 |---|---|
-| `welcome` **(M0)** | your entity id, region id, server tick, tick rate. Your character's state follows straight after it, in the same frame: `skills`, then `inventory_changed` and `equipment_changed`, `own_hp`, `stance_changed`, `auto_retaliate_changed`, and `kit_added` if a top-up was given. |
+| `welcome` **(M0)** | your entity id, region id, server tick, tick rate. Your character's state follows straight after it, in the same frame: `skills`, then `inventory_changed` and `equipment_changed`, `own_hp`, `stance_changed`, `auto_retaliate_changed`, `abilities`, and `kit_added` if a top-up was given. |
 | `region_change` | region id, entry position (the client shows a loading screen) |
 | `entity_enter` **(M0)** | id, kind, type id, name, position, current path (if moving), HP fraction, in combat, look (a player's appearance ids, or none), worn (the item ids a player is wearing), combat level (players and creatures; M3), dead (M3). A fighting entity's is followed by `combat_target`. |
 | `entity_leave` **(M0)** | id |
@@ -156,7 +156,10 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `combat_level` **(M3)** | a player, their new combat level. To everyone who can see them. |
 | `combat_message` **(M3)** | why your attack didn't start or stopped: `cant_reach`, `already_dead`. Only to you. |
 | `kit_added` **(M3)** | the item ids a [starting-kit top-up](world-server.md#starting-kit-top-ups) just put in your inventory. Only to you, after your items when you join. |
-| `telegraph` | id, shape (circle, cone, line, ring) with parameters, lands-at tick |
+| `abilities` **(M5)** | each key 1–4: the ability on it (empty for none), the tick it's ready, its cooldown in ticks, and whether it's armed (key 4). Only to you: after joining, when your equipment changes, and after each use. |
+| `ability_used` **(M5)** | entity, ability id, the tick its effect ends. To everyone who can see it (the client draws a ring). |
+| `ability_message` **(M5)** | why an ability was refused: `cooling_down`, `none`, `no_target`, `too_far`, `too_close`, `blocked`. Only to you. |
+| `ground_shape` **(M5)** | id, kind (circle, cone, line, ring), origin, facing (centidegrees from +X towards +Z), radius, inner radius, angle, length and width (cm), the tick it lands. To everyone who can see the caster, when it's cast ([world-server.md](world-server.md#ground-shapes)). |
 | `ground_item` **(M2)** | entity id, item id, quantity, position: an item on the ground came into view. Only its owner gets it. `entity_leave` removes it (picked up, disappeared, or out of view). |
 | `inventory_changed` / `equipment_changed` **(M2)** | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |
 | `bank_opened` / `bank_changed` / `bank_closed` **(M2)** | your bank opened (every filled slot, from 0), the slots that changed while it's open (same slot format), or it closed because you walked away. `bank_opened` is the largest server message (about 22 KB with 400 slots of the longest ids). |

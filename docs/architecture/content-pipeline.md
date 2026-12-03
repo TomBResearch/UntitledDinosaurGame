@@ -96,6 +96,8 @@ A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash; `attac
 }
 ```
 
+A weapon's `weapon.special` names its key-4 ability in `data/abilities.json` (only the Sharp-tooth dagger has one), and anything worn can have `modifiers`, each `{ "ability": "dash", "stat": "distance_pct", "value": 100 }` (no item has one yet). The abilities themselves, and the shortest ground-shape warning, are `data/abilities.json`, which the client also gets for the names and descriptions ([world-server.md](world-server.md#abilities)).
+
 `start.top_ups` lists later additions to the starting kit by version ([world-server.md](world-server.md#starting-kit-top-ups)). `renames` moves saved items to new ids, by version ([world-server.md](world-server.md#item-renames), [ADR 0021](../decisions/0021-item-renames-on-load.md)): to rename an item, change its id, add a new version mapping the old id to the new one, and update anything else that names it (recipes, drops, the kit).
 
 `options` is the right-click menu in order; the first is what a left click does (never a drop: that examines instead). Later milestones add more fields as they need them, for example `icon`, `model` and `premium`. Until then the loader refuses them, like any unknown field.
