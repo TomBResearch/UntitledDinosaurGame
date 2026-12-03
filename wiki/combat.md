@@ -1,7 +1,7 @@
 ---
 title: Combat
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Combat
@@ -37,6 +37,10 @@ With **Auto retaliate** on (it starts on; the switch is in the Combat tab), if s
 - Your health shows at the bottom right, and in the Combat tab.
 - **You heal slowly on your own** once you're out of a fight: about 10 seconds after the last attack, by you or on you, you start getting health back, a little every few seconds.
 - **Eat cooked food to heal:** left-click a cooked fish in your inventory (a lungfish heals 30). You can eat mid-fight; your next swing waits a moment. See [Cooking](cooking.md#eating). Dying also puts you back to full health; see [Dying](dying.md).
+
+## Tonics
+
+A tonic from [Herbology](herbology.md#drinking-tonics) makes your Strength or Defence count as a few levels higher for 5 minutes: you hit more often and harder, or get hit less. Your combat level stays the same.
 
 ## Combat level
 

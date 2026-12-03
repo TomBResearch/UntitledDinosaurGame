@@ -70,6 +70,10 @@ Melee (Strength), equipment bonuses and requirements, creature AI (small raptor)
 
 Crafting, Weapon-Crafting and Herbology (potions), stations, "make X", recipe data, wiki pages generated for recipes.
 
+| Task | Done when |
+|---|---|
+| Herbology **(in review)** | Herb patches picked by hand (Horsetail patch, Ginkgo sapling, Magnolia bush), the Brewing pot (StationKind 2) in the greybox, the Strength, Defence and Battle tonics brewed through the recipe engine, and timed boosts that combat reads through an effective level, shown in the skills panel and beside HP. All accepted as proposed by the owner, 2026-12-03 ([herbology.md](../design/herbology.md), [world-server.md](../architecture/world-server.md#boosts-herbology)). |
+
 ## M5: Abilities, Ranged and Voodoo
 
 Abilities 1–4 with gear modifiers, ground telegraphs, the first mini-boss with dodgeable attacks, Ranged (slingshot and ammo) and Voodoo (staffs, runes or totems, to be decided).

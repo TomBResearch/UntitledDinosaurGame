@@ -186,6 +186,28 @@ The rules are the server's ([world-server.md](world-server.md#making-things-cook
 - **Eat** (a left click on cooked food) sends `item_action` with `eat`.
 - **Tests** (`tests/test_cooking.gd`, and camp fire export in `tests/test_region_export.gd`): the recipe, node and item data the client reads, the fishing spot's look, the dialogue (greying, 1, 5, All and X), every message's wording, and the game screen's station menu, use mode, `station_use`, `make` and eat.
 
+### Herbology and boosts
+
+The rules are the server's ([world-server.md](world-server.md#boosts-herbology), [herbology.md](../design/herbology.md)). Brewing goes through the same make-X flow as cooking.
+- **Herb patches** are resource nodes with the `herb_patch` shape (`ResourceNodeView`): a tuft in the node's colour that flares out from the ground, and a short stub in its used-up colour once picked clean. `NodeCatalog` loads the nodes file of every skill that has one, not only the gathering group, so Herbology's are found. The right-click is "Pick Horsetail patch". Herbs need no tool, so their gather messages never mention one.
+- **The Brewing pot** is a `StationMarker` scene (`regions/markers/brewing_pot.tscn`: a clay pot on three stones, with a green brew and a click shape on layer 2) with `station_id = "brewing_pot"`. The station menu reads "Brew Brewing pot".
+- **Drink** (a left click on a tonic) sends `item_action` with `drink`.
+- **Boosts:** `PlayerSkills` keeps the last `boosts` (`set_boosts`, `boost`, `boosted_level`, `boost_ends`) and `tick_hz` from welcome, which also clears them.
+  - The skills panel shows a boosted skill as "boosted/real" in green ("3/1"). Its hover text adds "Boosted to 3 (+2): 4:59 left", redrawn twice a second from the server tick (`NetClient.server_tick_now`).
+  - A green line under the HP label shows every boost and its time left, counting down each frame ("Strength +2 4:59   Defence +2 3:12"). It's hidden with none, and always on screen, so it's touch-safe.
+- **Messages:**
+  - `ChatLog.drank_text`: "You drink the strength tonic."
+  - `ChatLog.boost_text`: "Your Strength boost has worn off." and "You already feel stronger than that."
+  - `make_text` gives "You brew a strength tonic." from the recipe's action.
+- **Tests** (`tests/test_herbology.gd`):
+  - The recipe, station, node and item data.
+  - The greybox's brewing pot.
+  - The herb patch's look, picked and grown back.
+  - Every message's wording.
+  - `PlayerSkills` boosts and time left.
+  - The skills panel's "3/1".
+  - The game screen sending drink, then showing the boost and clearing it when it wears off.
+
 ### The bank and ground items
 
 The rules are the server's ([world-server.md](world-server.md#the-bank)).
@@ -201,7 +223,7 @@ The rules are the server's ([world-server.md](world-server.md#the-bank)).
 What the player sees of [XP and levels](world-server.md#xp-and-levels). The server owns XP and levels; the client only shows them.
 
 - **`PlayerSkills`** keeps your XP per skill from `skills` (on joining) and `xp_gained`, and works out each level, the progress through it and the total level with `Progression`, the same curve as the server's.
-- **Skills panel** (`ui/skills/skills_panel.tscn`, `SkillsPanel`), opened and closed with the Skills button in the HUD's tab bar, beside Inventory and Equipment: every skill in `data/skills.json` order in two columns, each with its level and a thin progress bar, and the total level. Hovering a skill shows its XP, the XP for the next level and how much is left ("Maximum level" at 100).
+- **Skills panel** (`ui/skills/skills_panel.tscn`, `SkillsPanel`), opened and closed with the Skills button in the HUD's tab bar, beside Inventory and Equipment: every skill in `data/skills.json` order in two columns, each with its level and a thin progress bar, and the total level. Hovering a skill shows its XP, the XP for the next level and how much is left ("Maximum level" at 100). A boosted skill shows "boosted/real" in green, and its time left on hover ([Herbology and boosts](#herbology-and-boosts)).
 - **XP drops** (`XPDrops`, top right): "+25 Lumberjacking XP" for each `xp_gained`, rising and fading over 1.6 s. Drops that arrive together stack instead of overlapping.
 - **Level-ups** go in the chat box as a green game line: "Congratulations! You've reached level 10 in Lumberjacking." (`ChatLog.level_up_text`).
 - **Trying it locally:** start the world with `-dev-tickets -dev-commands` and type `::xp lumberjacking 1830` in chat as a dev player ([world-server.md](world-server.md#dev-commands)).

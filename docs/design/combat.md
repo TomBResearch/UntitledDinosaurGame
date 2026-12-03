@@ -19,6 +19,9 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
 - **Combat XP** is earned per point of damage dealt, and goes by **stance** (owner, 2026-12-02): **Attack** gives it to the skill matching your style (Strength for melee); **Defend** gives it to Defence instead. **Hitpoints always gets a third on top.** **Hunting** gets XP if you're on a task (M6).
 - **Your maximum HP** comes from your Hitpoints level, and your chance to avoid being hit comes from Defence plus your armour bonuses.
 - **Healing** comes from eating cooked food ([below](#healing)). Eating has a short delay, which also delays your next attack.
+- **Boosts** from Herbology's tonics (M4, [herbology.md](herbology.md#boost-rules)) raise Strength or Defence for 5 minutes.
+  - Combat rolls use the boosted level: accuracy, max hit and the defence roll. It can go past 100.
+  - Combat level, gear requirements and XP use the real level.
 
 ## Healing
 

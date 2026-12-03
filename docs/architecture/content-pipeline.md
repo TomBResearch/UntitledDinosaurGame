@@ -30,7 +30,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40). |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
 | `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. A fishing spot goes on the water just off the bank (about 0.8 m from the water's edge, at the water's height): players walk to the nearest bank and fish from within 2 m. |
-| `CampFire` markers | A cooking station. Instance `client/regions/markers/camp_fire.tscn` (the greybox fire, a light and a click shape on the node click layer) on the ground, under `Markers`, not under `NavigationRegion3D`: it doesn't block walking. Players walk to 1.2 m from it to cook. Exported as `camp_fires`, numbered in scene-tree order; `station_use` names one by that number. Put them where players rest: the combat task puts respawn points near them. |
+| Station markers (`StationMarker`: `CampFire`, the knapping stone, the `brewing_pot.tscn` Brewing pot) | A station, named by its `station_id` from `data/stations.json`. The camp fire is a cooking station. Instance `client/regions/markers/camp_fire.tscn` (the greybox fire, a light and a click shape on the node click layer) on the ground, under `Markers`, not under `NavigationRegion3D`: it doesn't block walking. Players walk to 1.2 m from it to cook. Exported as `camp_fires`, numbered in scene-tree order; `station_use` names one by that number. Put them where players rest: the combat task puts respawn points near them. |
 | `RegionExit` areas | Target region and entry point id. One `CollisionShape3D` child with a `BoxShape3D`, rotated about +Y only. |
 | `EntryPoint` markers | Named arrival points (`entry_id`, unique in the region) for exits and teleports. Yaw is the arrival facing. |
 | `BankMarker` markers | A bank (a Stash Cave). The marker is where a player stands to use it, on the navmesh; put the cave's visual, with a collider, under it, so a click on it finds the bank. Banks are numbered in scene-tree order, by the exporter and the client alike, and `bank_open` names one by that number. |
@@ -129,7 +129,15 @@ A gathering node, in `data/nodes/<skill>.json` (one file per gathering skill, na
 
 A tool is an item with a `tool` block: `"tool": { "skill": "lumberjacking", "tier": 3, "level": 30, "speed_pct": 150 }`. If it can be wielded, its equip requirement is the same level.
 
-Food is an item with the `eat` option and a `food` block: `"food": { "heal": 30 }`. An item with the `use` option can be used on a station (raw fish on a camp fire).
+Food is an item with the `eat` option and a `food` block: `"food": { "heal": 30 }`. An item with the `use` option can be used on a station (raw fish on a camp fire, a herb on a brewing pot).
+
+A potion is an item with the `drink` option and a `potion` block: each boost raises a skill by `levels` plus `pct`% of the drinker's level, for `duration_ms` ([herbology.md](../design/herbology.md), [world-server.md](world-server.md#boosts-herbology)):
+
+```json
+"potion": { "duration_ms": 300000, "boosts": [{ "skill": "strength", "levels": 2, "pct": 10 }] }
+```
+
+A nodes file without a `tool` has nodes picked by hand: `data/nodes/herbology.json` (herb patches, the `herb_patch` shape).
 
 A recipe, in `data/recipes/<skill>.json` (one file per processing skill, named after it; the fields and checks are in [world-server.md](world-server.md#making-things-cooking)). Stations are listed in `data/stations.json`, in the protocol's `StationKind` order:
 
