@@ -10,6 +10,8 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Right-click menus close when you move the mouse off them**, so you no longer need to click somewhere else to get rid of one. If you do click elsewhere to close a menu, that click no longer walks you there.
+- **A label by the mouse shows what a left click will do** when you point at something you can click, like "Chop Fern tree", "Attack Small raptor" or "Use Bones on Workbench".
 - **Crafting** is here. Make things at the new **workbench**, a few steps from the knapping stone near where you start: click it, or use a hide on it, and choose how many. Crafting never fails. See [Crafting](crafting.md).
   - **Tools for every level:** axes, picks, shovels and fishing spears in Stone and wood (level 1), Bone (10), Flint (20), Granite (30), Basalt (40) and Obsidian (50). Each is a little faster than the last (up to half as fast again), and needs that level in its gathering skill to use.
   - **Hide armour:** boots, gloves, a cap, leggings and a tunic from Protoceratops hides, made from Crafting level 8 to 14. It's the first armour: you need Defence 10 to wear it, and a full set makes you a good deal harder to hit.
