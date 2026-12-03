@@ -29,8 +29,10 @@ Better picks work faster, but each needs a Excavating level to use (and to hold)
 | Where | Level | XP | You get |
 |---|---|---|---|
 | Rock | 1 | 20 | Stone |
-| Flint rock | 10 | 35 | Flint |
-| Obsidian rock | 30 | 80 | Obsidian |
+| Flint rock | 20 | 35 | Flint |
+| Granite rock | 30 | 60 | Granite |
+| Basalt rock | 40 | 90 | Basalt |
+| Obsidian rock | 50 | 125 | Obsidian |
 
 | Tool | Level | Speed |
 |---|---|---|

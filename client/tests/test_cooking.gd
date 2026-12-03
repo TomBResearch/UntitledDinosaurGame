@@ -119,6 +119,43 @@ func test_the_make_dialogue_lists_several_inputs() -> void:
 	assert_eq(ChatLog.make_text(m, catalog, ItemCatalog.shared()), "You make an antler pick.")
 
 
+## Weapon-Crafting at the knapping stone: its menu, the game screen sending station_use for it, and
+## the wording, from the real data.
+func test_the_knapping_stone_makes_weapons() -> void:
+	var r := RecipeCatalog.shared()
+	var stone := Proto.StationKind.KNAPPING_STONE
+	assert_eq(r.station_id(stone), "knapping_stone")
+	assert_eq(r.station_menu_labels(stone), PackedStringArray(["Make Knapping stone", "Examine Knapping stone", "Cancel"]))
+	assert_eq(r.skill_of("flint_spear"), "weaponcrafting")
+	assert_eq(r.output_of("flint_spear"), "flint_spear")
+	var items := ItemCatalog.shared()
+	var m := Proto.MakeMessage.new()
+	m.recipe = "flint_spear"
+	m.note = Proto.MakeNote.MADE
+	assert_eq(ChatLog.make_text(m, r, items), "You make a flint spear.")
+	m.recipe = "obsidian_club"
+	assert_eq(ChatLog.make_text(m, r, items), "You make an obsidian club.")
+	m.note = Proto.MakeNote.LEVEL_TOO_LOW
+	m.skill = "weaponcrafting"
+	m.level = 55
+	assert_eq(ChatLog.make_text(m, r, items), "You need level 55 Weapon-Crafting to make that.")
+	var d: MakeDialog = autofree(MakeDialog.new())
+	add_child(d)
+	var menu := _menu(["flint_spear", "stone_club"] as Array[String])
+	menu.station = stone
+	d.open(menu, r, items, PlayerSkills.load_default())
+	assert_eq(d.label_for("flint_spear"), "Flint spear (level 20 Weapon-Crafting)")
+	assert_eq(d.inputs_for("flint_spear"), "2 × Pine logs, Flint")
+	var made := _game()
+	var g: GameScreen = made[0]
+	var net: FakeNet = made[1]
+	g.choose_station_option(stone, 0, GameScreen.STATION_USE)
+	assert_eq(net.station_uses, [[stone, 0, 0, ""]])
+	g._on_item_action(Proto.ItemContainer.INVENTORY, 3, "flint", "use")
+	g.use_station(stone, 0, Vector3.ZERO, g.use_slot, g.use_item)
+	assert_eq(net.station_uses[1], [stone, 0, 3, "flint"])
+
+
 func test_the_make_dialogue_greys_out_what_you_cant_make_yet() -> void:
 	var d: MakeDialog = autofree(MakeDialog.new())
 	add_child(d)

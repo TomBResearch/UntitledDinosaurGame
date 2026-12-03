@@ -116,7 +116,7 @@ func TestGatheringTablesComeFromTheData(t *testing.T) {
 		t.Fatalf("gathering skills with nodes: %v", got)
 	}
 	md := c.GatheringMarkdown("lumberjacking")
-	for _, want := range []string{"| Fern tree | 1 | 25 | Logs |\n", "| Hardwood tree | 15 | 50 | Hardwood logs |\n",
+	for _, want := range []string{"| Fern tree | 1 | 25 | Logs |\n", "| Hardwood tree | 10 | 40 | Hardwood logs |\n", "| Redwood tree | 50 | 150 | Redwood logs |\n",
 		"| Flint axe | 1 | Normal |\n", "| Obsidian axe | 30 | 1.5× as fast |\n"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("the lumberjacking tables have no row %q:\n%s", want, md)
@@ -162,7 +162,7 @@ func TestDropTablesComeFromTheData(t *testing.T) {
 
 func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
 	c := mustLoad(t, repoData)
-	if got := c.processingSkills(); strings.Join(got, ",") != "cooking" {
+	if got := c.processingSkills(); strings.Join(got, ",") != "weaponcrafting,cooking" {
 		t.Fatalf("processing skills with recipes: %v", got)
 	}
 	md := c.RecipeMarkdown("cooking")
@@ -186,5 +186,21 @@ func TestSkillPagesAndTheWeaponsTable(t *testing.T) {
 	}
 	if md := c.WeaponsMarkdown("cooking"); md != "" {
 		t.Errorf("cooking makes no weapons, but got:\n%s", md)
+	}
+	weapons := c.WeaponsMarkdown("weaponcrafting")
+	for _, want := range []string{"| Wooden spear | Stab | 2.4 s | +6 | +3 | Nothing |\n",
+		"| Sharp-tooth dagger | Slash | 1.8 s | +24 | +16 | Strength 25 |\n", "| Obsidian club | Crush | 2.4 s | +34 | +48 | Strength 50 |\n"} {
+		if !strings.Contains(weapons, want) {
+			t.Errorf("the weapons table has no row %q:\n%s", want, weapons)
+		}
+	}
+	recipes := c.RecipeMarkdown("weaponcrafting")
+	for _, want := range []string{"| Hardwood bone spear | 2 × Hardwood logs, Bones | 10 | 60 |\n", "| Obsidian club | Redwood logs, Obsidian | 55 | 195 |\n"} {
+		if !strings.Contains(recipes, want) {
+			t.Errorf("the recipe table has no row %q:\n%s", want, recipes)
+		}
+	}
+	if strings.Contains(recipes, "fails") {
+		t.Errorf("nothing in Weapon-Crafting fails, but the table has a fail column:\n%s", recipes)
 	}
 }

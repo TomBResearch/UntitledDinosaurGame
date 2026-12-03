@@ -36,7 +36,7 @@ Click a tree, rock, dig site or fishing spot with the right tool on you, and you
 | Skill | What it does |
 |---|---|
 | **Crafting** | Make clothing, armour, jewellery and tools. |
-| **Weapon-Crafting** | Make clubs, spears, slingshots, voodoo staffs and ammo. |
+| **[Weapon-Crafting](weapon-crafting.md)** | Make clubs, spears and daggers at a knapping stone (and later slingshots, voodoo staffs and ammo). |
 | **Herbology** | Gather herbs and brew potions. |
 | **[Cooking](cooking.md)** | Cook food on camp fires. Eating cooked food is how you heal. |
 

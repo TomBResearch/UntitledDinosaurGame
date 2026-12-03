@@ -36,7 +36,7 @@
       "examine": "Fern-tree logs. Light, and they burn well.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "hardwood_logs",
@@ -44,7 +44,39 @@
       "examine": "Dense, heavy wood. Good for handles and hafts.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "pine_logs",
+      "name": "Pine logs",
+      "examine": "Straight, resinous pine. Good for spear shafts.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "hornbeam_logs",
+      "name": "Hornbeam logs",
+      "examine": "Pale, tough hornbeam. It hardly splits at all.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "ginkgo_logs",
+      "name": "Ginkgo logs",
+      "examine": "Light, springy wood from an ancient ginkgo.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "redwood_logs",
+      "name": "Redwood logs",
+      "examine": "Heavy red wood from a giant of a tree.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "stone",
@@ -52,7 +84,7 @@
       "examine": "A fist-sized lump of stone.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "flint",
@@ -60,7 +92,23 @@
       "examine": "A nodule of flint. Knap it and it takes a fine edge.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "granite",
+      "name": "Granite",
+      "examine": "A speckled chunk of granite. Heavy and hard.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "basalt",
+      "name": "Basalt",
+      "examine": "Dark, dense basalt. It knaps to a fine point.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "obsidian",
@@ -68,7 +116,7 @@
       "examine": "Black volcanic glass, sharper than anything.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "bones",
@@ -76,7 +124,7 @@
       "examine": "Old bones. Something big died here once.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "small_tooth",
@@ -92,7 +140,7 @@
       "examine": "Curved, serrated and still sharp enough to shave with. Raptors don't give these up easily.",
       "stackable": false,
       "tradeable": true,
-      "options": ["drop", "examine"]
+      "options": ["use", "drop", "examine"]
     },
     {
       "id": "protoceratops_hide",
@@ -129,6 +177,162 @@
         "slot": "main_hand",
         "weapon": { "style": "crush", "attack_speed_ms": 2400 },
         "bonuses": { "accuracy": { "melee": 8 }, "strength": { "melee": 8 } }
+      }
+    },
+    {
+      "id": "wooden_spear",
+      "name": "Wooden spear",
+      "examine": "A sharpened stick. Better than nothing, just.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand",
+        "weapon": { "style": "stab", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 6 }, "strength": { "melee": 3 } }
+      }
+    },
+    {
+      "id": "hardwood_bone_spear",
+      "name": "Hardwood bone spear",
+      "examine": "A bone point bound to a hardwood shaft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 10 },
+        "weapon": { "style": "stab", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 16 }, "strength": { "melee": 11 } }
+      }
+    },
+    {
+      "id": "hardwood_bone_club",
+      "name": "Hardwood bone club",
+      "examine": "A hardwood club studded with bone.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 10 },
+        "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 11 }, "strength": { "melee": 16 } }
+      }
+    },
+    {
+      "id": "flint_spear",
+      "name": "Flint spear",
+      "examine": "A knapped flint head on a pine shaft. Sharp.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 20 },
+        "weapon": { "style": "stab", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 22 }, "strength": { "melee": 15 } }
+      }
+    },
+    {
+      "id": "stone_club",
+      "name": "Stone club",
+      "examine": "A heavy stone lashed to a pine handle.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 20 },
+        "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 15 }, "strength": { "melee": 22 } }
+      }
+    },
+    {
+      "id": "sharp_tooth_dagger",
+      "name": "Sharp-tooth dagger",
+      "examine": "A razor-sharp raptor tooth set in a bone grip. Quick and nasty.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 25 },
+        "weapon": { "style": "slash", "attack_speed_ms": 1800 },
+        "bonuses": { "accuracy": { "melee": 24 }, "strength": { "melee": 16 } }
+      }
+    },
+    {
+      "id": "granite_spear",
+      "name": "Granite spear",
+      "examine": "A granite point on a hornbeam shaft. It doesn't chip.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 30 },
+        "weapon": { "style": "stab", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 30 }, "strength": { "melee": 21 } }
+      }
+    },
+    {
+      "id": "granite_club",
+      "name": "Granite club",
+      "examine": "A lump of granite on a hornbeam haft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 30 },
+        "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 21 }, "strength": { "melee": 30 } }
+      }
+    },
+    {
+      "id": "basalt_spear",
+      "name": "Basalt spear",
+      "examine": "A dark basalt point on a springy ginkgo shaft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 40 },
+        "weapon": { "style": "stab", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 38 }, "strength": { "melee": 27 } }
+      }
+    },
+    {
+      "id": "basalt_club",
+      "name": "Basalt club",
+      "examine": "Black basalt bound to a ginkgo haft.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 40 },
+        "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 27 }, "strength": { "melee": 38 } }
+      }
+    },
+    {
+      "id": "obsidian_spear",
+      "name": "Obsidian spear",
+      "examine": "Black glass on a redwood shaft. Wickedly sharp.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 50 },
+        "weapon": { "style": "stab", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 48 }, "strength": { "melee": 34 } }
+      }
+    },
+    {
+      "id": "obsidian_club",
+      "name": "Obsidian club",
+      "examine": "A redwood club edged with obsidian shards.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "requirements": { "strength": 50 },
+        "weapon": { "style": "crush", "attack_speed_ms": 2400 },
+        "bonuses": { "accuracy": { "melee": 34 }, "strength": { "melee": 48 } }
       }
     },
     {

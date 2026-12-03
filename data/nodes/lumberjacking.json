@@ -23,8 +23,8 @@
       "id": "hardwood_tree",
       "name": "Hardwood tree",
       "examine": "A gnarled old tree with wood as hard as bone.",
-      "level": 15,
-      "xp": 50,
+      "level": 10,
+      "xp": 40,
       "attempt_ms": 3000,
       "chance": { "base_pct": 35, "per_level_pct": 1.5, "max_pct": 90 },
       "gives": [
@@ -33,6 +33,66 @@
       "yield": { "min": 4, "max": 8 },
       "respawn_ms": 25000,
       "model": { "shape": "tree", "colour": "#2c5a26", "depleted_colour": "#5a3d22" }
+    },
+    {
+      "id": "pine_tree",
+      "name": "Pine tree",
+      "examine": "A tall, straight pine. It smells of resin.",
+      "level": 20,
+      "xp": 60,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 35, "per_level_pct": 1.5, "max_pct": 90 },
+      "gives": [
+        { "item": "pine_logs", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 4, "max": 7 },
+      "respawn_ms": 30000,
+      "model": { "shape": "tree", "colour": "#2f6b4a", "depleted_colour": "#5e4329" }
+    },
+    {
+      "id": "hornbeam_tree",
+      "name": "Hornbeam tree",
+      "examine": "A grey-barked hornbeam. Its wood is famously tough.",
+      "level": 30,
+      "xp": 85,
+      "attempt_ms": 3600,
+      "chance": { "base_pct": 32, "per_level_pct": 1.5, "max_pct": 88 },
+      "gives": [
+        { "item": "hornbeam_logs", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 3, "max": 6 },
+      "respawn_ms": 40000,
+      "model": { "shape": "tree", "colour": "#4f7a3a", "depleted_colour": "#6a5a48" }
+    },
+    {
+      "id": "ginkgo_tree",
+      "name": "Ginkgo tree",
+      "examine": "An ancient ginkgo with fan-shaped leaves. Older than the dinosaurs.",
+      "level": 40,
+      "xp": 115,
+      "attempt_ms": 3600,
+      "chance": { "base_pct": 30, "per_level_pct": 1.5, "max_pct": 85 },
+      "gives": [
+        { "item": "ginkgo_logs", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 3, "max": 5 },
+      "respawn_ms": 50000,
+      "model": { "shape": "tree", "colour": "#a3b844", "depleted_colour": "#6e5b36" }
+    },
+    {
+      "id": "redwood_tree",
+      "name": "Redwood tree",
+      "examine": "A giant redwood. It'll take a while to fell.",
+      "level": 50,
+      "xp": 150,
+      "attempt_ms": 4200,
+      "chance": { "base_pct": 28, "per_level_pct": 1.5, "max_pct": 85 },
+      "gives": [
+        { "item": "redwood_logs", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 2, "max": 5 },
+      "respawn_ms": 60000,
+      "model": { "shape": "tree", "colour": "#2a4d23", "depleted_colour": "#7a3b25" }
     }
   ]
 }

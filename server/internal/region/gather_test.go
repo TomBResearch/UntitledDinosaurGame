@@ -315,8 +315,8 @@ func TestGatheringIsRefusedWithReasons(t *testing.T) {
 		tier  int // the node's minimum tool tier, if raised for the test
 		want  proto.GatherMessage
 	}{
-		{"level too low", "hardwood_tree", []string{"flint_axe"}, 14, 0,
-			proto.GatherMessage{Note: proto.GatherNoteLevelTooLow, NodeID: "hardwood_tree", Skill: "lumberjacking", Level: 15}},
+		{"level too low", "hardwood_tree", []string{"flint_axe"}, 9, 0,
+			proto.GatherMessage{Note: proto.GatherNoteLevelTooLow, NodeID: "hardwood_tree", Skill: "lumberjacking", Level: 10}},
 		{"no tool", "fern_tree", nil, 1, 0, proto.GatherMessage{Note: proto.GatherNoteNoTool, NodeID: "fern_tree"}},
 		{"the wrong tool", "rock", []string{"flint_axe", "bone_shovel"}, 1, 0, proto.GatherMessage{Note: proto.GatherNoteNoTool, NodeID: "rock"}},
 		{"tool level too high", "fern_tree", []string{"obsidian_axe"}, 29, 0,

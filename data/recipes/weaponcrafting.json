@@ -1,0 +1,124 @@
+{
+  "about": "Weapon-Crafting recipes (docs/design/skills.md, \"Weapon-Crafting in M4\"). Made at a knapping stone (data/stations.json) by a player with at least level in Weapon-Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The weapons' stats and the Strength needed to wield them are in data/items.json.",
+  "skill": "weaponcrafting",
+  "action": "Make",
+  "recipes": [
+    {
+      "id": "wooden_spear",
+      "station": "knapping_stone",
+      "level": 1,
+      "xp": 20,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 2 }],
+      "outputs": [{ "item": "wooden_spear", "qty": 1 }]
+    },
+    {
+      "id": "bone_club",
+      "station": "knapping_stone",
+      "level": 5,
+      "xp": 30,
+      "action_ms": 3000,
+      "inputs": [{ "item": "bones", "qty": 2 }],
+      "outputs": [{ "item": "bone_club", "qty": 1 }]
+    },
+    {
+      "id": "hardwood_bone_spear",
+      "station": "knapping_stone",
+      "level": 10,
+      "xp": 60,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 2 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "hardwood_bone_spear", "qty": 1 }]
+    },
+    {
+      "id": "hardwood_bone_club",
+      "station": "knapping_stone",
+      "level": 15,
+      "xp": 50,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "hardwood_bone_club", "qty": 1 }]
+    },
+    {
+      "id": "flint_spear",
+      "station": "knapping_stone",
+      "level": 20,
+      "xp": 85,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 2 }, { "item": "flint", "qty": 1 }],
+      "outputs": [{ "item": "flint_spear", "qty": 1 }]
+    },
+    {
+      "id": "stone_club",
+      "station": "knapping_stone",
+      "level": 25,
+      "xp": 75,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 1 }, { "item": "stone", "qty": 1 }],
+      "outputs": [{ "item": "stone_club", "qty": 1 }]
+    },
+    {
+      "id": "sharp_tooth_dagger",
+      "station": "knapping_stone",
+      "level": 28,
+      "xp": 110,
+      "action_ms": 3000,
+      "inputs": [{ "item": "razor_sharp_tooth", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "sharp_tooth_dagger", "qty": 1 }]
+    },
+    {
+      "id": "granite_spear",
+      "station": "knapping_stone",
+      "level": 30,
+      "xp": 120,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 2 }, { "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_spear", "qty": 1 }]
+    },
+    {
+      "id": "granite_club",
+      "station": "knapping_stone",
+      "level": 35,
+      "xp": 105,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
+      "outputs": [{ "item": "granite_club", "qty": 1 }]
+    },
+    {
+      "id": "basalt_spear",
+      "station": "knapping_stone",
+      "level": 40,
+      "xp": 165,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 2 }, { "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_spear", "qty": 1 }]
+    },
+    {
+      "id": "basalt_club",
+      "station": "knapping_stone",
+      "level": 45,
+      "xp": 145,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 1 }, { "item": "basalt", "qty": 1 }],
+      "outputs": [{ "item": "basalt_club", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_spear",
+      "station": "knapping_stone",
+      "level": 50,
+      "xp": 220,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 2 }, { "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_spear", "qty": 1 }]
+    },
+    {
+      "id": "obsidian_club",
+      "station": "knapping_stone",
+      "level": 55,
+      "xp": 195,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 1 }, { "item": "obsidian", "qty": 1 }],
+      "outputs": [{ "item": "obsidian_club", "qty": 1 }]
+    }
+  ]
+}

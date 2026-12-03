@@ -29,7 +29,11 @@ Better axes work faster, but each needs a Lumberjacking level to use (and to hol
 | Where | Level | XP | You get |
 |---|---|---|---|
 | Fern tree | 1 | 25 | Logs |
-| Hardwood tree | 15 | 50 | Hardwood logs |
+| Hardwood tree | 10 | 40 | Hardwood logs |
+| Pine tree | 20 | 60 | Pine logs |
+| Hornbeam tree | 30 | 85 | Hornbeam logs |
+| Ginkgo tree | 40 | 115 | Ginkgo logs |
+| Redwood tree | 50 | 150 | Redwood logs |
 
 | Tool | Level | Speed |
 |---|---|---|

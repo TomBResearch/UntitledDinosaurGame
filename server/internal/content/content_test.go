@@ -129,8 +129,8 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	if len(nodes) != 4 {
 		t.Errorf("expected the four nodes files, got %v", nodes)
 	}
-	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 1 {
-		t.Errorf("expected the cooking recipes, got %v", recipes)
+	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 2 {
+		t.Errorf("expected the cooking and weaponcrafting recipes, got %v", recipes)
 	}
 	// A nodes file that's gone from data/ goes from the client's copy too.
 	write(t, out, "nodes/old.json", "{}")
@@ -343,7 +343,7 @@ func TestRejectsBadNodes(t *testing.T) {
 		"no respawn":         {`"respawn_ms": 12000`, `"respawn_ms": 0`},
 		"unknown shape":      {`"shape": "tree"`, `"shape": "bush"`},
 		"bad colour":         {`"colour": "#3f7d33"`, `"colour": "green"`},
-		"tier nobody has":    {`"level": 15,`, `"level": 15, "min_tool_tier": 9,`},
+		"tier nobody has":    {`"level": 10,`, `"level": 10, "min_tool_tier": 9,`},
 		"unknown field":      {`"xp": 25`, `"xp": 25, "xpp": 1`},
 		"two logs at a time": {`"qty": 1`, `"qty": 2`},
 	}

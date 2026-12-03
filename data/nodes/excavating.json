@@ -23,7 +23,7 @@
       "id": "flint_rock",
       "name": "Flint rock",
       "examine": "Dark flint nodules poke out of the chalk.",
-      "level": 10,
+      "level": 20,
       "xp": 35,
       "attempt_ms": 2400,
       "chance": { "base_pct": 40, "per_level_pct": 1.5, "max_pct": 90 },
@@ -35,11 +35,41 @@
       "model": { "shape": "rock", "colour": "#4a4f5a", "depleted_colour": "#33363d" }
     },
     {
+      "id": "granite_rock",
+      "name": "Granite rock",
+      "examine": "Speckled grey granite. Hard going.",
+      "level": 30,
+      "xp": 60,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 32, "per_level_pct": 1.5, "max_pct": 88 },
+      "gives": [
+        { "item": "granite", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 1, "max": 3 },
+      "respawn_ms": 20000,
+      "model": { "shape": "rock", "colour": "#9b8f88", "depleted_colour": "#5f5853" }
+    },
+    {
+      "id": "basalt_rock",
+      "name": "Basalt rock",
+      "examine": "Dark basalt in tight columns.",
+      "level": 40,
+      "xp": 90,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 30, "per_level_pct": 1.5, "max_pct": 85 },
+      "gives": [
+        { "item": "basalt", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 1, "max": 2 },
+      "respawn_ms": 25000,
+      "model": { "shape": "rock", "colour": "#3b3d42", "depleted_colour": "#28292c" }
+    },
+    {
       "id": "obsidian_rock",
       "name": "Obsidian rock",
       "examine": "Glassy black rock from an old lava flow.",
-      "level": 30,
-      "xp": 80,
+      "level": 50,
+      "xp": 125,
       "attempt_ms": 3000,
       "chance": { "base_pct": 30, "per_level_pct": 1.5, "max_pct": 85 },
       "gives": [
