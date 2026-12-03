@@ -531,8 +531,8 @@ func TestChopUntilFullBankItAllAndChopAgain(t *testing.T) {
 		if len(h.r.banks) == 0 {
 			t.Fatal("the greybox has no bank")
 		}
-		items := c.Items.Start() // the four tools and the bone club in slots 0-4
-		for range item.InventorySize - 6 {
+		items := c.Items.Start() // the four tools, the bone club, the fishing spear, the slingshot and its shot
+		for range item.InventorySize - 8 {
 			if err := items.Add(c.Items.Get("stone"), 1, item.ReasonTest, nil); err != nil {
 				t.Fatal(err)
 			}

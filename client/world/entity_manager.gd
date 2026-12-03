@@ -44,6 +44,7 @@ func attach(client: NetClient) -> void:
 	net.died.connect(_on_died)
 	net.respawned.connect(_on_respawned)
 	net.combat_level_changed.connect(_on_combat_level)
+	net.projectile.connect(_on_projectile)
 
 
 ## Removes every view (on welcome and on disconnect).
@@ -218,6 +219,32 @@ func _on_hit(m: Proto.Hit) -> void:
 	var beast := creature_view(m.source)
 	if beast != null:
 		beast.lunge()
+
+
+## A shot fired: it flies from the shooter to the target. The hit follows in its own message.
+func _on_projectile(m: Proto.Projectile) -> void:
+	var from := _node_of(m.source)
+	var to := _node_of(m.target)
+	if from == null or to == null:
+		return
+	add_child(ShotView.make(from, to))
+
+
+## The view of a player or creature in view, or null.
+func _node_of(entity: int) -> Node3D:
+	var v := view(entity)
+	if v != null:
+		return v
+	return creature_view(entity)
+
+
+## Shots in the air (tests).
+func shot_count() -> int:
+	var n := 0
+	for child in get_children():
+		if child is ShotView and not child.is_queued_for_deletion():
+			n += 1
+	return n
 
 
 func _on_hp_changed(m: Proto.HPChanged) -> void:

@@ -23,6 +23,7 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Worlds and Premium](worlds-and-premium.md): picking a world, and what Premium means
 - [Combat](combat.md): fighting, stances, Hitpoints and combat level
 - [Abilities](abilities.md): Dash, Leap, Brace and weapon specials on keys 1–4, and getting out of attacks on the ground
+- [Ranged](ranged.md): fighting from a distance with a slingshot and shot
 - [Small raptor](small-raptor.md): the first creature to fight
 - [Protoceratops](protoceratops.md): a grazing herd, and where hides come from
 - [Dying](dying.md): what happens when a dinosaur wins

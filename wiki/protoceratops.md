@@ -18,7 +18,7 @@ updated: 2026-12-03
 
 Protoceratops graze in a small herd, wandering slowly around their patch of grass. Hit one and it fights back, but only that one: the rest of the herd keeps grazing. It's slower than a [small raptor](small-raptor.md), on its feet and with its attacks, so you can outrun it. Go far enough and it gives up, plods home and heals. Kill it and it drops its **bones** and its **hide**, and often something else, for you: only you can see them, for 2 minutes ([The bank](bank.md#dropping-things)). Another one turns up after a while.
 
-It's a little tougher than a small raptor, so a new character with a [Bone club](combat.md#your-first-weapon) can take one on but will want food for a few in a row. See [Combat](combat.md).
+It's a little tougher than a small raptor, so a new character with a [Bone club](combat.md#your-first-weapons) can take one on but will want food for a few in a row. See [Combat](combat.md).
 
 ## Drops
 

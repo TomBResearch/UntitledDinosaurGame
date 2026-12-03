@@ -222,6 +222,15 @@ enum ShapeKind {
   ring = 3
 }
 
+# Why your ranged attack didn't start or stopped, sent only to you (ranged_message).
+enum RangedNote {
+  # You have no ammo in your ammo slot.
+  no_ammo = 0
+  # The ammo in your ammo slot (`item_id`) is too good for your ranged weapon: it fires only ammo up
+  # to its own tier (its examine text says which).
+  ammo_too_strong = 1
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -811,4 +820,20 @@ message ground_shape = 143 server {
   width: u16
   # The tick it lands.
   land_tick: u32
+}
+
+# Someone in view fired a ranged weapon at someone (the client draws the shot flying). Sent to
+# everyone who can see the attacker, just before the hit on the target. Each one used up one ammo.
+message projectile = 150 server {
+  source: u32
+  target: u32
+  # The ammo fired, from data/items.json.
+  item_id: string<48>
+}
+
+# Why your ranged attack didn't start or stopped. Sent only to you.
+message ranged_message = 151 server {
+  note: RangedNote
+  # For ammo_too_strong: the ammo worn. Empty otherwise.
+  item_id: string<48>
 }

@@ -21,7 +21,7 @@ Besides your ordinary swings, you have four abilities on the keys **1**, **2**, 
 
 ## Dash
 
-Point at the ground and press **1**: you dash towards that spot, up to 4 metres, stopping short of rocks and walls. Dashing stops what you were doing, the same as clicking the ground.
+Point at the ground and press **1**: you dash towards that spot, up to 4 metres, stopping short of rocks and walls. Dashing stops what you were doing, the same as clicking the ground, so click the creature again to carry on fighting it.
 
 If your mouse isn't over the ground, or you clicked or tapped the **Dash** button, you aim first: click or tap where you want to go. Press **Esc** or right-click to stop aiming.
 
@@ -29,7 +29,7 @@ If your mouse isn't over the ground, or you clicked or tapped the **Dash** butto
 
 Point at a creature and press **2** to leap at it, or press **2** while you're fighting to leap at the one you're fighting. It has to be more than an arm's length away and no more than 6 metres. You land right next to it and start attacking.
 
-Leap is the melee ability for key 2. Ranged and Voodoo weapons will get their own key 2 abilities when they arrive.
+Leap is the melee ability for key 2. With a slingshot, key 2 is greyed out for now: slingshots get their own key 2 ability in a later update.
 
 ## Brace
 
@@ -37,7 +37,7 @@ Press **3** to brace yourself: for the next 2 seconds, every hit on you does hal
 
 ## Weapon specials
 
-Key 4 is a special attack that comes with your weapon. Most weapons don't have one, and then the button shows **-** and can't be pressed. Weapons you make yourself (spears and clubs) have no special.
+Key 4 is a special attack that comes with your weapon. Most weapons don't have one, and then the button shows **-** and can't be pressed. Weapons you make yourself (spears, clubs and slingshots) have no special.
 
 | Weapon | Special | Ready again after | What it does |
 |---|---|---|---|

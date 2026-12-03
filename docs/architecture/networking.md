@@ -155,6 +155,8 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `auto_retaliate_changed` **(M3)** | whether your auto-retaliate is on. Straight after `welcome` (after `stance_changed`), and after `set_auto_retaliate`. |
 | `combat_level` **(M3)** | a player, their new combat level. To everyone who can see them. |
 | `combat_message` **(M3)** | why your attack didn't start or stopped: `cant_reach`, `already_dead`. Only to you. |
+| `projectile` **(M5)** | source, target, the ammo's item id: a ranged attack fired one shot (the client draws it flying). To everyone who can see the shooter, before the `hit`. |
+| `ranged_message` **(M5)** | why your ranged attack didn't start or stopped: `no_ammo`, or `ammo_too_strong` with the ammo's id (too good for your slingshot). Only to you. |
 | `kit_added` **(M3)** | the item ids a [starting-kit top-up](world-server.md#starting-kit-top-ups) just put in your inventory. Only to you, after your items when you join. |
 | `abilities` **(M5)** | each key 1–4: the ability on it (empty for none), the tick it's ready, its cooldown in ticks, and whether it's armed (key 4). Only to you: after joining, when your equipment changes, and after each use. |
 | `ability_used` **(M5)** | entity, ability id, the tick its effect ends. To everyone who can see it (the client draws a ring). |

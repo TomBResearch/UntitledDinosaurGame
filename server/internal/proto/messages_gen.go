@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x448aa6f8
+const ProtocolHash uint32 = 0x8cc726cd
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -90,6 +90,8 @@ const (
 	MsgAbilityUsed          MsgID = 141
 	MsgAbilityMessage       MsgID = 142
 	MsgGroundShape          MsgID = 143
+	MsgProjectile           MsgID = 150
+	MsgRangedMessage        MsgID = 151
 )
 
 // String returns the message's schema name.
@@ -227,6 +229,10 @@ func (id MsgID) String() string {
 		return "ability_message"
 	case MsgGroundShape:
 		return "ground_shape"
+	case MsgProjectile:
+		return "projectile"
+	case MsgRangedMessage:
+		return "ranged_message"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -366,6 +372,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 1, true
 	case MsgGroundShape:
 		return FromServer, 38, true
+	case MsgProjectile:
+		return FromServer, 59, true
+	case MsgRangedMessage:
+		return FromServer, 50, true
 	}
 	return 0, 0, false
 }
@@ -504,6 +514,10 @@ func newMessage(id MsgID) Message {
 		return &AbilityMessage{}
 	case MsgGroundShape:
 		return &GroundShape{}
+	case MsgProjectile:
+		return &Projectile{}
+	case MsgRangedMessage:
+		return &RangedMessage{}
 	}
 	return nil
 }
@@ -789,6 +803,20 @@ const (
 )
 
 const shapeKindCount = 4
+
+// Why your ranged attack didn't start or stopped, sent only to you (ranged_message).
+type RangedNote uint8
+
+// RangedNote values.
+const (
+	// You have no ammo in your ammo slot.
+	RangedNoteNoAmmo RangedNote = 0
+	// The ammo in your ammo slot (`item_id`) is too good for your ranged weapon: it fires only ammo up
+	// to its own tier (its examine text says which).
+	RangedNoteAmmoTooStrong RangedNote = 1
+)
+
+const rangedNoteCount = 2
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -2516,6 +2544,50 @@ func (m *GroundShape) decode(d *decoder) {
 
 // MessageID returns MsgGroundShape.
 func (*GroundShape) MessageID() MsgID { return MsgGroundShape }
+
+// Someone in view fired a ranged weapon at someone (the client draws the shot flying). Sent to
+// everyone who can see the attacker, just before the hit on the target. Each one used up one ammo.
+type Projectile struct {
+	Source uint32
+	Target uint32
+	// The ammo fired, from data/items.json.
+	ItemID string
+}
+
+func (m *Projectile) encode(e *encoder) {
+	e.u32(m.Source)
+	e.u32(m.Target)
+	e.str(m.ItemID, 48)
+}
+
+func (m *Projectile) decode(d *decoder) {
+	m.Source = d.u32()
+	m.Target = d.u32()
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgProjectile.
+func (*Projectile) MessageID() MsgID { return MsgProjectile }
+
+// Why your ranged attack didn't start or stopped. Sent only to you.
+type RangedMessage struct {
+	Note RangedNote
+	// For ammo_too_strong: the ammo worn. Empty otherwise.
+	ItemID string
+}
+
+func (m *RangedMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), rangedNoteCount)
+	e.str(m.ItemID, 48)
+}
+
+func (m *RangedMessage) decode(d *decoder) {
+	m.Note = RangedNote(d.enum(rangedNoteCount))
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgRangedMessage.
+func (*RangedMessage) MessageID() MsgID { return MsgRangedMessage }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

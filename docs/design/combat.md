@@ -23,6 +23,37 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
   - Combat rolls use the boosted level: accuracy, max hit and the defence roll. It can go past 100.
   - Combat level, gear requirements and XP use the real level.
 
+## Ranged (owner, 2026-12-03)
+
+Built in M5's Ranged task. The owner approved the proposal on 2026-12-03 with one change (each slingshot fires shot only up to its own tier). The numbers are first guesses, tuned in `data/items.json`, `data/recipes/weaponcrafting.json` and `data/combat.json`.
+- **Slingshots** are two-handed, fire every 2.4 s and reach **10 m** (3D), with **line of sight**: the straight line to the target must cross no edge of the navmesh. Out of range or out of sight, you walk until you're in both, then stop and fire.
+- **Shot** is worn in the ammo slot. **Each attack uses one**, hit or miss. **40% land under the target** for the shooter to pick up, in one pile per kind of shot, seen only by them for the ground item time (120 s); each new shot added to a pile restarts its time. Picking up the shot you're wearing puts it straight back in the ammo slot.
+- **No shot** (or running out mid-fight) stops the attack, and the chat box says "You have no shot left."
+- **Each slingshot fires shot only up to its own tier** (the owner's change): Fern and Hardwood fire stone shot; Pine fires flint and below; Hornbeam granite and below; Ginkgo basalt and below; Redwood anything. Shot that's too good stops the attack with a message naming both ("Flint shot is too good for your Fern slingshot to fire."). The examine text and the wiki say what each slingshot fires up to.
+- **Rolls:** the slingshot gives ranged accuracy; the shot gives ranged strength; the Ranged level rolls accuracy and the max hit. The formulas are melee's, with the ranged bonuses and the ranged defence of the target.
+- **XP:** 4 per damage to **Ranged** in the Attack stance (Defence in Defend), and a third of that to Hitpoints, as in melee.
+- **No special attack:** slingshots have none (owner, 2026-12-03; only the Sharp-tooth dagger has a weapon special). Key 2's ranged utility, the knockback shot, comes with M5's Voodoo task.
+- **Starting kit:** every character gets a **Fern slingshot and 50 stone shot**, as starting-kit top-up 3 for characters made earlier.
+
+| Slingshot | Weapon-Crafting | XP | From | Ranged to wield | Ranged accuracy | Fires up to |
+|---|---|---|---|---|---|---|
+| Fern | 1 | 20 | 2 Logs | – | +8 | Stone shot |
+| Hardwood | 12 | 55 | 2 Hardwood logs | 10 | +14 | Stone shot |
+| Pine | 22 | 80 | 2 Pine logs | 20 | +20 | Flint shot |
+| Hornbeam | 32 | 115 | 2 Hornbeam logs | 30 | +27 | Granite shot |
+| Ginkgo | 42 | 155 | 2 Ginkgo logs | 40 | +34 | Basalt shot |
+| Redwood | 52 | 205 | 2 Redwood logs | 50 | +43 | Obsidian shot |
+
+| Shot (15 from one rock) | Weapon-Crafting | XP per action | Ranged to fire | Ranged strength |
+|---|---|---|---|---|
+| Stone | 1 | 10 | – | +6 |
+| Flint | 20 | 30 | 20 | +17 |
+| Granite | 30 | 50 | 30 | +24 |
+| Basalt | 40 | 75 | 40 | +30 |
+| Obsidian | 50 | 105 | 50 | +38 |
+
+Shot does about 80–90% of the same tier's club damage, because you get hits in from range: at level 1 stone shot's max hit is 10 (the Bone club's), and at level 50 obsidian shot's is 92 (the Obsidian club's 101). Creatures are still melee: a raptor runs at you as soon as you hit it.
+
 ## Healing
 
 Built in M3 (Angling, Cooking and eating). The numbers are first guesses, tuned in `data/`.
@@ -49,6 +80,7 @@ The formulas and numbers are in `data/combat.json`, which is server-only ([ADR 0
 | Max HP | 10 per Hitpoints level (100 at level 10, 1,000 at 100) |
 | XP per damage | 4 to the stance's skill, plus a third of that (1⅓) to Hitpoints. The fraction is carried from hit to hit, so none is lost to rounding. |
 | Melee range | 1.5 m (3D) |
+| Ranged | Slingshots reach 10 m with line of sight; 40% of shot can be picked up ([below](#ranged-owner-2026-12-03)) |
 | Bare hands | Crush, every 2.4 s, no bonuses |
 | Bone club | Crush, every 2.4 s, +8 melee accuracy, +8 melee strength, no level needed |
 | Hit chance | attack roll = (level + 8) × (accuracy bonus + 64); defence roll = (Defence + 8) × (defence bonus + 64); if attack > defence, 1 − (defence + 2) / (2 × (attack + 1)), otherwise attack / (2 × (defence + 1)) |
@@ -85,7 +117,7 @@ Built in M5 (owner's answers, 2026-12-03). The numbers are in `data/abilities.js
 | Key | Ability | Cooldown | What it does |
 |---|---|---|---|
 | 1 | **Dash** (everyone) | 8 s | Move up to 4 m in a straight line towards the ground point under the mouse, over 0.3 s, stopping short of walls. You can't be hit for those 0.3 s. It stops attacking, like a click on the ground. On touch: tap the bar button, then tap the ground. |
-| 2 | **Utility**, set by your weapon's class | 12 s | **Melee** (bare hands count): **Leap**, a gap-closer only. Jump at a creature 1.5–6 m away (the one under the mouse, or the one you're attacking) and land 1 m from it, attacking it. **Ranged:** a knockback (later, with Ranged). **Voodoo:** a short root (later, with Voodoo). |
+| 2 | **Utility**, set by your weapon's class | 12 s | **Melee** (bare hands count): **Leap**, a gap-closer only. Jump at a creature 1.5–6 m away (the one under the mouse, or the one you're attacking) and land 1 m from it, attacking it. **Ranged:** a knockback (later, added by the Voodoo task in wave 2; until then key 2 is greyed out with a slingshot). **Voodoo:** a short root (later, with Voodoo). |
 | 3 | **Brace** (everyone) | 20 s | Take half damage for 2 s. |
 | 4 | **Weapon special**, set by the main-hand weapon | per special | Only the Sharp-tooth dagger has one: **Bleed** (15 s). Craftable weapons (spears, clubs, and later slingshots and staffs) have none, so key 4 is greyed out with them. Ranged and Voodoo specials come later. |
 

@@ -436,6 +436,13 @@ func samples() -> Array[Sample]:
 	g_shape.length = 65535
 	g_shape.width = 200
 	g_shape.land_tick = 1252
+	var shot := Proto.Projectile.new()
+	shot.source = 3
+	shot.target = 70000
+	shot.item_id = "stone_shot"
+	var r_message := Proto.RangedMessage.new()
+	r_message.note = Proto.RangedNote.AMMO_TOO_STRONG
+	r_message.item_id = "obsidian_shot"
 
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
@@ -489,6 +496,7 @@ func samples() -> Array[Sample]:
 		Sample.new("rare_drop", [rare]),
 		Sample.new("ability_intents", [dash, leap]),
 		Sample.new("ability_events", [keys, used, a_msg, g_shape]),
+		Sample.new("ranged", [shot, r_message]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 

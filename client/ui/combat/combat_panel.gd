@@ -90,15 +90,20 @@ func refresh() -> void:
 	_retaliate.set_pressed_no_signal(retaliate)
 
 
-## "Weapon: Bone club (crush, every 2.4 s)", or "Weapon: none (unarmed)".
+## "Weapon: Bone club (crush, every 2.4 s)", "Weapon: Fern slingshot (ranged, every 2.4 s, 10 m)",
+## or "Weapon: none (unarmed)".
 static func weapon_text(item_id: String, catalog: ItemCatalog) -> String:
 	if item_id == "" or catalog == null:
 		return "Weapon: none (unarmed)"
 	var w := catalog.weapon_of(item_id)
 	if w.is_empty():
 		return "Weapon: %s (not a weapon)" % catalog.name_of(item_id)
-	return "Weapon: %s (%s, every %.1f s)" % [catalog.name_of(item_id), JsonRead.text(w, "style"),
+	var text := "Weapon: %s (%s, every %.1f s" % [catalog.name_of(item_id), JsonRead.text(w, "style"),
 		JsonRead.number(w, "attack_speed_ms") / 1000.0]
+	var range_m := JsonRead.number(w, "range_m")
+	if range_m > 0.0:
+		text += (", %d m" % int(range_m)) if is_equal_approx(range_m, roundf(range_m)) else (", %.1f m" % range_m)
+	return text + ")"
 
 
 ## The stance buttons' text (tests).

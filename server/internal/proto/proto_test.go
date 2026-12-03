@@ -97,6 +97,8 @@ func samples() []sample {
 			&AbilityMessage{Note: AbilityNoteBlocked},
 			&GroundShape{ID: 1, Kind: ShapeKindRing, Origin: Pos{-950, 125, 1400}, Facing: 35999, Radius: 500, Inner: 200,
 				Angle: 360, Length: 65535, Width: 200, LandTick: 1252}}},
+		{"ranged", []Message{&Projectile{Source: 3, Target: 70000, ItemID: "stone_shot"},
+			&RangedMessage{Note: RangedNoteAmmoTooStrong, ItemID: "obsidian_shot"}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},

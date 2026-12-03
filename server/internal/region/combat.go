@@ -13,8 +13,8 @@ import (
 //
 // Players and creatures both have HP (hp, maxHP) and can have a target: who they're attacking. Each
 // tick, after movement, every creature thinks (creature.go) and everyone with a target pursues it:
-// walking into melee range, following it as it moves, and attacking whenever their next swing is
-// due. A swing rolls a hit chance from the attacker's accuracy against the defender's defence for the
+// walking into range (melee, or a ranged weapon's range with line of sight: ranged.go), following it
+// as it moves, and attacking whenever their next swing is due. A ranged attack uses up one ammo. A swing rolls a hit chance from the attacker's accuracy against the defender's defence for the
 // style's class, then damage from 0 to the attacker's max hit. HP 0 is death: players respawn at the
 // nearest respawn point after Rules.RespawnTicks with nothing lost, and creatures drop their loot for
 // the player who did the most damage, then their body goes and they respawn later.
@@ -45,6 +45,10 @@ func (r *Region) attackIntent(e *entity, m *proto.Attack) {
 	e.goal, e.pendingMove = goal{}, false
 	if t.dead {
 		r.combatMessage(e, proto.CombatNoteAlreadyDead)
+		return
+	}
+	if !r.ammoReady(e) {
+		// A ranged weapon with no ammo, or ammo too good for it: say so before walking anywhere.
 		return
 	}
 	r.Stats.Attacks++
@@ -109,8 +113,8 @@ func (r *Region) pursue(e *entity) {
 	if e.moving && r.tick < e.lungeUntil {
 		return // a dash or leap in the air (ability.go)
 	}
-	reach := r.cfg.Combat.MeleeRange
-	if e.pos.DistSq(t.pos) <= reach*reach {
+	reach, ranged := r.reach(e)
+	if e.pos.DistSq(t.pos) <= reach*reach && (!ranged || r.lineOfSight(e, t)) {
 		if e.moving {
 			r.stop(e, true)
 		}
@@ -149,6 +153,8 @@ type attackStats struct {
 	level, accuracy, maxHit int
 	style                   item.Style
 	ticks                   uint32
+	// ranged attacks use up ammo (ranged.go).
+	ranged bool
 }
 
 func (r *Region) attackOf(e *entity) attackStats {
@@ -163,7 +169,8 @@ func (r *Region) attackOf(e *entity) attackStats {
 	}
 	b := e.items.Bonuses()
 	class := a.style.Class()
-	a.level = r.effectiveLevel(e, rules.Strength) // a boost counts (boost.go)
+	a.ranged = class == item.Ranged
+	a.level = r.effectiveLevel(e, r.attackSkill(class)) // a boost counts (boost.go)
 	a.accuracy = b.Accuracy[class]
 	a.maxHit = rules.MaxHit(a.level, b.Strength[class])
 	return a
@@ -178,9 +185,29 @@ func (r *Region) defenceOf(e *entity, class item.Class) (level, bonus int) {
 	return r.effectiveLevel(e, r.cfg.Combat.Defence), b.Defence[class]
 }
 
-// swing is one attack by a on t, which is in range.
+// attackSkill is the skill that rolls attacks of a class, and gets their XP in the Attack stance.
+func (r *Region) attackSkill(class item.Class) int {
+	rules := r.cfg.Combat
+	switch class {
+	case item.Ranged:
+		return rules.Ranged
+	case item.Voodoo:
+		return rules.Voodoo
+	}
+	return rules.Strength
+}
+
+// swing is one attack by a on t, which is in range. A ranged attack first fires one ammo (loose); with
+// none to fire, a stops attacking instead.
 func (r *Region) swing(a, t *entity) {
 	st := r.attackOf(a)
+	var shot item.Stack
+	if st.ranged {
+		var ok bool
+		if shot, ok = r.loose(a, t); !ok {
+			return
+		}
+	}
 	a.nextSwing = r.tick + st.ticks
 	defLevel, defBonus := r.defenceOf(t, st.style.Class())
 	rules := r.cfg.Combat
@@ -192,7 +219,11 @@ func (r *Region) swing(a, t *entity) {
 	r.Stats.Swings++
 	r.inCombat(a)
 	r.inCombat(t)
+	tpos := t.pos
 	r.damage(t, a, dmg)
+	if st.ranged {
+		r.landShot(a, tpos, shot)
+	}
 }
 
 // inCombat notes that e just attacked or was attacked: a player's HP regeneration waits until
@@ -281,7 +312,11 @@ func (r *Region) combatXP(e, t *entity, amount int) {
 		amount = amount * c.def.XPPct / 100
 	}
 	base, hp := rules.XPFor(amount, &e.hpXPRemainder)
-	skill := rules.Strength
+	class := item.Melee
+	if w := e.items.Weapon(); w != nil {
+		class = w.Style.Class()
+	}
+	skill := r.attackSkill(class)
 	if e.stance == proto.StanceDefend {
 		skill = rules.Defence
 	}

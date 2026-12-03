@@ -284,6 +284,8 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.died.connect(_on_died)
 	net.respawned.connect(_on_respawned)
 	net.combat_message.connect(func(m: Proto.CombatMessage) -> void: _chat.add_system(ChatLog.combat_text(m.note)))
+	net.ranged_message.connect(func(m: Proto.RangedMessage) -> void:
+		_chat.add_system(ChatLog.ranged_text(m, items.equipment_ids[Proto.EquipSlot.MAIN_HAND], ItemCatalog.shared())))
 	net.kit_added.connect(func(m: Proto.KitAdded) -> void:
 		_chat.add_notice(ChatLog.kit_added_text(m.items, ItemCatalog.shared())))
 	net.rare_drop.connect(func(m: Proto.RareDrop) -> void:

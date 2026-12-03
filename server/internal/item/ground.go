@@ -20,17 +20,35 @@ func (h *Holder) Drop(i int) (Stack, error) {
 }
 
 // Take moves a ground stack into the inventory, all of it or none (ErrNoRoom), and empties *g.
+// Ammo of the kind worn in the ammo slot goes back there instead (recovered shot), if it fits.
 func (h *Holder) Take(g *Stack) error {
 	if g.Empty() || g.Qty < 1 || !g.Def.Stackable && g.Qty != 1 {
 		return invalid("take %d of %v", g.Qty, g.Def)
 	}
 	n := h.containers
-	if !n.place(*g, -1) {
+	if worn := &n.equip[Ammo]; worn.Def == g.Def && int64(worn.Qty)+int64(g.Qty) <= int64(MaxStack) {
+		worn.Qty += g.Qty
+	} else if !n.place(*g, -1) {
 		return ErrNoRoom
 	}
 	h.commit(&n)
 	*g = Stack{}
 	return nil
+}
+
+// FireAmmo takes one of the ammo worn in the ammo slot out of the holder, to be fired. The caller now
+// holds it, like a dropped stack: it lands on the ground (recovered) or is Despawned (ReasonFired).
+func (h *Holder) FireAmmo() (Stack, error) {
+	worn := h.equip[Ammo]
+	if worn.Empty() || worn.Def.Ammo == nil {
+		return Stack{}, invalid("fire: no ammo worn")
+	}
+	n := h.containers
+	if n.equip[Ammo].Qty--; n.equip[Ammo].Qty == 0 {
+		n.equip[Ammo] = Stack{}
+	}
+	h.commit(&n)
+	return Stack{Def: worn.Def, Qty: 1}, nil
 }
 
 // Spawn creates a stack on the ground (a source), such as a creature's drop. An item that doesn't

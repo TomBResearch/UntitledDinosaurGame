@@ -6,11 +6,11 @@ updated: 2026-12-03
 
 # Combat
 
-Not every dinosaur is friendly, and some of them are dinner. Fighting trains your combat skills: **Strength**, **Defence** and **Hitpoints** so far ([Skills](skills.md#combat)).
+Not every dinosaur is friendly, and some of them are dinner. Fighting trains your combat skills: **Strength**, **[Ranged](ranged.md)**, **Defence** and **Hitpoints** so far ([Skills](skills.md#combat)).
 
 ## Fighting
 
-- **Left-click a creature to attack it**, or right-click it and pick **Attack**. You walk up to it and keep swinging until it dies, you click somewhere else, or you do something else (chop a tree, open the bank, pick something up).
+- **Left-click a creature to attack it**, or right-click it and pick **Attack**. You walk up to it (or, with a [slingshot](ranged.md), until it's in range and you can see it) and keep attacking until it dies, you click somewhere else, or you do something else (chop a tree, open the bank, pick something up).
 - **Your weapon sets how often you swing.** The Bone club swings every 2.4 seconds. You can fight with bare hands too, but a weapon helps.
 - **Every swing can miss.** Your Strength level and your gear's accuracy decide how often you land a hit; the creature's Defence decides how often it dodges. Each hit does anything from nothing up to your best hit, which rises with Strength and your gear's strength bonus.
 - **Armour keeps you from being hit.** Your Defence level and your gear's defence decide how often a creature lands a hit on you. The first armour is hide armour, made with [Crafting](crafting.md); you need Defence 10 to wear it.
@@ -24,7 +24,7 @@ Open the **Combat** tab (bottom right) to pick how you fight:
 
 | Stance | Your combat XP goes to |
 |---|---|
-| **Attack** | Strength |
+| **Attack** | Strength with a club, spear, dagger or bare hands; Ranged with a slingshot |
 | **Defend** | Defence |
 
 Whichever you pick, **Hitpoints** always gets a share on top. The more damage you do, the more XP you earn. Your stance is saved with your character.
@@ -50,6 +50,8 @@ Your **combat level** shows next to your name, in the Skills tab and in the Comb
 
 Creatures have a combat level too, shown next to their name, so you can tell what you're taking on.
 
-## Your first weapon
+## Your first weapons
 
 Every character has a **Bone club** in their inventory. Click it to wield it. Characters made before it existed were given one the next time they logged in with a free inventory space.
+
+Every character also has a **Fern slingshot** and **50 stone shot**, for fighting from a distance. See [Ranged](ranged.md).

@@ -619,3 +619,80 @@ func TestGearModifiers(t *testing.T) {
 		t.Fatalf("brace lasts %d ticks, want 3 s", e.braceUntil-h.r.tick)
 	}
 }
+
+// Abilities with a slingshot (wave 1 has no ranged key 2 or special): keys 2 and 4 are empty and
+// refused, with no leap; Brace doesn't interrupt firing; and after a Dash (which stops attacking,
+// like a click) attacking again fires again.
+func TestAbilitiesWithASlingshot(t *testing.T) {
+	c, _ := testData(t)
+	h := newCreaturesHarness(t)
+	h.r.cfg.IdleTicks = 0
+	cl := h.joinFighter(1, c, nil)
+	h.readySlingshot(1)
+	me := func() *entity { return h.entity(1) }
+	if k := keysOf(t, cl.take()); k[0].Ability != "dash" || k[1].Ability != "" || k[2].Ability != "brace" || k[3].Ability != "" {
+		t.Fatalf("with a slingshot: %+v", k)
+	}
+	rid := h.besideAt(1, "small_raptor", 8)
+	raptor := func() *entity { return h.r.get(rid) }
+	raptor().creature.nextWander = math.MaxUint32
+	from := me().pos
+	cl.take()
+
+	// Key 2 at the raptor: no leap with a ranged weapon. Key 4: no special.
+	h.useAbility(1, 2, rid, navmesh.Vec3{})
+	h.r.Step()
+	noteOf(t, cl.take(), proto.AbilityNoteNone)
+	if me().moving || me().pos != from || me().target != 0 {
+		t.Fatalf("key 2 with a slingshot moved or targeted: at %v, target %d", me().pos, me().target)
+	}
+	h.useAbility(1, 4, 0, navmesh.Vec3{})
+	h.r.Step()
+	noteOf(t, cl.take(), proto.AbilityNoteNone)
+
+	// shoot waits for the player's next shot at the raptor.
+	shoot := func(what string) {
+		t.Helper()
+		h.stepUntil(20*h.hz, what, func() bool {
+			for _, m := range cl.take() {
+				if p, ok := m.(*proto.Projectile); ok && p.Source == uint32(me().id) && p.Target == uint32(rid) {
+					return true
+				}
+			}
+			return false
+		})
+	}
+	h.attack(1, rid)
+	shoot("the first shot")
+
+	// Brace while firing: the fight goes on.
+	h.useAbility(1, 3, 0, navmesh.Vec3{})
+	h.r.Step()
+	if u, ok := first[*proto.AbilityUsed](cl.take()); !ok || u.Ability != "brace" {
+		t.Fatal("couldn't brace with a slingshot")
+	}
+	if me().target != rid {
+		t.Fatal("bracing stopped the fight")
+	}
+	shoot("a shot while braced")
+
+	// Dash sideways: it stops attacking, like a click on the ground.
+	d := raptor().pos.Sub(me().pos)
+	side := navmesh.Vec3{X: me().pos.X - d.Z, Y: me().pos.Y, Z: me().pos.Z + d.X}
+	h.useAbility(1, 1, 0, side)
+	h.r.Step()
+	if u, ok := first[*proto.AbilityUsed](cl.take()); !ok || u.Ability != "dash" {
+		t.Fatal("couldn't dash with a slingshot")
+	}
+	if me().target != 0 {
+		t.Fatal("still attacking mid-dash")
+	}
+	h.steps(6)
+	if me().moving {
+		t.Fatal("the dash didn't end")
+	}
+	// Attack again: it fires again.
+	cl.take()
+	h.attack(1, rid)
+	shoot("a shot after the dash")
+}
