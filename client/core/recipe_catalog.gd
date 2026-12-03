@@ -128,6 +128,17 @@ func output_of(recipe: String) -> String:
 	return ""
 
 
+## The recipe's inputs as [item id, qty] pairs, in data order.
+func inputs_of(recipe: String) -> Array[Array]:
+	var out: Array[Array] = []
+	var ins: Variant = _recipe(recipe).get("inputs", [])
+	if ins is Array:
+		for v: Variant in ins:
+			if v is Dictionary:
+				out.append([JsonRead.text(v as Dictionary, "item"), JsonRead.whole(v as Dictionary, "qty", 1)])
+	return out
+
+
 ## The item id of the recipe's first fail output ("burnt_fish"), or "" if it can't fail or a
 ## failure gives nothing.
 func fail_output_of(recipe: String) -> String:

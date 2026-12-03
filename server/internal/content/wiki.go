@@ -58,9 +58,10 @@ func thousands(n int64) string {
 }
 
 // WikiFiles returns every generated wiki file's new contents, by path relative to wiki/, worked out
-// from the current files in wikiDir: the XP table, each gathering skill's page (named after the
-// skill id: lumberjacking.md) with its nodes and tools, and each creature's page (its id with hyphens:
-// small-raptor.md) with its drop table.
+// from the current files in wikiDir: the XP table, each gathering skill's page (SkillPage:
+// lumberjacking.md) with its nodes and tools, each processing skill's page with its recipes (and the
+// weapons it makes, if any: weapon-crafting.md), the food table, and each creature's page (its id
+// with hyphens: small-raptor.md) with its drop table.
 func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	gen := func(name, start, end, body string) error {
@@ -84,14 +85,20 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	}
 	for _, skill := range c.gatheringSkills() {
 		start, end := gatheringMarkers(skill)
-		if err := gen(skill+".md", start, end, c.GatheringMarkdown(skill)); err != nil {
+		if err := gen(c.SkillPage(skill), start, end, c.GatheringMarkdown(skill)); err != nil {
 			return nil, err
 		}
 	}
 	for _, skill := range c.processingSkills() {
 		start, end := recipeMarkers(skill)
-		if err := gen(skill+".md", start, end, c.RecipeMarkdown(skill)); err != nil {
+		if err := gen(c.SkillPage(skill), start, end, c.RecipeMarkdown(skill)); err != nil {
 			return nil, err
+		}
+		if weapons := c.WeaponsMarkdown(skill); weapons != "" {
+			start, end := weaponMarkers(skill)
+			if err := gen(c.SkillPage(skill), start, end, weapons); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := gen(WikiFoodPage, foodStart, foodEnd, c.FoodMarkdown()); err != nil {
@@ -107,6 +114,12 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 		}
 	}
 	return out, nil
+}
+
+// SkillPage is a skill's wiki page, relative to wiki/: its display name in lower case, with hyphens
+// for spaces ("Weapon-Crafting" is weapon-crafting.md).
+func (c *Content) SkillPage(skill string) string {
+	return strings.ReplaceAll(strings.ToLower(c.skillName(skill)), " ", "-") + ".md"
 }
 
 // CreaturePage is a creature's wiki page, relative to wiki/: its id with hyphens.
@@ -230,6 +243,57 @@ func (c *Content) RecipeMarkdown(skill string) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+func weaponMarkers(skill string) (start, end string) {
+	return "<!-- weapon-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /weapon-table -->"
+}
+
+// WeaponsMarkdown is the table of weapons a processing skill makes, for its wiki page: each one's
+// style, how often it swings, its melee bonuses and the levels needed to wield it, in recipe order.
+// It's "" if the skill makes no weapons.
+func (c *Content) WeaponsMarkdown(skill string) string {
+	var b strings.Builder
+	seen := map[*item.Def]bool{}
+	for _, r := range c.Recipes.All() {
+		if r.SkillID != skill {
+			continue
+		}
+		for _, out := range r.Outputs {
+			d := out.Def
+			if seen[d] || d.Equip == nil || d.Equip.Weapon == nil {
+				continue
+			}
+			seen[d] = true
+			if b.Len() == 0 {
+				b.WriteString("| Weapon | Style | Swings every | Accuracy | Strength | Needs to wield |\n|---|---|---|---|---|---|\n")
+			}
+			w, bon := d.Equip.Weapon, d.Equip.Bonuses
+			style := w.Style.String()
+			needs := "Nothing"
+			if len(d.Equip.Requirements) > 0 {
+				var parts []string
+				for _, req := range d.Equip.Requirements {
+					parts = append(parts, fmt.Sprintf("%s %d", c.skillName(req.Skill), req.Level))
+				}
+				needs = strings.Join(parts, ", ")
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s s | %+d | %+d | %s |\n", d.Name, strings.ToUpper(style[:1])+style[1:],
+				strconv.FormatFloat(float64(w.AttackSpeedMs)/1000, 'f', -1, 64), bon.Accuracy[item.Melee], bon.Strength[item.Melee], needs)
+		}
+	}
+	return b.String()
+}
+
+// skillName is a skill's display name ("Strength"), or its id if it has none.
+func (c *Content) skillName(id string) string {
+	for _, s := range c.Skills {
+		if s.ID == id {
+			return s.Name
+		}
+	}
+	return id
 }
 
 // WikiFoodPage is the wiki page with the food table.

@@ -115,7 +115,9 @@ static func make_text(m: Proto.MakeMessage, recipes: RecipeCatalog, items: ItemC
 	var output := items.name_of(recipes.output_of(m.recipe)).to_lower()
 	match m.note:
 		Proto.MakeNote.MADE:
-			return "You %s the %s." % [verb, output]
+			if recipes.skill_of(m.recipe) == "cooking":
+				return "You %s the %s." % [verb, output]
+			return "You %s %s %s." % [verb, article(output), output]
 		Proto.MakeNote.FAILED:
 			if recipes.skill_of(m.recipe) == "cooking":
 				return "You accidentally burn the %s." % output

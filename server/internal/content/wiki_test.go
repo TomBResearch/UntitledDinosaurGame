@@ -75,7 +75,7 @@ func TestEmitWikiRewritesOnlyTheTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, skill := range append(c.gatheringSkills(), c.processingSkills()...) { // the skill pages, already current
-		write(t, dir, skill+".md", read(t, "../../../wiki", skill+".md"))
+		write(t, dir, c.SkillPage(skill), read(t, "../../../wiki", c.SkillPage(skill)))
 	}
 	for _, cr := range c.Creatures.All() { // the creature pages, already current
 		write(t, dir, CreaturePage(cr.ID), read(t, "../../../wiki", CreaturePage(cr.ID)))

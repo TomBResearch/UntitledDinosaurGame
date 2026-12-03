@@ -308,11 +308,11 @@ type Region struct {
 	ticksPerMinute int64
 	spawns         []navmesh.Vec3
 	nextSpawn      int
-	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
+	banks          []navmesh.Vec3   // where players stand to use each bank, on the centimetre grid
 	stations       [][]navmesh.Vec3 // by StationKind: where each station of that kind is, on the centimetre grid
-	respawns       []navmesh.Vec3 // where dead players reappear, on the centimetre grid
-	sites          []site         // creature spawns (creature.go)
-	dueCreatures   []due          // creatures waiting to (re)appear
+	respawns       []navmesh.Vec3   // where dead players reappear, on the centimetre grid
+	sites          []site           // creature spawns (creature.go)
+	dueCreatures   []due            // creatures waiting to (re)appear
 
 	rng *rand.Rand
 
