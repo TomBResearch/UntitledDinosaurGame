@@ -126,11 +126,11 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 		}
 	}
 	nodes, _ := filepath.Glob(filepath.Join(out, "nodes", "*.json"))
-	if len(nodes) != 4 {
-		t.Errorf("expected the four nodes files, got %v", nodes)
+	if len(nodes) != 5 {
+		t.Errorf("expected the five nodes files, got %v", nodes)
 	}
-	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 2 {
-		t.Errorf("expected the cooking and weaponcrafting recipes, got %v", recipes)
+	if recipes, _ := filepath.Glob(filepath.Join(out, "recipes", "*.json")); len(recipes) != 3 {
+		t.Errorf("expected the weaponcrafting, herbology and cooking recipes, got %v", recipes)
 	}
 	// A nodes file that's gone from data/ goes from the client's copy too.
 	write(t, out, "nodes/old.json", "{}")
@@ -154,8 +154,8 @@ func copyData(t *testing.T) string {
 		}
 	}
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
-		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json",
-		"recipes/cooking.json", "combat.json", "creatures/small_raptor.json",
+		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json", "nodes/herbology.json",
+		"recipes/cooking.json", "recipes/herbology.json", "combat.json", "creatures/small_raptor.json",
 		"drops/small_raptor.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
@@ -334,7 +334,7 @@ func TestNodesLoad(t *testing.T) {
 func TestRejectsBadNodes(t *testing.T) {
 	cases := map[string][2]string{
 		"unknown item":       {`"item": "logs"`, `"item": "twigs"`},
-		"not gathering":      {`"skill": "lumberjacking"`, `"skill": "cooking"`},
+		"a combat skill":     {`"skill": "lumberjacking"`, `"skill": "strength"`},
 		"level 0":            {`"level": 1,`, `"level": 0,`},
 		"too quick":          {`"attempt_ms": 2400`, `"attempt_ms": 100`},
 		"chance over max":    {`"base_pct": 45`, `"base_pct": 99`},
@@ -355,6 +355,69 @@ func TestRejectsBadNodes(t *testing.T) {
 				t.Fatalf("the test's anchor %q isn't in the file", c[0])
 			}
 			write(t, dir, "nodes/lumberjacking.json", strings.Replace(text, c[0], c[1], 1))
+			if _, err := Load(dir); err == nil {
+				t.Fatal("accepted")
+			}
+		})
+	}
+}
+
+// Herb patches are picked by hand: their file names no tool, and none may ask for a tool tier.
+func TestHerbPatchesNeedNoTool(t *testing.T) {
+	c := mustLoad(t, repoData)
+	for _, id := range []string{"horsetail_patch", "ginkgo_sapling", "magnolia_bush"} {
+		if n := c.Nodes.Get(id); n == nil || !n.NoTool || n.SkillID != "herbology" {
+			t.Errorf("%s should be a Herbology node picked by hand: %+v", id, n)
+		}
+	}
+	if n := c.Nodes.Get("fern_tree"); n == nil || n.NoTool {
+		t.Error("trees still need an axe")
+	}
+	dir := copyData(t)
+	text := read(t, dir, "nodes/herbology.json")
+	write(t, dir, "nodes/herbology.json", strings.Replace(text, `"level": 1,`, `"level": 1, "min_tool_tier": 1,`, 1))
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "gathered by hand") {
+		t.Fatalf("a hand-picked node needing a tool tier: %v", err)
+	}
+}
+
+func TestPotionsLoad(t *testing.T) {
+	c := mustLoad(t, repoData)
+	for id, skills := range map[string]string{"strength_tonic": "strength", "defence_tonic": "defence", "battle_tonic": "strength,defence"} {
+		d := c.Items.Get(id)
+		if d == nil || d.Potion == nil || !d.Has("drink") || d.Stackable {
+			t.Fatalf("%s should be a one-dose potion", id)
+		}
+		var got []string
+		for _, b := range d.Potion.Boosts {
+			got = append(got, b.Skill)
+		}
+		if strings.Join(got, ",") != skills || d.Potion.DurationMs != 300_000 {
+			t.Errorf("%s boosts %v for %d ms", id, got, d.Potion.DurationMs)
+		}
+	}
+}
+
+func TestRejectsBadPotions(t *testing.T) {
+	cases := map[string][2]string{
+		"unknown skill":   {`"skill": "strength", "levels": 2`, `"skill": "juggling", "levels": 2`},
+		"boosts nothing":  {`"levels": 2, "pct": 10 }] }`, `"levels": 0, "pct": 0 }] }`},
+		"too big":         {`"levels": 2, "pct": 10 }] }`, `"levels": 2, "pct": 90 }] }`},
+		"no time":         {`"duration_ms": 300000, "boosts": [{ "skill": "strength"`, `"duration_ms": 0, "boosts": [{ "skill": "strength"`},
+		"no drink option": {`"options": ["drink", "drop", "examine"],`, `"options": ["drop", "examine"],`},
+		"stackable": {`"examine": "Gritty and bitter. It makes your arms feel thicker.",
+      "stackable": false,`, `"examine": "Gritty and bitter. It makes your arms feel thicker.",
+      "stackable": true,`},
+		"a skill twice": {`{ "skill": "defence", "levels": 3`, `{ "skill": "strength", "levels": 3`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := copyData(t)
+			text := read(t, dir, "items.json")
+			if !strings.Contains(text, c[0]) {
+				t.Fatalf("the test's anchor %q isn't in the file", c[0])
+			}
+			write(t, dir, "items.json", strings.Replace(text, c[0], c[1], 1))
 			if _, err := Load(dir); err == nil {
 				t.Fatal("accepted")
 			}

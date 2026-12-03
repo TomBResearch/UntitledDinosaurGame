@@ -51,6 +51,12 @@ signal make_stopped(msg: Proto.MakeStopped)
 signal make_message(msg: Proto.MakeMessage)
 ## You ate something.
 signal ate(msg: Proto.Ate)
+## You drank something (a tonic).
+signal drank(msg: Proto.Drank)
+## Every boost you have now (after drinking, when one wears off, or when you die).
+signal boosts(msg: Proto.Boosts)
+## A boost wore off, or a drink was refused because you already have a bigger boost.
+signal boost_message(msg: Proto.BoostMessage)
 ## Someone in view was hit (amount 0: a miss).
 signal hit(msg: Proto.Hit)
 ## Someone in view's HP changed other than by a hit (healed, or full again).
@@ -404,6 +410,12 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			make_message.emit(m as Proto.MakeMessage)
 		Proto.MSG_ATE:
 			ate.emit(m as Proto.Ate)
+		Proto.MSG_DRANK:
+			drank.emit(m as Proto.Drank)
+		Proto.MSG_BOOSTS:
+			boosts.emit(m as Proto.Boosts)
+		Proto.MSG_BOOST_MESSAGE:
+			boost_message.emit(m as Proto.BoostMessage)
 		Proto.MSG_HIT:
 			hit.emit(m as Proto.Hit)
 		Proto.MSG_HP_CHANGED:

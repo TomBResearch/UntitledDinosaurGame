@@ -112,7 +112,7 @@ func TestThousands(t *testing.T) {
 
 func TestGatheringTablesComeFromTheData(t *testing.T) {
 	c := mustLoad(t, repoData)
-	if got := c.gatheringSkills(); strings.Join(got, ",") != "digging,lumberjacking,excavating,angling" {
+	if got := c.gatheringSkills(); strings.Join(got, ",") != "digging,lumberjacking,excavating,angling,herbology" {
 		t.Fatalf("gathering skills with nodes: %v", got)
 	}
 	md := c.GatheringMarkdown("lumberjacking")
@@ -162,7 +162,7 @@ func TestDropTablesComeFromTheData(t *testing.T) {
 
 func TestRecipeAndFoodTablesComeFromTheData(t *testing.T) {
 	c := mustLoad(t, repoData)
-	if got := c.processingSkills(); strings.Join(got, ",") != "weaponcrafting,cooking" {
+	if got := c.processingSkills(); strings.Join(got, ",") != "weaponcrafting,herbology,cooking" {
 		t.Fatalf("processing skills with recipes: %v", got)
 	}
 	md := c.RecipeMarkdown("cooking")

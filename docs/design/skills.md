@@ -130,6 +130,15 @@ The Sharp-tooth dagger is the quick, rare one: its tooth is the small raptor's 1
 - Digging and Angling get no new tiers for now.
 - The tool ladder (Bone tools at 10 and Flint tools at 20 were asked for, and where granite, basalt and obsidian tools sit) is still being settled with the owner for the Crafting task; until then the existing tools are unchanged, including the obsidian tools at level 30.
 
+## Herbology in M4
+
+Built in the M4 task "Herbology", accepted as proposed by the owner on 2026-12-03. The full design is in [herbology.md](herbology.md).
+- **Herb patches** are gathering nodes picked by hand, with no tool, for Herbology XP: Horsetail patch (1), Ginkgo sapling (10) and Magnolia bush (25).
+- **The Brewing pot** is Herbology's station (one station per skill). You brew a herb with a secondary item into a one-dose tonic. Brewing never fails.
+- **Tonics:** Strength tonic (1), Defence tonic (10) and Battle tonic (25, both).
+  - Each raises its skill by a few levels plus 10% for 5 minutes.
+  - The boost counts only in combat. It doesn't stack, and it ends on death or logout.
+
 ## Material tiers (working ideas)
 
 These are flavour ideas for the first regions. They're not final, and they're tuned in `data/`.

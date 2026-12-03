@@ -103,6 +103,10 @@ enum ItemOption {
   # after eating you can't eat again (data/progression.json eating.delay_ms): an eat in that time is
   # ignored. Allowed at full HP.
   eat = 3
+  # Drink an inventory item (one dose; it's used up). Only for items whose data lists the drink
+  # option. It boosts skills for a while (boosts); if every boost it gives is smaller than one you
+  # already have, you keep the dose and get boost_message already_stronger instead.
+  drink = 4
 }
 
 # Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
@@ -143,6 +147,7 @@ enum GatherNote {
 enum StationKind {
   camp_fire = 0
   knapping_stone = 1
+  brewing_pot = 2
 }
 
 # How making went, or why it didn't start or stopped, sent only to the maker (make_message). The
@@ -177,6 +182,14 @@ enum CombatNote {
   cant_reach = 0
   # It's already dead.
   already_dead = 1
+}
+
+# Why a boost changed other than by drinking, sent only to you (boost_message).
+enum BoostNote {
+  # Every boost the potion (`item_id`) would give is smaller than one you already have: you kept it.
+  already_stronger = 0
+  # Your boost to `skill` ran out.
+  worn_off = 1
 }
 
 ## Structs ##
@@ -224,6 +237,16 @@ struct EquipmentSlot {
   slot: EquipSlot
   item_id: string<48>
   qty: u32
+}
+
+# A boost to one of your skills (docs/design/herbology.md): your level in it counts as `amount` more
+# (for combat) until ends_tick.
+struct Boost {
+  # The skill's index in data/skills.json.
+  skill: u8
+  amount: u8
+  # The tick it ends on.
+  ends_tick: u32
 }
 
 ## Client -> server (intents) ##
@@ -667,4 +690,24 @@ message rare_drop = 118 server {
   # The item's id in data/items.json.
   item_id: string<48>
   qty: u32
+}
+
+# Every boost you have now, at most one per skill. Sent only to you, whenever they change: you drank
+# something, one ran out, or you died (they all end). You start with none.
+message boosts = 124 server {
+  boosts: list<Boost, 64>
+}
+
+# You drank something. Sent only to you, before the boosts it gave.
+message drank = 125 server {
+  item_id: string<48>
+}
+
+# A boost changed other than by drinking, or a drink was refused. Sent only to you.
+message boost_message = 126 server {
+  note: BoostNote
+  # For worn_off: the skill's index in data/skills.json. 0 otherwise.
+  skill: u8
+  # For already_stronger: the potion. Empty otherwise.
+  item_id: string<48>
 }

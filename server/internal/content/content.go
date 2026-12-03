@@ -272,9 +272,10 @@ func Load(dir string) (*Content, error) {
 		}
 	}
 	if c.SkillSet != nil && len(problems) == 0 {
-		gathering, processing := map[string]bool{}, map[string]bool{}
+		gatherable, processing := map[string]bool{}, map[string]bool{}
 		for _, s := range c.Skills {
-			gathering[s.ID] = s.Group == "gathering"
+			// Herbology (processing) also has nodes: herb patches, picked by hand.
+			gatherable[s.ID] = s.Group == "gathering" || s.Group == "processing"
 			processing[s.ID] = s.Group == "processing"
 		}
 		files := make([]gather.NamedFile, len(nodeFiles))
@@ -282,7 +283,7 @@ func Load(dir string) (*Content, error) {
 			files[i] = gather.NamedFile{Name: f.name, File: f.file}
 		}
 		var more []error
-		c.Nodes, more = gather.NewCatalog(files, c.Items, c.SkillSet, gathering, p.MaxLevel)
+		c.Nodes, more = gather.NewCatalog(files, c.Items, c.SkillSet, gatherable, p.MaxLevel)
 		problems = append(problems, more...)
 		rfiles := make([]recipe.NamedFile, len(recipeFiles))
 		for i, f := range recipeFiles {

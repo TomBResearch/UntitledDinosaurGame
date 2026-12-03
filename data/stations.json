@@ -12,6 +12,12 @@
       "name": "Knapping stone",
       "examine": "A flat anvil stone, littered with sharp flakes. Good for shaping weapons.",
       "action": "Make"
+    },
+    {
+      "id": "brewing_pot",
+      "name": "Brewing pot",
+      "examine": "A big clay pot bubbling over hot stones. It smells of leaves.",
+      "action": "Brew"
     }
   ]
 }

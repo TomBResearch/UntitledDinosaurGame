@@ -109,7 +109,8 @@ func TestTheRegionHasFishingSpotsAndCampFires(t *testing.T) {
 		}
 	}
 	// stations.json is in StationKind order.
-	want := map[string]proto.StationKind{"camp_fire": proto.StationKindCampFire, "knapping_stone": proto.StationKindKnappingStone}
+	want := map[string]proto.StationKind{"camp_fire": proto.StationKindCampFire, "knapping_stone": proto.StationKindKnappingStone,
+		"brewing_pot": proto.StationKindBrewingPot}
 	st := c.Recipes.Stations()
 	if len(st) != len(want) {
 		t.Fatalf("%d stations in data/stations.json, %d in the StationKind enum", len(st), len(want))

@@ -149,7 +149,7 @@ func (r *Region) attackOf(e *entity) attackStats {
 	}
 	b := e.items.Bonuses()
 	class := a.style.Class()
-	a.level = e.skills.Level(rules.Strength)
+	a.level = r.effectiveLevel(e, rules.Strength) // a boost counts (boost.go)
 	a.accuracy = b.Accuracy[class]
 	a.maxHit = rules.MaxHit(a.level, b.Strength[class])
 	return a
@@ -161,7 +161,7 @@ func (r *Region) defenceOf(e *entity, class item.Class) (level, bonus int) {
 		return c.def.DefenceLevel, c.def.Defence[class]
 	}
 	b := e.items.Bonuses()
-	return e.skills.Level(r.cfg.Combat.Defence), b.Defence[class]
+	return r.effectiveLevel(e, r.cfg.Combat.Defence), b.Defence[class]
 }
 
 // swing is one attack by a on t, which is in range.
@@ -323,6 +323,7 @@ func (r *Region) die(e *entity) {
 	}
 	r.Stats.PlayerDeaths++
 	e.deadUntil = r.tick + r.cfg.Combat.RespawnTicks
+	r.endBoosts(e) // death ends every boost (docs/design/death.md)
 	r.interrupt(e)
 	r.closeBank(e)
 	e.goal, e.pendingMove = goal{}, false

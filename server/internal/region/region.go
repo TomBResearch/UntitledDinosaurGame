@@ -283,6 +283,8 @@ type Stats struct {
 	MakeMenus, MakeStarted, Made, MakeFailed uint64
 	// Eating: food eaten, and eats ignored because the player ate too recently.
 	Eaten, EatTooSoon uint64
+	// Drinking: potions drunk, and drinks refused because the player already had bigger boosts.
+	Drunk, DrinkRefused uint64
 	// Combat: attack intents naming something that isn't a creature in range (invalid), attacks
 	// started, swings made, creatures that gave up a chase at their leash, deaths, and creatures
 	// (re)spawned.
@@ -363,6 +365,9 @@ type Region struct {
 	mMakeStopped  proto.MakeStopped
 	mMakeMsg      proto.MakeMessage
 	mAte          proto.Ate
+	mDrank        proto.Drank
+	mBoosts       proto.Boosts
+	mBoostMsg     proto.BoostMessage
 	mHit          proto.Hit
 	mHPChanged    proto.HPChanged
 	mOwnHP        proto.OwnHP
@@ -687,6 +692,7 @@ func (r *Region) timers() {
 			continue
 		}
 		r.regen(e)
+		r.expireBoosts(e)
 		if r.cfg.IdleTicks > 0 {
 			idle := r.tick - e.lastInput
 			if idle >= r.cfg.IdleTicks {

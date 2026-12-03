@@ -31,6 +31,7 @@ Internal documentation for Untitled Dinosaur Game. Players never see this; the p
 | [skills.md](design/skills.md) | The skill list and what each one does |
 | [progression.md](design/progression.md) | Levels, XP curve, the formula and its knobs |
 | [combat.md](design/combat.md) | Click-to-attack, combat bonuses, abilities 1–4, boss telegraphs |
+| [herbology.md](design/herbology.md) | Herb patches, the Brewing pot, tonics and timed boosts (M4) |
 | [items-and-bank.md](design/items-and-bank.md) | Inventory, equipment, bank, drops, ground items |
 | [death.md](design/death.md) | Safe death and respawn |
 | [characters.md](design/characters.md) | Character slots, names, appearance, starting gear |

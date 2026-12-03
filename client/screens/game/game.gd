@@ -107,6 +107,7 @@ var max_hp: int = 0
 @onready var _combat_tab: Button = $Hud/Items/Tabs/Combat
 @onready var _combat_panel: CombatPanel = $Hud/Items/CombatPanel
 @onready var _hp_label: Label = $Hud/Items/HP
+@onready var _boosts_label: Label = $Hud/Items/Boosts
 @onready var _xp_drops: XPDrops = $Hud/XPDrops
 
 
@@ -131,6 +132,7 @@ func _ready() -> void:
 	_draw_hp()
 	skills = PlayerSkills.load_default()
 	_skills_panel.bind(skills)
+	_skills_panel.tick_source = _now_tick
 	_bank_panel.bind(bank, catalog)
 	_bank_panel.withdraw_requested.connect(_on_withdraw)
 	_bank_panel.deposit_all_requested.connect(_on_deposit_all)
@@ -200,6 +202,11 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 			v.set_gathering(false, Vector3.ZERO))
 	net.make_message.connect(_on_make_message)
 	net.ate.connect(func(m: Proto.Ate) -> void: _chat.add_info(ChatLog.ate_text(m, ItemCatalog.shared())))
+	net.drank.connect(func(m: Proto.Drank) -> void: _chat.add_info(ChatLog.drank_text(m, ItemCatalog.shared())))
+	net.boosts.connect(func(m: Proto.Boosts) -> void:
+		skills.set_boosts(m.boosts)
+		_draw_boosts())
+	net.boost_message.connect(func(m: Proto.BoostMessage) -> void: _chat.add_info(ChatLog.boost_text(m, skills.names)))
 	net.own_hp.connect(_on_own_hp)
 	net.stance_changed.connect(func(m: Proto.StanceChanged) -> void: _combat_panel.set_stance(m.stance))
 	net.auto_retaliate_changed.connect(func(m: Proto.AutoRetaliateChanged) -> void: _combat_panel.set_retaliate(m.on))
@@ -269,6 +276,11 @@ func _on_welcomed(w: Proto.Welcome) -> void:
 	_status.visible = false
 	_marker.clear()
 	_click_tick = -INF
+	# A new connection starts with no boosts (they end on logging out).
+	skills.tick_hz = w.tick_hz
+	var none: Array[Proto.Boost] = []
+	skills.set_boosts(none)
+	_draw_boosts()
 	if w.region != _region_id:
 		_load_region(w.region)
 
@@ -375,6 +387,8 @@ func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String,
 			opt = Proto.ItemOption.REMOVE
 		"eat":
 			opt = Proto.ItemOption.EAT
+		"drink":
+			opt = Proto.ItemOption.DRINK
 		_:
 			return
 	net.send_item_action(container, slot, item_id, opt)
@@ -747,6 +761,22 @@ func _on_own_hp(m: Proto.OwnHP) -> void:
 	_draw_hp()
 
 
+## The server tick now (0 before connecting), for boosts' time left.
+func _now_tick() -> float:
+	return net.server_tick_now() if net != null and net.state == NetClient.State.IN_WORLD else 0.0
+
+
+## Your boosts beside your HP, with their time left ("Strength +2 4:59"); hidden with none.
+func _draw_boosts() -> void:
+	_boosts_label.text = skills.boosts_text(_now_tick())
+	_boosts_label.visible = _boosts_label.text != ""
+
+
+## The boosts line beside your HP (tests).
+func boosts_text() -> String:
+	return _boosts_label.text if _boosts_label.visible else ""
+
+
 func _draw_hp() -> void:
 	_hp_label.text = "HP %d / %d" % [hp, max_hp] if max_hp > 0 else ""
 	_combat_panel.set_hp(hp, max_hp)
@@ -807,6 +837,8 @@ func click_ground(point: Vector3) -> void:
 func _process(delta: float) -> void:
 	_run_time += delta
 	_update_debug()
+	if _boosts_label.visible:
+		_draw_boosts() # the time left counts down
 	if options == null:
 		return
 	if options.demo_walk:

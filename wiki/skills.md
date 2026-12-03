@@ -37,7 +37,7 @@ Click a tree, rock, dig site or fishing spot with the right tool on you, and you
 |---|---|
 | **Crafting** | Make clothing, armour, jewellery and tools. |
 | **[Weapon-Crafting](weapon-crafting.md)** | Make clubs, spears and daggers at a knapping stone (and later slingshots, voodoo staffs and ammo). |
-| **Herbology** | Gather herbs and brew potions. |
+| **[Herbology](herbology.md)** | Pick herbs and brew tonics that boost you in combat. |
 | **[Cooking](cooking.md)** | Cook food on camp fires. Eating cooked food is how you heal. |
 
 ## Other

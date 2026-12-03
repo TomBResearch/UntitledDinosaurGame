@@ -1,8 +1,8 @@
 class_name NodeCatalog
 extends RefCounted
 ## Every resource node type from data/nodes/<skill>.json (generated into res://data/nodes/):
-## names, examine text, the right-click action ("Chop"), what the skill's tool is called ("axe")
-## and the greybox look. The server decides what gathering does; the client only shows and words it.
+## names, examine text, the right-click action ("Chop"), what the skill's tool is called ("axe"; ""
+## for herbs, picked by hand) and the greybox look. The server decides what gathering does; the client only shows and words it.
 
 const NODES_DIR := "res://data/nodes/"
 const SKILLS_PATH := "res://data/skills.json"
@@ -13,7 +13,8 @@ var _nodes: Dictionary[String, Dictionary] = {}
 static var _shared: NodeCatalog = null
 
 
-## The catalog from the game's data, loaded once: one nodes file per gathering skill.
+## The catalog from the game's data, loaded once: the nodes file of every skill that has one (the
+## gathering skills, and Herbology's herb patches).
 static func shared() -> NodeCatalog:
 	if _shared == null:
 		var files: Array[Dictionary] = []
@@ -21,7 +22,7 @@ static func shared() -> NodeCatalog:
 		var list: Variant = skills.get("skills", [])
 		if list is Array:
 			for v: Variant in list:
-				if v is Dictionary and JsonRead.text(v as Dictionary, "group") == "gathering":
+				if v is Dictionary:
 					var path := NODES_DIR + JsonRead.text(v as Dictionary, "id") + ".json"
 					if FileAccess.file_exists(path):
 						files.append(_read(path))

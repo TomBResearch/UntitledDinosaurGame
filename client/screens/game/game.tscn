@@ -41,6 +41,12 @@ font_size = 13
 outline_size = 4
 outline_color = Color(0, 0, 0, 0.8)
 
+[sub_resource type="LabelSettings" id="BoostText"]
+font_size = 13
+font_color = Color(0.45, 1, 0.55, 1)
+outline_size = 4
+outline_color = Color(0, 0, 0, 0.8)
+
 [node name="Game" type="Node3D"]
 script = ExtResource("1_game")
 
@@ -169,6 +175,14 @@ mouse_filter = 2
 text = "HP"
 horizontal_alignment = 2
 label_settings = SubResource("DebugText")
+
+[node name="Boosts" type="Label" parent="Hud/Items"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+horizontal_alignment = 2
+autowrap_mode = 2
+label_settings = SubResource("BoostText")
 
 [node name="Tabs" type="HBoxContainer" parent="Hud/Items"]
 layout_mode = 2

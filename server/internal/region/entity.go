@@ -107,6 +107,8 @@ type entity struct {
 	nextMake uint32
 	// Eating (food.go): the player can't eat again (or attack) before eatUntil.
 	eatUntil uint32
+	// boosts are the player's boosted skills (boost.go), at most one each, in the order they began.
+	boosts []boost
 	// The idle logout: the tick of the player's last intent, and whether they've been warned since.
 	lastInput  uint32
 	idleWarned bool
@@ -169,12 +171,13 @@ func (r *Region) alloc() *entity {
 func (r *Region) release(e *entity) {
 	idx := e.id.index()
 	*e = entity{
-		gen:  e.gen,
-		cell: -1,
-		out:  e.out[:0],
-		cum:  e.cum[:0],
-		path: proto.Path{Waypoints: e.path.Waypoints[:0]},
-		worn: e.worn[:0],
+		gen:    e.gen,
+		cell:   -1,
+		out:    e.out[:0],
+		cum:    e.cum[:0],
+		path:   proto.Path{Waypoints: e.path.Waypoints[:0]},
+		worn:   e.worn[:0],
+		boosts: e.boosts[:0],
 	}
 	r.free = append(r.free, idx)
 }

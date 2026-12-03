@@ -42,6 +42,8 @@ const (
 	ReasonMake
 	// ReasonEat: food eaten.
 	ReasonEat
+	// ReasonDrink: a potion drunk.
+	ReasonDrink
 )
 
 func (r Reason) String() string {
@@ -62,6 +64,8 @@ func (r Reason) String() string {
 		return "make"
 	case ReasonEat:
 		return "eat"
+	case ReasonDrink:
+		return "drink"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }
