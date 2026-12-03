@@ -100,6 +100,12 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 				return nil, err
 			}
 		}
+		if potions := c.PotionsMarkdown(skill); potions != "" {
+			start, end := potionMarkers(skill)
+			if err := gen(c.SkillPage(skill), start, end, potions); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := gen(WikiFoodPage, foodStart, foodEnd, c.FoodMarkdown()); err != nil {
 		return nil, err
@@ -286,6 +292,77 @@ func (c *Content) WeaponsMarkdown(skill string) string {
 	return b.String()
 }
 
+func potionMarkers(skill string) (start, end string) {
+	return "<!-- potion-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /potion-table -->"
+}
+
+// PotionsMarkdown is the table of potions a processing skill makes, for its wiki page: what each one
+// raises, by how much, and for how long, in recipe order. It's "" if the skill makes no potions.
+func (c *Content) PotionsMarkdown(skill string) string {
+	var b strings.Builder
+	seen := map[*item.Def]bool{}
+	for _, r := range c.Recipes.All() {
+		if r.SkillID != skill {
+			continue
+		}
+		for _, out := range r.Outputs {
+			d := out.Def
+			if seen[d] || d.Potion == nil {
+				continue
+			}
+			seen[d] = true
+			if b.Len() == 0 {
+				b.WriteString("| Potion | Raises | By | Lasts |\n|---|---|---|---|\n")
+			}
+			var skills []string
+			by := ""
+			for i, pb := range d.Potion.Boosts {
+				skills = append(skills, c.skillName(pb.Skill))
+				amount := boostWords(pb)
+				switch {
+				case i == 0:
+					by = amount
+				case amount != by:
+					by += "; " + amount // different boosts per skill: list each
+				}
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", d.Name, strings.Join(skills, " and "), by, duration(d.Potion.DurationMs))
+		}
+	}
+	return b.String()
+}
+
+// boostWords says how much a boost raises a level: "2 + 10% of your level".
+func boostWords(pb item.PotionBoost) string {
+	switch {
+	case pb.Pct == 0:
+		return strconv.Itoa(pb.Levels)
+	case pb.Levels == 0:
+		return fmt.Sprintf("%d%% of your level", pb.Pct)
+	}
+	return fmt.Sprintf("%d + %d%% of your level", pb.Levels, pb.Pct)
+}
+
+// duration is a time for the wiki: "5 minutes", "90 seconds", "1 minute 30 seconds".
+func duration(ms int) string {
+	secs := ms / 1000
+	plural := func(n int, unit string) string {
+		if n == 1 {
+			return "1 " + unit
+		}
+		return strconv.Itoa(n) + " " + unit + "s"
+	}
+	switch m, s := secs/60, secs%60; {
+	case m == 0:
+		return plural(s, "second")
+	case s == 0:
+		return plural(m, "minute")
+	default:
+		return plural(m, "minute") + " " + plural(s, "second")
+	}
+}
+
 // skillName is a skill's display name ("Strength"), or its id if it has none.
 func (c *Content) skillName(id string) string {
 	for _, s := range c.Skills {
@@ -336,7 +413,7 @@ func gatheringMarkers(skill string) (start, end string) {
 }
 
 // GatheringMarkdown is a gathering skill's tables for the wiki: where to gather (each node's level,
-// XP and finds) and the tools (level and speed).
+// XP and finds) and the tools (level and speed), if it has any: herbs are picked by hand.
 func (c *Content) GatheringMarkdown(skill string) string {
 	var b strings.Builder
 	b.WriteString("| Where | Level | XP | You get |\n|---|---|---|---|\n")
@@ -361,10 +438,15 @@ func (c *Content) GatheringMarkdown(skill string) string {
 		}
 		fmt.Fprintf(&b, "| %s | %d | %d | %s |\n", n.Name, n.Level, n.XP, strings.Join(gets, ", "))
 	}
-	b.WriteString("\n| Tool | Level | Speed |\n|---|---|---|\n")
+	tools := false
 	for _, d := range c.Items.All() {
 		if d.Tool == nil || d.Tool.Skill != skill {
 			continue
+		}
+		if !tools {
+			// Skills gathered by hand (Herbology) have no tools, and no table.
+			b.WriteString("\n| Tool | Level | Speed |\n|---|---|---|\n")
+			tools = true
 		}
 		speed := "Normal"
 		if p := d.Tool.SpeedPct; p != 100 {

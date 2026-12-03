@@ -97,11 +97,11 @@ type Node struct {
 	BaseBP, PerLevelBP, MaxBP int
 	MinToolTier               int
 	// NoTool: it's gathered by hand (its file names no tool).
-	NoTool bool
-	Gives                     []Give
-	TotalWeight               int
-	YieldMin, YieldMax        int
-	RespawnMs                 int
+	NoTool             bool
+	Gives              []Give
+	TotalWeight        int
+	YieldMin, YieldMax int
+	RespawnMs          int
 }
 
 // Give is one thing a success can give.

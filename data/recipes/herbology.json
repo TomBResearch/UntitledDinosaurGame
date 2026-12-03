@@ -1,0 +1,34 @@
+{
+  "about": "Herbology recipes: tonics brewed at a brewing pot (docs/design/herbology.md). A recipe is made at a station (data/stations.json) by a player with at least level in the file's skill. Each action takes action_ms and uses up inputs: a herb and a secondary item. It gives outputs and xp. Brewing never fails (the owner, 2026-12-03), so no recipe has a fail block. What a tonic does when drunk is its potion block in data/items.json.",
+  "skill": "herbology",
+  "action": "Brew",
+  "recipes": [
+    {
+      "id": "strength_tonic",
+      "station": "brewing_pot",
+      "level": 1,
+      "xp": 25,
+      "action_ms": 2400,
+      "inputs": [{ "item": "horsetail", "qty": 1 }, { "item": "small_tooth", "qty": 1 }],
+      "outputs": [{ "item": "strength_tonic", "qty": 1 }]
+    },
+    {
+      "id": "defence_tonic",
+      "station": "brewing_pot",
+      "level": 10,
+      "xp": 45,
+      "action_ms": 2400,
+      "inputs": [{ "item": "ginkgo_leaf", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "defence_tonic", "qty": 1 }]
+    },
+    {
+      "id": "battle_tonic",
+      "station": "brewing_pot",
+      "level": 25,
+      "xp": 80,
+      "action_ms": 2400,
+      "inputs": [{ "item": "magnolia_flower", "qty": 1 }, { "item": "fossil_fragment", "qty": 1 }],
+      "outputs": [{ "item": "battle_tonic", "qty": 1 }]
+    }
+  ]
+}
