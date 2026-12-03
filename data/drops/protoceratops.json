@@ -1,0 +1,15 @@
+{
+  "id": "protoceratops",
+  "always": [
+    { "item": "bones", "qty": 1 },
+    { "item": "protoceratops_hide", "qty": 1 }
+  ],
+  "rolls": 1,
+  "out_of": 100,
+  "table": [
+    { "item": "shells", "qty": [2, 8], "weight": 35 },
+    { "item": "small_tooth", "qty": 1, "weight": 15 },
+    { "item": "flint", "qty": 1, "weight": 10 },
+    { "nothing": true, "weight": 40 }
+  ]
+}

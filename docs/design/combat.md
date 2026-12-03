@@ -55,12 +55,25 @@ The formulas and numbers are in `data/combat.json`, which is server-only ([ADR 0
 | Regeneration | 1 HP every 6 s, from 10 s after your last attack or the last attack on you |
 | Small raptor | 30 HP, attack level 2 (max hit 6, slash, every 2.4 s), Defence 1, walks 2 m/s, runs 4 m/s, wanders 6 m every 4–12 s, leash 14 m, respawns after 30 s, drops bones plus one roll on its drop table, with a 1/100 Razor-sharp tooth ([items-and-bank.md](items-and-bank.md#drops-and-ground-items)) |
 
+| Protoceratops | 40 HP, attack level 2 (max hit 7, crush, every 3.0 s), Defence 2, walks 1.5 m/s, runs 3 m/s, wanders 5 m every 5–15 s, leash 12 m, respawns after 40 s, drops bones and a Protoceratops hide plus one roll on its drop table, with no rare drop ([below](#the-protoceratops-owner-2026-12-03)) |
+
 With these, a new character with the club kills a raptor in about 20–30 s and loses about 15–20 HP doing it, so a few fights in a row need food (Cooking, M3) or a death. The first kill takes Strength to level 2.
 
 ## Regeneration and auto-retaliate (owner, 2026-12-02)
 
 - **HP regenerates slowly out of combat** (C5): once 10 s have passed since you last attacked or were attacked (a miss counts), a hurt player gets 1 HP back every 6 s (`data/combat.json` `regen`: `hp`, `every_ms`, `after_combat_ms`). That's about 10 HP a minute, so food still matters in a fight but walking around heals you slowly. The dead don't regenerate. Creatures don't either: they heal fully when they go home.
 - **Auto-retaliate is on by default** (C6), with a toggle in the combat panel. If you're idle (standing still, not fighting, gathering, cooking, walking up to something or banking) and something attacks you, you attack it back. If you're busy, nothing changes. The setting is saved with the character.
+
+## The Protoceratops (owner, 2026-12-03)
+
+M4's hide creature. It's where Protoceratops hides come from, for Crafting's hide armour at a Workbench (later in M4). Proposed in the M4 Protoceratops task and approved by the owner as proposed:
+- **A sheep-sized, frilled herbivore** that grazes in a small herd: one spawn site with four, sharing a home, in the greybox a walk north of the player spawn (away from the raptors).
+- **Passive, like the raptor:** it fights back only when attacked, chases to its 12 m leash, then walks home and heals. **No herd defence:** only the one you hit fights back; the rest keep grazing.
+- **A little tougher, but slower:** combat level 8 (2 + 2 + 4) against the raptor's 6, with 40 HP, Defence 2 and fewer, heavier hits (max hit 7 every 3.0 s, about the raptor's damage per second). It walks at 1.5 m/s and runs at 3 m/s, so a player outruns it. All of this is data in `data/creatures/protoceratops.json`; its AI is the raptor's.
+- **Drops:** bones and a **Protoceratops hide** always, then one roll out of 100: Shells 2–8 (35), Small tooth (15), Flint (10), nothing (40). **No rare drop.**
+- **Look:** a greybox `protoceratops` shape (a low, wide body on four stubby legs, a beaked head and a frill tilted back), in dusty tan `#a08c6c`.
+
+With these, a new character with the club needs about 30–40 s a kill and loses about 15–20 HP.
 
 ## Abilities (keys 1–4)
 

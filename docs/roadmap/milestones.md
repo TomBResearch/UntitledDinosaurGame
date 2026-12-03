@@ -70,6 +70,10 @@ Melee (Strength), equipment bonuses and requirements, creature AI (small raptor)
 
 Crafting, Weapon-Crafting and Herbology (potions), stations, "make X", recipe data, wiki pages generated for recipes.
 
+| Task | Notes |
+|---|---|
+| The Protoceratops **(in review)** | M4's hide creature (owner, 2026-12-03): a passive, sheep-sized grazer in a herd of four in the greybox, a little tougher and slower than the raptor (level 8, 40 HP, every 3.0 s), only the one you hit fights back, and it always drops bones and a Protoceratops hide for Crafting's hide armour ([combat.md](../design/combat.md#the-protoceratops-owner-2026-12-03)). |
+
 ## M5: Abilities, Ranged and Voodoo
 
 Abilities 1–4 with gear modifiers, ground telegraphs, the first mini-boss with dodgeable attacks, Ranged (slingshot and ammo) and Voodoo (staffs, runes or totems, to be decided).
