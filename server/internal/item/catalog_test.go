@@ -80,9 +80,9 @@ func TestCatalogRefusesBadItems(t *testing.T) {
 			f.Items[4].Equip.Weapon = &WeaponFile{Style: "ranged", AttackSpeedMs: 2400, RangeM: 10, AmmoTier: 1}
 			f.Items[7].Ammo.Tier, f.Items[8].Ammo.Tier = 2, 3
 		},
-		"melee: a range": func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 2400, RangeM: 2} },
-		"bonus: too big":         func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Strength: ClassBonusFile{Melee: MaxBonus + 1}} },
-		"bonus: too small":       func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Defence: ClassBonusFile{Voodoo: MinBonus - 1}} },
+		"melee: a range":   func(f *File) { f.Items[3].Equip.Weapon = &WeaponFile{Style: "crush", AttackSpeedMs: 2400, RangeM: 2} },
+		"bonus: too big":   func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Strength: ClassBonusFile{Melee: MaxBonus + 1}} },
+		"bonus: too small": func(f *File) { f.Items[3].Equip.Bonuses = &BonusesFile{Defence: ClassBonusFile{Voodoo: MinBonus - 1}} },
 		"top-up: from 2": func(f *File) {
 			f.Start.TopUps = []TopUpFile{{Version: 2, Inventory: []StackFile{{Item: "club", Qty: 1}}}}
 		},

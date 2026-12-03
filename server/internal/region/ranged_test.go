@@ -376,4 +376,3 @@ func TestRangedNeedsLineOfSight(t *testing.T) {
 		t.Fatal("still walking after firing")
 	}
 }
-
