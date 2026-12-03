@@ -1961,6 +1961,13 @@ kind = 1
 creature_id = "small_raptor"
 count = 3
 
+[node name="Protoceratops" type="Marker3D" parent="Markers" unique_id=1873402516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.27, -22)
+script = ExtResource("2_bpcpa")
+kind = 1
+creature_id = "protoceratops"
+count = 4
+
 [node name="ResourceNodes" type="Node3D" parent="Markers" unique_id=1138582292]
 
 [node name="FernTree1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=244071427]

@@ -14,7 +14,7 @@ Not every dinosaur is friendly, and some of them are dinner. Fighting trains you
 - **Your weapon sets how often you swing.** The Bone club swings every 2.4 seconds. You can fight with bare hands too, but a weapon helps.
 - **Every swing can miss.** Your Strength level and your gear's accuracy decide how often you land a hit; the creature's Defence decides how often it dodges. Each hit does anything from nothing up to your best hit, which rises with Strength and your gear's strength bonus.
 - **Numbers over heads** show each hit: red for damage, blue for a miss (or a hit that did nothing). A health bar appears over anyone who's hurt.
-- **Creatures fight back.** Some creatures leave you alone until you attack them, like the [small raptor](small-raptor.md). Run far enough and they give up, go home and heal.
+- **Creatures fight back.** Some creatures leave you alone until you attack them, like the [small raptor](small-raptor.md) and the [protoceratops](protoceratops.md). Run far enough and they give up, go home and heal.
 
 ## Stances
 

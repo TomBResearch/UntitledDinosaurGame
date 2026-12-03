@@ -114,6 +114,29 @@ func test_a_creature_view_has_a_label_a_bar_and_a_click_shape() -> void:
 	assert_almost_eq((body.get_node("Model") as Node3D).rotation.z, PI / 2.0, 0.001)
 
 
+func test_a_protoceratops_is_drawn_as_its_own_shape() -> void:
+	var c := CreatureCatalog.shared()
+	assert_eq(c.shape_of("protoceratops"), "protoceratops")
+	assert_eq(c.label_of("protoceratops"), "Protoceratops (level 8)")
+	var m := _raptor_enter(RAPTOR, Vector3i.ZERO)
+	m.type_id = "protoceratops"
+	m.combat_level = 8
+	var v := CreatureView.new()
+	v.setup(m, 20, c)
+	add_child_autofree(v)
+	var model: Node3D = v.get_node("Model")
+	for part: String in ["Body", "Head", "Beak", "Frill", "LegFrontLeft", "LegBackRight"]:
+		assert_true(model.has_node(part), "a protoceratops has a %s" % part)
+	assert_false(model.has_node("Neck"), "and no raptor neck")
+	assert_eq(v.label_text(), "Protoceratops (level 8)")
+	# Lower than a raptor, so its name sits lower; the raptor keeps its old look.
+	var raptor := CreatureView.new()
+	raptor.setup(_raptor_enter(RAPTOR + 1, Vector3i.ZERO), 20, c)
+	add_child_autofree(raptor)
+	assert_true((raptor.get_node("Model") as Node3D).has_node("Neck"))
+	assert_lt((v.get_node("Name") as Node3D).position.y, (raptor.get_node("Name") as Node3D).position.y)
+
+
 func test_hp_bars_and_hit_splats() -> void:
 	var bar := HpBar.new()
 	add_child_autofree(bar)

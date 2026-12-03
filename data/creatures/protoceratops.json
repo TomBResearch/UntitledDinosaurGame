@@ -1,0 +1,35 @@
+{
+  "id": "protoceratops",
+  "name": "Protoceratops",
+  "examine": "A sheep-sized grazer with a bony frill and a beak like a parrot's. Leave it alone and it leaves you alone.",
+  "hitpoints": 40,
+  "attack": {
+    "level": 2,
+    "accuracy": 0,
+    "max_hit": 7,
+    "style": "crush",
+    "speed_ms": 3000
+  },
+  "defence": {
+    "level": 2,
+    "melee": 0,
+    "ranged": 0,
+    "voodoo": 0
+  },
+  "walk_speed_m_s": 1.5,
+  "run_speed_m_s": 3.0,
+  "wander": {
+    "radius_m": 5,
+    "min_ms": 5000,
+    "max_ms": 15000
+  },
+  "leash_m": 12,
+  "respawn_ms": 40000,
+  "xp_pct": 100,
+  "drops": "protoceratops",
+  "model": {
+    "shape": "protoceratops",
+    "colour": "#a08c6c",
+    "scale": 1.0
+  }
+}

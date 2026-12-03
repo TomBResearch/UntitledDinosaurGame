@@ -1,7 +1,7 @@
 ---
 title: Untitled Dinosaur Game wiki
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Untitled Dinosaur Game wiki
@@ -23,6 +23,7 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Worlds and Premium](worlds-and-premium.md): picking a world, and what Premium means
 - [Combat](combat.md): fighting, stances, Hitpoints and combat level
 - [Small raptor](small-raptor.md): the first creature to fight
+- [Protoceratops](protoceratops.md): a grazing herd, and where hides come from
 - [Dying](dying.md): what happens when a dinosaur wins
 - [Inventory and equipment](inventory-and-equipment.md): carrying, wearing and examining items
 - [The bank](bank.md): keeping your stuff safe

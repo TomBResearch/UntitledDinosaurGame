@@ -48,30 +48,36 @@ func (h *harness) wieldClub(s SessionID) {
 	}
 }
 
-// raptors are the live creatures, in slot order.
-func (h *harness) raptors() []*entity {
+// creatures are the live creatures of one type, in slot order.
+func (h *harness) creatures(typeID string) []*entity {
 	var out []*entity
 	for i := range h.r.ents {
-		if e := &h.r.ents[i]; e.id != 0 && e.creature != nil && !e.dead {
+		if e := &h.r.ents[i]; e.id != 0 && e.creature != nil && !e.dead && e.typeID == typeID {
 			out = append(out, e)
 		}
 	}
 	return out
 }
 
+// raptors are the live small raptors, in slot order.
+func (h *harness) raptors() []*entity { return h.creatures("small_raptor") }
+
 // besideRaptor puts player s 3 m from a raptor that's standing still, and returns the raptor's id.
-func (h *harness) besideRaptor(s SessionID) EntityID {
+func (h *harness) besideRaptor(s SessionID) EntityID { return h.beside(s, "small_raptor") }
+
+// beside puts player s 3 m from a creature of this type that's standing still, and returns its id.
+func (h *harness) beside(s SessionID, typeID string) EntityID {
 	h.t.Helper()
 	for range 40 * h.hz {
-		for _, rap := range h.raptors() {
-			if !rap.moving {
-				h.place(s, h.ground(rap.pos.X+3, rap.pos.Z))
-				return rap.id
+		for _, c := range h.creatures(typeID) {
+			if !c.moving {
+				h.place(s, h.ground(c.pos.X+3, c.pos.Z))
+				return c.id
 			}
 		}
 		h.r.Step()
 	}
-	h.t.Fatal("no raptor stood still")
+	h.t.Fatalf("no %s stood still", typeID)
 	return 0
 }
 
@@ -119,7 +125,7 @@ func TestRaptorsSpawnAndWanderNearHome(t *testing.T) {
 	h.r.grid.insert(h.r, h.entity(1))
 	seen := 0
 	for _, m := range all[*proto.EntityEnter](cl.take()) {
-		if m.Kind == proto.EntityKindCreature {
+		if m.Kind == proto.EntityKindCreature && m.TypeID != "protoceratops" { // the herd may be in view too
 			seen++
 			if m.TypeID != "small_raptor" || m.Name != "Small raptor" || m.CombatLevel != 6 || m.HP != 255 || m.Dead {
 				t.Fatalf("raptor entity_enter %+v", m)

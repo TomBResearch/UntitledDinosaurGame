@@ -27,7 +27,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `chunks/chunk_<x>_<z>.tscn` | 64 m terrain and props. The client streams these. *(Comes with the real chunk streaming, after the M0 spike ([ADR 0013](../decisions/0013-region-streaming-web-threads.md)); `test_greybox` is a single scene for now. Keep chunks light: one `MultiMeshInstance3D` per repeated prop mesh, shared meshes and materials in their own files.)* |
 | `region.tscn` | Authoring root: instances every chunk, plus the nodes below |
 | `NavigationRegion3D` (exactly one) | Baked navmesh. Agent radius 0.4 m, height 1.8 m, max climb 0.4 m, max slope 40°; cell size and height 0.2 m (the project's navigation map uses the same). Parse **static colliders** only. |
-| `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40). |
+| `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40) and its Protoceratops herd at (-16, -22). |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
 | `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. A fishing spot goes on the water just off the bank (about 0.8 m from the water's edge, at the water's height): players walk to the nearest bank and fish from within 2 m. |
 | Station markers (`StationMarker`: `CampFire`, the knapping stone, the `brewing_pot.tscn` Brewing pot) | A station, named by its `station_id` from `data/stations.json`. The camp fire is a cooking station. Instance `client/regions/markers/camp_fire.tscn` (the greybox fire, a light and a click shape on the node click layer) on the ground, under `Markers`, not under `NavigationRegion3D`: it doesn't block walking. Players walk to 1.2 m from it to cook. Exported as `camp_fires`, numbered in scene-tree order; `station_use` names one by that number. Put them where players rest: the combat task puts respawn points near them. |
@@ -188,7 +188,7 @@ A creature, `data/creatures/<id>.json` (one per file, named after its id; the fi
 }
 ```
 
-`drops` names the creature's drop table in `data/drops/` (leave it out for a creature that drops nothing). The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
+`model.shape` is one the client draws: `raptor` or `protoceratops` (`creatureShapes` in `server/internal/combat/creature.go`, `CreatureView._parts_of` on the client). `drops` names the creature's drop table in `data/drops/` (leave it out for a creature that drops nothing). The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
 
 ### Drop tables
 
