@@ -37,6 +37,34 @@ const STATION_EXAMINE := 1
 ## A creature menu entry: attack it (what a left click does), or examine it.
 const CREATURE_ATTACK := 0
 const CREATURE_EXAMINE := 1
+## The hover label looks again this often while the mouse is still, since things walk under it.
+const HOVER_REFRESH_S := 0.15
+
+## What a left click does to what's under the mouse (left_click_action). The hover label's words
+## come from the same answer (left_click_label), so they can't disagree.
+enum LeftClick {
+	WALK, ## plain ground: walk there (no hover label)
+	ATTACK, ## a creature
+	TAKE, ## an item on the ground
+	GATHER, ## a resource node
+	USE_STATION, ## a station, with nothing in hand
+	OPEN_BANK, ## a Stash Cave
+	USE_ITEM_ON_STATION, ## a station, after Use on an item
+	USE_ITEM_ON_OTHER, ## anything else you can click, after Use: "Nothing interesting happens."
+}
+
+
+## What's under a point on the screen, sorted into what the game knows about. Empty fields (0, -1,
+## null) are things it isn't.
+class Picked:
+	extends RefCounted
+	var point := Vector3.ZERO
+	var creature: int = 0
+	var node: int = 0
+	var ground_item: GroundItemView = null
+	var station_kind: int = -1
+	var station: int = -1
+	var bank: int = -1
 
 var options: LaunchOptions = null
 var net: NetClient = null
@@ -84,6 +112,17 @@ var _menu_creature: int = 0
 ## Your HP and maximum, as the server last said.
 var hp: int = 0
 var max_hp: int = 0
+## The label by the mouse saying what a left click would do.
+var hover_label := HoverLabel.new()
+## The mouse, as the hover label last heard: where, whether it's over the world (not a panel, and
+## not a touch), and whether it moved since the last look.
+var _hover_at := Vector2.ZERO
+var _hover_in_world := false
+var _hover_moved := false
+var _hover_timer: float = 0.0
+var _hover_camera := Transform3D()
+## How many times the hover label has raycast (tests check it doesn't every frame).
+var hover_looks: int = 0
 
 @onready var _entities: EntityManager = $Entities
 @onready var _ground: GroundItems = $GroundItems
@@ -165,6 +204,8 @@ func _ready() -> void:
 	$Hud.add_child(_use_label)
 	_creature_menu.id_pressed.connect(func(id: int) -> void: choose_creature_option(_menu_creature, id))
 	$Hud.add_child(_creature_menu)
+	hover_label.name = "HoverLabel"
+	$Hud.add_child(hover_label)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -442,7 +483,34 @@ func _on_tab_toggled(on: bool, tab: Button) -> void:
 	_combat_panel.visible = _combat_tab.button_pressed
 
 
+## Every mouse motion comes here first: until _unhandled_input hears it too, the mouse is taken to
+## be over a panel. A touch has no hover, so it hides the label.
+func _input(event: InputEvent) -> void:
+	var motion := event as InputEventMouseMotion
+	if motion != null:
+		_hover_at = motion.position
+		_hover_in_world = false
+		_hover_moved = motion.device != InputEvent.DEVICE_ID_EMULATION
+		if not _hover_moved:
+			hover_label.hide_label()
+	elif event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_hover_in_world = false
+		_hover_moved = false
+		hover_label.hide_label()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_hover_in_world = false
+		hover_label.hide_label()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	var motion := event as InputEventMouseMotion
+	if motion != null:
+		# No panel took it, so the mouse is over the world (a touch never counts).
+		_hover_in_world = motion.device != InputEvent.DEVICE_ID_EMULATION
+		return
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed:
 		return
@@ -453,65 +521,170 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	make_dialog.close_dialog()
-	var hit := _pick(button.position)
-	if hit.is_empty():
+	hover_label.hide_label()
+	_hover_moved = true # look again next frame: the click may have changed what's there
+	var p := pick(button.position)
+	if p == null:
 		cancel_use()
 		return
+	if button.button_index == MOUSE_BUTTON_LEFT:
+		left_click(p)
+		get_viewport().set_input_as_handled()
+		return
+	# A right click after Use cancels it; otherwise it opens the menu of what was clicked.
+	if use_item != "":
+		cancel_use()
+	elif p.station >= 0:
+		open_station_menu(p.station_kind, p.station, button.position)
+	elif p.creature != 0:
+		open_creature_menu(p.creature, button.position)
+	elif p.ground_item != null:
+		open_ground_menu(p.ground_item, button.position)
+	elif p.node != 0:
+		open_node_menu(p.node, button.position)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## What's under a screen point, or null if the ray hits nothing.
+func pick(screen_point: Vector2) -> Picked:
+	var hit := _pick(screen_point)
+	if hit.is_empty():
+		return null
 	var collider: Object = hit["collider"]
-	var point: Vector3 = hit["position"]
-	var ground_item := GroundItems.from_collider(collider)
-	var node := ResourceNodeView.entity_of(collider)
-	var creature := 0
+	var p := Picked.new()
+	p.point = hit["position"]
+	p.ground_item = GroundItems.from_collider(collider)
+	p.node = ResourceNodeView.entity_of(collider)
 	if CreatureView.is_creature(collider):
-		creature = node
-		node = 0
+		p.creature = p.node
+		p.node = 0
 	var station := _station_of(collider)
 	var kind := RecipeCatalog.shared().kind_of(station.station_id) if station != null else -1
-	var at_station := station.index_in(_region) if kind >= 0 else -1
+	if kind >= 0:
+		p.station_kind = kind
+		p.station = station.index_in(_region)
+	p.bank = _bank_index(collider)
+	return p
+
+
+## What a left click on p does now (after Use on an item, it uses that item on p).
+func left_click_action(p: Picked) -> LeftClick:
 	if use_item != "":
-		# The click after Use: use the item on what was clicked. Only a station takes anything yet;
-		# the ground just walks there, and a right click cancels.
-		var slot := use_slot
-		var used := use_item
-		cancel_use()
-		if button.button_index == MOUSE_BUTTON_RIGHT:
-			get_viewport().set_input_as_handled()
-			return
-		if at_station >= 0:
-			use_station(kind, at_station, point, slot, used)
-			get_viewport().set_input_as_handled()
-			return
-		if creature != 0 or node != 0 or ground_item != null or _bank_index(collider) >= 0:
+		if p.station >= 0:
+			return LeftClick.USE_ITEM_ON_STATION
+		if p.creature != 0 or p.node != 0 or p.ground_item != null or p.bank >= 0:
+			return LeftClick.USE_ITEM_ON_OTHER
+		return LeftClick.WALK
+	if p.creature != 0:
+		return LeftClick.ATTACK
+	if p.ground_item != null:
+		return LeftClick.TAKE
+	if p.node != 0:
+		return LeftClick.GATHER
+	if p.station >= 0:
+		return LeftClick.USE_STATION
+	if p.bank >= 0:
+		return LeftClick.OPEN_BANK
+	return LeftClick.WALK
+
+
+## The words for what a left click on p does: the first option of its right-click menu ("Chop Fern
+## tree", "Attack Small raptor (level 6)"), or "Use Bones on Workbench" after Use. "" for plain
+## ground, or something that has gone out of view.
+func left_click_label(p: Picked) -> String:
+	var action := left_click_action(p)
+	match action:
+		LeftClick.ATTACK:
+			var c := _entities.creature_view(p.creature)
+			return CreatureCatalog.shared().menu_labels(c.creature_id)[0] if c != null else ""
+		LeftClick.TAKE:
+			return ground_menu_labels(p.ground_item)[0] if is_instance_valid(p.ground_item) else ""
+		LeftClick.GATHER:
+			var n := _entities.node_view(p.node)
+			return NodeCatalog.shared().menu_labels(n.node_id)[0] if n != null else ""
+		LeftClick.USE_STATION:
+			return RecipeCatalog.shared().station_menu_labels(p.station_kind)[0]
+		LeftClick.OPEN_BANK:
+			return "Use %s" % BankMarker.NAME
+		LeftClick.USE_ITEM_ON_STATION, LeftClick.USE_ITEM_ON_OTHER:
+			var target := _name_of(p)
+			if target == "":
+				return ""
+			return "Use %s on %s" % [ItemCatalog.shared().name_of(use_item), target]
+	return ""
+
+
+## The plain name of what p is ("Small raptor", "Workbench"), or "".
+func _name_of(p: Picked) -> String:
+	if p.station >= 0:
+		return RecipeCatalog.shared().station_name(p.station_kind)
+	if p.creature != 0:
+		var c := _entities.creature_view(p.creature)
+		return CreatureCatalog.shared().name_of(c.creature_id) if c != null else ""
+	if p.ground_item != null:
+		return ItemCatalog.shared().name_of(p.ground_item.item_id) if is_instance_valid(p.ground_item) else ""
+	if p.node != 0:
+		var n := _entities.node_view(p.node)
+		return NodeCatalog.shared().name_of(n.node_id) if n != null else ""
+	if p.bank >= 0:
+		return BankMarker.NAME
+	return ""
+
+
+## Does what a left click on p does (left_click_action says what).
+func left_click(p: Picked) -> void:
+	var slot := use_slot
+	var used := use_item
+	var action := left_click_action(p)
+	cancel_use()
+	match action:
+		LeftClick.ATTACK:
+			choose_creature_option(p.creature, CREATURE_ATTACK)
+		LeftClick.TAKE:
+			take_ground_item(p.ground_item)
+		LeftClick.GATHER:
+			choose_node_option(p.node, NODE_GATHER)
+		LeftClick.USE_STATION:
+			use_station(p.station_kind, p.station, p.point)
+		LeftClick.OPEN_BANK:
+			use_bank(p.bank, p.point)
+		LeftClick.USE_ITEM_ON_STATION:
+			use_station(p.station_kind, p.station, p.point, slot, used)
+		LeftClick.USE_ITEM_ON_OTHER:
 			_chat.add_info("Nothing interesting happens.")
-			get_viewport().set_input_as_handled()
-			return
-	if button.button_index == MOUSE_BUTTON_RIGHT:
-		if at_station >= 0:
-			open_station_menu(kind, at_station, button.position)
-			get_viewport().set_input_as_handled()
-		elif creature != 0:
-			open_creature_menu(creature, button.position)
-			get_viewport().set_input_as_handled()
-		elif ground_item != null:
-			open_ground_menu(ground_item, button.position)
-			get_viewport().set_input_as_handled()
-		elif node != 0:
-			open_node_menu(node, button.position)
-			get_viewport().set_input_as_handled()
+		_:
+			click_ground(p.point)
+
+
+## What the hover label says for p: "" (hidden) when there's nothing to left-click, or while a
+## right-click menu or the make-X dialogue is open.
+func hover_text(p: Picked) -> String:
+	if p == null or make_dialog.visible or ContextMenu.any_open(get_tree()):
+		return ""
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return ""
+	return left_click_label(p)
+
+
+## Keeps the hover label up to date: one raycast at most per frame, and only when the mouse moved,
+## the camera moved, or HOVER_REFRESH_S has passed (something may have walked under it).
+func _update_hover(delta: float) -> void:
+	var in_world := net != null and net.state == NetClient.State.IN_WORLD
+	if not in_world or not _hover_in_world or make_dialog.visible or ContextMenu.any_open(get_tree()):
+		hover_label.hide_label()
 		return
-	if creature != 0:
-		choose_creature_option(creature, CREATURE_ATTACK)
-	elif ground_item != null:
-		take_ground_item(ground_item)
-	elif node != 0:
-		choose_node_option(node, NODE_GATHER)
-	elif at_station >= 0:
-		use_station(kind, at_station, point)
-	elif _bank_index(collider) >= 0:
-		use_bank(_bank_index(collider), point)
-	else:
-		click_ground(point)
-	get_viewport().set_input_as_handled()
+	_hover_timer -= delta
+	var cam := _camera.camera.global_transform
+	if not _hover_moved and _hover_timer > 0.0 and cam == _hover_camera:
+		hover_label.follow(_hover_at)
+		return
+	_hover_moved = false
+	_hover_timer = HOVER_REFRESH_S
+	_hover_camera = cam
+	hover_looks += 1
+	hover_label.show_text(hover_text(pick(_hover_at)), _hover_at)
 
 
 ## Raycasts from the camera through a screen point: the hit (position, collider), or {}.
@@ -841,6 +1014,7 @@ func click_ground(point: Vector3) -> void:
 func _process(delta: float) -> void:
 	_run_time += delta
 	_update_debug()
+	_update_hover(delta)
 	if _boosts_label.visible:
 		_draw_boosts() # the time left counts down
 	if options == null:

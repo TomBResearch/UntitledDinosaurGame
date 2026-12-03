@@ -6,6 +6,9 @@ extends Marker3D
 ## (docs/architecture/content-pipeline.md); the server and the client both number them in
 ## scene-tree order, which is how bank_open names one.
 
+## What players call a bank (the hover label says "Use Stash Cave").
+const NAME := "Stash Cave"
+
 
 ## Every bank under root, in the order the exporter writes them (depth first, tree order).
 static func all_in(root: Node) -> Array[BankMarker]:

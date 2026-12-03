@@ -76,6 +76,7 @@ With a platform session, `main.gd`'s `_on_signed_in()` goes: character list → 
 |---|---|
 | Left click on ground | `move_to` |
 | Left click on an entity | Its default option (attack a creature, chop a tree, talk to an NPC, take an item) |
+| Hover over an entity | A [hover label](#hover-label) by the mouse says what a left click would do |
 | Right click | Context menu of every option, like RuneScape (see [right-click menus](#right-click-menus)) |
 | Keys 1–4 | Abilities: 1 Dash/Dodge, 2 (to be decided), 3 Defensive, 4 Weapon special |
 | Middle drag | Orbit the camera (third person, following you). Right click is kept for the context menu. |
@@ -93,6 +94,17 @@ Every right-click menu (ground items, nodes, stations and creatures in the game 
 - **Is touch-safe:** mouse motions that Godot makes up from touches (`InputEvent.DEVICE_ID_EMULATION`) never close it, since a touch screen has no hover. It still closes on a tap outside or Escape, as any popup does.
 - **Swallows the click that closes it:** Godot passes a click outside an open popup on to `_unhandled_input` in the same frame as it closes the popup, so the game screen ignores a left click while any `ContextMenu` is open or closed during that frame (`ContextMenu.any_open`). The click closes the menu and doesn't walk, attack or take. Right clicks are handled as before. GUI controls (inventory slots, buttons) still get a click that closes a menu.
 - **Tests** (`tests/test_context_menu.gd`): staying open near the menu, closing off it without picking anything (directly and through Godot's input routing), touches never closing it, every right-click menu being a `ContextMenu`, and the closing click not reaching the world.
+
+### Hover label
+
+A small label (`HoverLabel`, `ui/hover_label/`, added to `Hud` by the game screen) follows the mouse and says what a left click would do: "Chop Fern tree", "Attack Small raptor (level 6)", "Take Shells", "Craft Workbench", "Use Stash Cave", and after Use on an item, "Use Bones on Workbench". Nothing is sent to the server.
+
+- **One answer for the click and the label:** `GameScreen.pick` sorts what's under a screen point into a `Picked` (creature, node, ground item, station, bank, point). `left_click_action` decides what a left click on it does (a `LeftClick`), and both `left_click` (which sends the intent) and `left_click_label` (the words) go by it. The words are the first entry of that thing's right-click menu, from the same catalog function. A bank has no menu, so its words are "Use " + `BankMarker.NAME`.
+- **When it shows:** only over the world. Every mouse motion reaches `_input` first, and only reaches `_unhandled_input` if no panel took it, so the label hides over panels (controls that stop the mouse). It also hides over plain ground (a left click just walks), when the mouse leaves the window, and while a right-click menu or the make-X dialogue is open.
+- **Placement:** 16 px right of and 20 px below the pointer (`HoverLabel.OFFSET`), flipped to the left or above it near the right or bottom edge, so it stays on screen. It never takes clicks (`MOUSE_FILTER_IGNORE`).
+- **Cost:** at most one raycast a frame, and only when the mouse moved, the camera moved, or `HOVER_REFRESH_S` (0.15 s) has passed with the mouse still, since things walk under it. Otherwise it only moves the label (`hover_looks` counts the raycasts for tests).
+- **Touch:** mouse motion made up from touches, and screen touches and drags, hide it and never count as hovering.
+- **Tests** (`tests/test_hover_label.gd`): the words match each menu's first entry, and after Use; a left click sends what the label says; hidden with a menu or the dialogue open, over panels and for touches; raycasts only when something may have changed; placement near the edges.
 
 ## Client core (M0)
 

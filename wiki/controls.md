@@ -23,6 +23,7 @@ You play with the mouse, and the keyboard for chat.
 | Eat | Left-click cooked food in your inventory ([Cooking](cooking.md#eating)) |
 | Use an item | Left-click it in your inventory or equipment, or right-click it for every option ([Inventory and equipment](inventory-and-equipment.md)) |
 | Move an item | Drag it to another space in your inventory |
+| See what a click will do | Point at something: a small label by the mouse says what a left click does, like **Chop Fern tree** or **Attack Small raptor** |
 | Close a right-click menu | Move the mouse off it, or click anywhere else. Clicking elsewhere only closes the menu: you don't walk there. |
 
 Your character finds its own way around rocks and up slopes, and walks at the same pace for everyone, so other players see you exactly where you are.
