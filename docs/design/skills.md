@@ -37,11 +37,11 @@ Accepted as proposed by the owner on 2026-12-02 (M4 added trees and rocks and mo
 
 | Skill | Nodes (level needed) | What they give | Tools (level, speed) |
 |---|---|---|---|
-| Lumberjacking | Fern tree (1), Hardwood tree (15; 10 from M4) | Logs, Hardwood logs | Flint axe (1), Obsidian axe (30, 1.5×) |
-| Excavating | Rock (1), Flint rock (10; 20 from M4), Obsidian rock (30; 50 from M4) | Stone, Flint, Obsidian | Antler pick (1), Obsidian pick (30, 1.5×) |
-| Digging | Bone pit (1), Fossil bed (15) | Bones and sometimes a Small tooth; Fossil fragments and sometimes an Ammonite fossil | Bone shovel (1), Obsidian shovel (30, 1.5×) |
+| Lumberjacking | Fern tree (1), Hardwood tree (15; 10 from M4) | Logs, Hardwood logs | Flint axe (1), Obsidian axe (30, 1.5×; 50 from M4) |
+| Excavating | Rock (1), Flint rock (10; 20 from M4), Obsidian rock (30; 50 from M4) | Stone, Flint, Obsidian | Antler pick (1), Obsidian pick (30, 1.5×; 50 from M4) |
+| Digging | Bone pit (1), Fossil bed (15) | Bones and sometimes a Small tooth; Fossil fragments and sometimes an Ammonite fossil | Bone shovel (1), Obsidian shovel (30, 1.5×; 50 from M4) |
 
-The tools are tier 1 and tier 3 of the material tiers below; tier 2 (hardwood) tools can come with crafting. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
+The tools are the first and last steps of the [tool ladder](#material-tiers-and-the-tool-ladder); the tiers between come with Crafting. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
 - **XP** is given per successful action, by the amount set in `data/`.
 - **Everything lives in data files:** the level needed, the XP, the timing and the items in and out (`data/nodes/`, `data/recipes/`).
 
@@ -58,7 +58,7 @@ Built in the M3 task "Angling, Cooking and eating". The numbers are first guesse
 
 | Spot (level) | What it gives | Tools (level, speed) |
 |---|---|---|
-| Muddy shallows (1) | Raw lungfish | Bone fishing spear (1), Obsidian fishing spear (30, 1.5×) |
+| Muddy shallows (1) | Raw lungfish | Bone fishing spear (1), Obsidian fishing spear (30, 1.5×; 50 from M4) |
 | Deep pool (20) | Raw coelacanth | |
 
 A spot gives a handful of fish (6–12 in the shallows, 4–8 in the pool), then "the fish move off" for 10–20 s. The fish names follow M2's style: plain words for real prehistoric things.
@@ -128,7 +128,7 @@ The Sharp-tooth dagger is the quick, rare one: its tooth is the small raptor's 1
 - **Moving Flint rock and Obsidian rock up affects live characters:** Excavating 10–19 can no longer mine flint, and 30–49 can no longer mine obsidian. Nothing they already have is taken away, flint still drops from small raptors, and obsidian had no use before M4. The changelog says so plainly.
 - The Ginkgo tree shares its name with Herbology's Ginkgo sapling on purpose: the leaf and the logs come from the same plant.
 - Digging and Angling get no new tiers for now.
-- The tool ladder (Bone tools at 10 and Flint tools at 20 were asked for, and where granite, basalt and obsidian tools sit) is still being settled with the owner for the Crafting task; until then the existing tools are unchanged, including the obsidian tools at level 30.
+- The obsidian tools moved from level 30 to 50, to match the Obsidian rock and the [tool ladder](#material-tiers-and-the-tool-ladder) (owner, 2026-12-03). They keep 1.5×. Nothing made or dropped them, so no character is affected. The rest of the ladder is for the Crafting task.
 
 ## Herbology in M4
 
@@ -139,21 +139,38 @@ Built in the M4 task "Herbology", accepted as proposed by the owner on 2026-12-0
   - Each raises its skill by a few levels plus 10% for 5 minutes.
   - The boost counts only in combat. It doesn't stack, and it ends on death or logout.
 
-## Material tiers (working ideas)
+## Material tiers and the tool ladder
 
-These are flavour ideas for the first regions. They're not final, and they're tuned in `data/`.
+**Decided by the owner on 2026-12-03.** Tiers go up to 50 for now, one every 10 levels. Each pairs a wood (Lumberjacking) with a stone or bone (Excavating or Digging), and the level is the one you need to gather it ([the gathering ladder](#weapon-crafting-in-m4)).
 
-**Out of date (2026-12-03):** M4's [gathering ladder](#weapon-crafting-in-m4) puts a material every 10 levels up to 50, and the owner said tiers only go up to 50 for now. The owner is settling the new table with the tool ladder; it replaces this one in the Crafting task.
+| Tier | Materials |
+|---|---|
+| 1 | Logs, Stone |
+| 10 | Hardwood, Bone |
+| 20 | Pine, Flint |
+| 30 | Hornbeam, Granite |
+| 40 | Ginkgo, Basalt |
+| 50 | Redwood, Obsidian |
 
-| Tier | Level | Material | Example uses |
-|---|---|---|---|
-| 1 | 1 | Bone, wood, flint | Bone club, flint axe, pelt wrap |
-| 2 | 15 | Hardwood, hide | Spear, leather armour |
-| 3 | 30 | Obsidian | Obsidian blades, polished tools |
-| 4 | 45 | Jade | Jade jewellery, totems |
-| 5 | 60 | Amber | Amber-set staffs, charms |
-| 6 | 75 | Dinosaur ivory and big-game parts | Tooth spears, plated armour |
-| 7 | 90 | Meteorite ("sky stone") | Endgame gear |
+Weapon-Crafting's weapons follow it (the Bone club and Hardwood bone weapons at tier 10, though the Bone club is made from level 5), and so does Crafting's gear.
+
+**The tool ladder** (owner, 2026-12-03), for the axe, pick, shovel and fishing spear. A tool needs the same level to use as to wield ([above](#shared-rules-for-gathering-and-processing)), and each tier is a little faster. The speeds are first guesses.
+
+| Tier | Level | Speed |
+|---|---|---|
+| Stone and wood | 1 | 1.0× |
+| Bone | 10 | 1.05× |
+| Flint | 20 | 1.1× |
+| Granite | 30 | 1.2× |
+| Basalt | 40 | 1.35× |
+| Obsidian | 50 | 1.5× |
+
+- **Built so far:** the obsidian tools moved from level 30 to 50 in M4's Weapon-Crafting task, keeping 1.5×. Nothing made or dropped them, so no character had one.
+- **To be built by the Crafting task** (at the Workbench):
+  - the Bone, Flint, Granite and Basalt tools;
+  - **the starters becoming Stone and wood**: a Stone axe, a Stone pick, a Stone shovel and a Wooden fishing spear. Characters' existing starters are renamed in place ([items-and-bank.md](items-and-bank.md#inventory)).
+  - This needs care with ids. Today's starters are `flint_axe`, `antler_pick`, `bone_shovel` and `bone_fishing_spear`, but Bone and Flint become real tiers, so the Crafting task decides how saved items move to new ids.
+- Until then the starters keep their current names and level 1, and the wiki still calls them by those names.
 
 ## Hunting
 

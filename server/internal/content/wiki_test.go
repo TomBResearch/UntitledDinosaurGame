@@ -117,7 +117,7 @@ func TestGatheringTablesComeFromTheData(t *testing.T) {
 	}
 	md := c.GatheringMarkdown("lumberjacking")
 	for _, want := range []string{"| Fern tree | 1 | 25 | Logs |\n", "| Hardwood tree | 10 | 40 | Hardwood logs |\n", "| Redwood tree | 50 | 150 | Redwood logs |\n",
-		"| Flint axe | 1 | Normal |\n", "| Obsidian axe | 30 | 1.5× as fast |\n"} {
+		"| Flint axe | 1 | Normal |\n", "| Obsidian axe | 50 | 1.5× as fast |\n"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("the lumberjacking tables have no row %q:\n%s", want, md)
 		}

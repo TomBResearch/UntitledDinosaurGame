@@ -106,24 +106,24 @@ func TestBestTool(t *testing.T) {
 		t.Fatalf("only a pick: %+v", got)
 	}
 	add(&h, obsidian)
-	if got := gather.BestTool(tree, &h, 29); got.Use != nil || got.TooHigh != obsidian {
-		t.Fatalf("an obsidian axe at level 29: %+v", got)
+	if got := gather.BestTool(tree, &h, 49); got.Use != nil || got.TooHigh != obsidian {
+		t.Fatalf("an obsidian axe at level 49: %+v", got)
 	}
 	add(&h, flint)
-	if got := gather.BestTool(tree, &h, 29); got.Use != flint {
-		t.Fatalf("both axes at level 29 should use flint: %+v", got)
+	if got := gather.BestTool(tree, &h, 49); got.Use != flint {
+		t.Fatalf("both axes at level 49 should use flint: %+v", got)
 	}
-	if got := gather.BestTool(tree, &h, 30); got.Use != obsidian {
-		t.Fatalf("both axes at level 30 should use obsidian: %+v", got)
+	if got := gather.BestTool(tree, &h, 50); got.Use != obsidian {
+		t.Fatalf("both axes at level 50 should use obsidian: %+v", got)
 	}
 
 	// Wielded counts the same as carried.
 	var w item.Holder
 	add(&w, obsidian)
-	if err := w.Equip(0, item.FixedLevels(30)); err != nil {
+	if err := w.Equip(0, item.FixedLevels(50)); err != nil {
 		t.Fatal(err)
 	}
-	if got := gather.BestTool(tree, &w, 30); got.Use != obsidian {
+	if got := gather.BestTool(tree, &w, 50); got.Use != obsidian {
 		t.Fatalf("a wielded axe: %+v", got)
 	}
 

@@ -352,8 +352,8 @@
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": {"lumberjacking": 30} },
-      "tool": { "skill": "lumberjacking", "tier": 3, "level": 30, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": {"lumberjacking": 50} },
+      "tool": { "skill": "lumberjacking", "tier": 3, "level": 50, "speed_pct": 150 }
     },
     {
       "id": "antler_pick",
@@ -372,8 +372,8 @@
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": {"excavating": 30} },
-      "tool": { "skill": "excavating", "tier": 3, "level": 30, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": {"excavating": 50} },
+      "tool": { "skill": "excavating", "tier": 3, "level": 50, "speed_pct": 150 }
     },
     {
       "id": "bone_shovel",
@@ -392,8 +392,8 @@
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": {"digging": 30} },
-      "tool": { "skill": "digging", "tier": 3, "level": 30, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": {"digging": 50} },
+      "tool": { "skill": "digging", "tier": 3, "level": 50, "speed_pct": 150 }
     },
     {
       "id": "bone_fishing_spear",
@@ -412,8 +412,8 @@
       "stackable": false,
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
-      "equip": { "slot": "main_hand", "requirements": { "angling": 30 } },
-      "tool": { "skill": "angling", "tier": 3, "level": 30, "speed_pct": 150 }
+      "equip": { "slot": "main_hand", "requirements": { "angling": 50 } },
+      "tool": { "skill": "angling", "tier": 3, "level": 50, "speed_pct": 150 }
     },
     {
       "id": "raw_lungfish",

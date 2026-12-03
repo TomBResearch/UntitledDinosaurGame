@@ -34,5 +34,5 @@ Better shovels work faster, but each needs a Digging level to use (and to hold).
 | Tool | Level | Speed |
 |---|---|---|
 | Bone shovel | 1 | Normal |
-| Obsidian shovel | 30 | 1.5× as fast |
+| Obsidian shovel | 50 | 1.5× as fast |
 <!-- /gathering-tables -->

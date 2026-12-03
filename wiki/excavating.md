@@ -37,5 +37,5 @@ Better picks work faster, but each needs a Excavating level to use (and to hold)
 | Tool | Level | Speed |
 |---|---|---|
 | Antler pick | 1 | Normal |
-| Obsidian pick | 30 | 1.5× as fast |
+| Obsidian pick | 50 | 1.5× as fast |
 <!-- /gathering-tables -->

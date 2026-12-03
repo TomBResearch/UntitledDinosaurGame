@@ -38,5 +38,5 @@ Better axes work faster, but each needs a Lumberjacking level to use (and to hol
 | Tool | Level | Speed |
 |---|---|---|
 | Flint axe | 1 | Normal |
-| Obsidian axe | 30 | 1.5× as fast |
+| Obsidian axe | 50 | 1.5× as fast |
 <!-- /gathering-tables -->
