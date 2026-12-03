@@ -146,6 +146,7 @@ enum GatherNote {
 # stations of one kind in scene-tree order.
 enum StationKind {
   camp_fire = 0
+  knapping_stone = 1
 }
 
 # How making went, or why it didn't start or stopped, sent only to the maker (make_message). The

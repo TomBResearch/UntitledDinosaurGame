@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x6253a443
+const ProtocolHash uint32 = 0x5e947c4f
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -646,10 +646,11 @@ type StationKind uint8
 
 // StationKind values.
 const (
-	StationKindCampFire StationKind = 0
+	StationKindCampFire      StationKind = 0
+	StationKindKnappingStone StationKind = 1
 )
 
-const stationKindCount = 1
+const stationKindCount = 2
 
 // How making went, or why it didn't start or stopped, sent only to the maker (make_message). The
 // client words it with the recipe's skill action and output from data/recipes/ ("You cook the

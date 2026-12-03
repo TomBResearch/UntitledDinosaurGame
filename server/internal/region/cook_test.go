@@ -54,7 +54,7 @@ func (h *harness) make(s SessionID, recipe string, count uint32) {
 // nearFire puts player s beside camp fire i, standing.
 func (h *harness) nearFire(s SessionID, i int) {
 	h.t.Helper()
-	at := h.r.fires[i]
+	at := h.r.stations[proto.StationKindCampFire][i]
 	loc, ok := h.mesh.ClosestPoint(at, 3)
 	if !ok {
 		h.t.Fatal("no ground by the fire")
@@ -85,11 +85,12 @@ func (h *harness) menuAt(s SessionID, c *fakeClient, slot uint8, itemID string) 
 
 func TestTheRegionHasFishingSpotsAndCampFires(t *testing.T) {
 	c, rf := testData(t)
-	if len(rf.CampFires) < 2 {
-		t.Fatalf("%d camp fires; want one by the spawn and one by the river", len(rf.CampFires))
+	fires := rf.StationsOf("camp_fire")
+	if len(fires) < 2 {
+		t.Fatalf("%d camp fires; want one by the spawn and one by the river", len(fires))
 	}
 	spawn := rf.PlayerSpawns[0]
-	if d := rf.CampFires[0].Dist(spawn); d > 15 {
+	if d := fires[0].Dist(spawn); d > 15 {
 		t.Errorf("the first camp fire is %.0f m from the spawn", d)
 	}
 	for _, id := range []string{"muddy_shallows", "deep_pool"} {
@@ -98,8 +99,8 @@ func TestTheRegionHasFishingSpotsAndCampFires(t *testing.T) {
 			if n.NodeID == id {
 				found = true
 				// The river camp fire is a short walk from the shallows.
-				if id == "muddy_shallows" && n.Pos.Dist(rf.CampFires[1]) > 10 {
-					t.Errorf("shallows at %v are far from the river fire at %v", n.Pos, rf.CampFires[1])
+				if id == "muddy_shallows" && n.Pos.Dist(fires[1]) > 10 {
+					t.Errorf("shallows at %v are far from the river fire at %v", n.Pos, fires[1])
 				}
 			}
 		}
@@ -108,8 +109,15 @@ func TestTheRegionHasFishingSpotsAndCampFires(t *testing.T) {
 		}
 	}
 	// stations.json is in StationKind order.
-	if st := c.Recipes.Stations(); len(st) != 1 || st[0].ID != "camp_fire" || st[0].Index != int(proto.StationKindCampFire) {
-		t.Fatalf("stations %v don't match the StationKind enum", st)
+	want := map[string]proto.StationKind{"camp_fire": proto.StationKindCampFire, "knapping_stone": proto.StationKindKnappingStone}
+	st := c.Recipes.Stations()
+	if len(st) != len(want) {
+		t.Fatalf("%d stations in data/stations.json, %d in the StationKind enum", len(st), len(want))
+	}
+	for _, s := range st {
+		if k, ok := want[s.ID]; !ok || int(k) != s.Index {
+			t.Errorf("station %s at %d doesn't match the StationKind enum", s.ID, s.Index)
+		}
 	}
 }
 
@@ -199,8 +207,8 @@ func TestClickingAFireWalksThereAndShowsWhatYouCanCook(t *testing.T) {
 		menu = m
 		return ok
 	})
-	if !h.r.inReach(e, h.r.fires[0]) || e.moving {
-		t.Fatalf("got the menu at %v, not standing by the fire at %v", e.pos, h.r.fires[0])
+	if !h.r.inReach(e, h.r.stations[proto.StationKindCampFire][0]) || e.moving {
+		t.Fatalf("got the menu at %v, not standing by the fire at %v", e.pos, h.r.stations[proto.StationKindCampFire][0])
 	}
 	// Both fish are listed (the client greys out the coelacanth, above their level).
 	if menu.Station != proto.StationKindCampFire || menu.Index != 0 || !slices.Equal(menu.Recipes, []string{"lungfish", "coelacanth"}) {

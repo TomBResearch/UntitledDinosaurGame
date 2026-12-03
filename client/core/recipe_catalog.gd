@@ -69,6 +69,11 @@ func station_id(kind: int) -> String:
 	return _station_ids[kind] if kind >= 0 and kind < _station_ids.size() else ""
 
 
+## The Proto.StationKind of a station id, or -1 if this client doesn't know it.
+func kind_of(id: String) -> int:
+	return _station_ids.find(id) if id != "" else -1
+
+
 func _station(kind: int) -> Dictionary:
 	return _stations.get(station_id(kind), {})
 
@@ -121,6 +126,17 @@ func output_of(recipe: String) -> String:
 	if outs is Array and not (outs as Array).is_empty() and (outs as Array)[0] is Dictionary:
 		return JsonRead.text((outs as Array)[0] as Dictionary, "item")
 	return ""
+
+
+## The recipe's inputs as [item id, qty] pairs, in data order.
+func inputs_of(recipe: String) -> Array[Array]:
+	var out: Array[Array] = []
+	var ins: Variant = _recipe(recipe).get("inputs", [])
+	if ins is Array:
+		for v: Variant in ins:
+			if v is Dictionary:
+				out.append([JsonRead.text(v as Dictionary, "item"), JsonRead.whole(v as Dictionary, "qty", 1)])
+	return out
 
 
 ## The item id of the recipe's first fail output ("burnt_fish"), or "" if it can't fail or a

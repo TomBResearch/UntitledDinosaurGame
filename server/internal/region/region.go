@@ -183,7 +183,7 @@ type Config struct {
 	// from it, on their side. They gather once within Reach of it, like any other walk-up.
 	StandM float64
 	// Recipes is the stations and recipes (data/stations.json, data/recipes/). Required if the region
-	// file has stations (camp fires).
+	// file has stations.
 	Recipes *recipe.Catalog
 	// EatTicks (data/progression.json eating.delay_ms): after eating, a player can't eat again, or
 	// attack, for this many ticks.
@@ -310,11 +310,11 @@ type Region struct {
 	ticksPerMinute int64
 	spawns         []navmesh.Vec3
 	nextSpawn      int
-	banks          []navmesh.Vec3 // where players stand to use each bank, on the centimetre grid
-	fires          []navmesh.Vec3 // where each camp fire is, on the centimetre grid
-	respawns       []navmesh.Vec3 // where dead players reappear, on the centimetre grid
-	sites          []site         // creature spawns (creature.go)
-	dueCreatures   []due          // creatures waiting to (re)appear
+	banks          []navmesh.Vec3   // where players stand to use each bank, on the centimetre grid
+	stations       [][]navmesh.Vec3 // by StationKind: where each station of that kind is, on the centimetre grid
+	respawns       []navmesh.Vec3   // where dead players reappear, on the centimetre grid
+	sites          []site           // creature spawns (creature.go)
+	dueCreatures   []due            // creatures waiting to (re)appear
 
 	rng *rand.Rand
 
@@ -414,9 +414,9 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, fmt.Errorf("region %s: reach and ground item time must be above 0", rf.ID)
 	case len(rf.ResourceNodes) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
 		return nil, fmt.Errorf("region %s: gathering needs 0 < stand < reach", rf.ID)
-	case len(rf.CampFires) > 0 && cfg.Recipes == nil:
-		return nil, fmt.Errorf("region %s: camp fires but no recipes", rf.ID)
-	case len(rf.CampFires) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
+	case len(rf.Stations) > 0 && cfg.Recipes == nil:
+		return nil, fmt.Errorf("region %s: stations but no recipes", rf.ID)
+	case len(rf.Stations) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
 		return nil, fmt.Errorf("region %s: stations need 0 < stand < reach", rf.ID)
 	case len(rf.PlayerSpawns) == 0:
 		return nil, fmt.Errorf("region %s: no player spawns", rf.ID)
@@ -454,8 +454,15 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		}
 		r.banks = append(r.banks, dequantise(quantise(loc.Pos)))
 	}
-	for _, f := range rf.CampFires {
-		r.fires = append(r.fires, dequantise(quantise(f)))
+	if cfg.Recipes != nil {
+		r.stations = make([][]navmesh.Vec3, len(cfg.Recipes.Stations()))
+	}
+	for _, st := range rf.Stations {
+		kind := cfg.Recipes.Station(st.Station)
+		if kind == nil {
+			return nil, fmt.Errorf("region %s: unknown station %q (data/stations.json)", rf.ID, st.Station)
+		}
+		r.stations[kind.Index] = append(r.stations[kind.Index], dequantise(quantise(st.Pos)))
 	}
 	for _, p := range rf.RespawnPoints {
 		loc, ok := rf.Mesh.ClosestPoint(p, cfg.Paths.SnapRadius)

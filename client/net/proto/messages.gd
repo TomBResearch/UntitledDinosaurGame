@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x6253a443
+const PROTOCOL_HASH: int = 0x5e947c4f
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -138,6 +138,7 @@ enum GatherNote {
 ## stations of one kind in scene-tree order.
 enum StationKind {
 	CAMP_FIRE = 0,
+	KNAPPING_STONE = 1,
 }
 
 ## How making went, or why it didn't start or stopped, sent only to the maker (make_message). The
@@ -1122,13 +1123,13 @@ class StationUse extends Message:
 		return 52
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(station, 1)
+		w.enum8(station, 2)
 		w.u8(index)
 		w.u8(slot)
 		w.utf8(item_id, 48)
 
 	func decode_body(r: Reader) -> void:
-		station = r.enum8(1) as StationKind
+		station = r.enum8(2) as StationKind
 		index = r.u8()
 		slot = r.u8()
 		item_id = r.utf8(48)
@@ -2023,14 +2024,14 @@ class MakeMenu extends Message:
 		return 1571
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(station, 1)
+		w.enum8(station, 2)
 		w.u8(index)
 		if w.list_len(recipes.size(), 32):
 			for item in recipes:
 				w.utf8(item, 48)
 
 	func decode_body(r: Reader) -> void:
-		station = r.enum8(1) as StationKind
+		station = r.enum8(2) as StationKind
 		index = r.u8()
 		for _i in range(r.list_len(32)):
 			recipes.append(r.utf8(48))
@@ -2058,13 +2059,13 @@ class MakeStarted extends Message:
 
 	func encode_body(w: Writer) -> void:
 		w.u32(entity)
-		w.enum8(station, 1)
+		w.enum8(station, 2)
 		w.u8(index)
 		w.utf8(recipe, 48)
 
 	func decode_body(r: Reader) -> void:
 		entity = r.u32()
-		station = r.enum8(1) as StationKind
+		station = r.enum8(2) as StationKind
 		index = r.u8()
 		recipe = r.utf8(48)
 
