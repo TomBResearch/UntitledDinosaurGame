@@ -199,6 +199,18 @@ static func combat_text(note: Proto.CombatNote) -> String:
 	return "You can't attack that."
 
 
+## Why your ranged attack didn't start or stopped: "You have no shot left." or "Flint shot is too
+## good for your Fern slingshot to fire." (weapon_id is what you're wielding).
+static func ranged_text(m: Proto.RangedMessage, weapon_id: String, catalog: ItemCatalog) -> String:
+	match m.note:
+		Proto.RangedNote.NO_AMMO:
+			return "You have no shot left."
+		Proto.RangedNote.AMMO_TOO_STRONG:
+			var weapon := catalog.name_of(weapon_id) if weapon_id != "" else "slingshot"
+			return "%s is too good for your %s to fire." % [catalog.name_of(m.item_id), weapon]
+	return "You can't fire that."
+
+
 ## A rare drop: "Rare drop: Razor-sharp tooth!", or "Rare drop: 2 × Razor-sharp tooth!".
 static func rare_drop_text(id: String, qty: int, catalog: ItemCatalog) -> String:
 	var item := catalog.name_of(id)

@@ -77,6 +77,10 @@ signal stance_changed(msg: Proto.StanceChanged)
 signal combat_level_changed(msg: Proto.CombatLevel)
 ## Why your attack didn't start or stopped.
 signal combat_message(msg: Proto.CombatMessage)
+## Someone in view fired a ranged weapon at someone (draw the shot flying).
+signal projectile(msg: Proto.Projectile)
+## Why your ranged attack didn't start or stopped (no shot, or shot too good for the slingshot).
+signal ranged_message(msg: Proto.RangedMessage)
 ## New starting gear was added to your inventory.
 signal kit_added(msg: Proto.KitAdded)
 ## A creature you killed dropped something rare (it's on the ground with the rest of its drop).
@@ -436,6 +440,10 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			combat_level_changed.emit(m as Proto.CombatLevel)
 		Proto.MSG_COMBAT_MESSAGE:
 			combat_message.emit(m as Proto.CombatMessage)
+		Proto.MSG_PROJECTILE:
+			projectile.emit(m as Proto.Projectile)
+		Proto.MSG_RANGED_MESSAGE:
+			ranged_message.emit(m as Proto.RangedMessage)
 		Proto.MSG_KIT_ADDED:
 			kit_added.emit(m as Proto.KitAdded)
 		Proto.MSG_RARE_DROP:
