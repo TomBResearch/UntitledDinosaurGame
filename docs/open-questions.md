@@ -20,6 +20,8 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-02 | The small raptor's rare tooth (C7) | **Razor-sharp tooth** (`razor_sharp_tooth`): a trophy for now, and a future crafting input for M4's Weapon-Crafting (for example a tooth dagger). No data hooks yet. |
+| 2026-12-02 | Exact drop rates on the wiki (C8) | No: words only, Always / Common / Uncommon / Rare, generated from `data/drops/`. The small raptor's table is accepted as a first guess. |
 | 2026-11-23 | Movement model | Free click-to-move. A tile grid was rejected ([ADR 0002](decisions/0002-free-movement-server-paths.md)). |
 | 2026-11-23 | Server language | Go, chosen over Rust, TypeScript and headless Godot ([ADR 0003](decisions/0003-go-server.md)) |
 | 2026-11-23 | Accounts | Use the shared platform, config only ([ADR 0006](decisions/0006-shared-account-platform.md)) |

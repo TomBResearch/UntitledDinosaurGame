@@ -32,6 +32,18 @@ func TestMemStoreContract(t *testing.T) {
 			_, ok := m.Online(id, now)
 			return ok
 		},
+		DeleteAccount: func(_ *testing.T, _ string, ids ...string) {
+			for _, id := range ids {
+				m.RemoveCharacter(id)
+			}
+		},
+		RareDrops: func(*testing.T) []persisttest.RareRow {
+			var out []persisttest.RareRow
+			for _, r := range m.RareDrops() {
+				out = append(out, persisttest.RareRow{RareDrop: r.RareDrop, World: r.World})
+			}
+			return out
+		},
 	})
 }
 
@@ -171,6 +183,59 @@ func TestSaverKeepsSavesWhenTheDatabaseFails(t *testing.T) {
 	row, _ := m.Get(id)
 	if row.Pos == nil || row.Pos.X != 2 || row.World != 0 {
 		t.Fatalf("row %+v: want the newest position, released", row)
+	}
+}
+
+// Rare drop audit rows are stamped with the saver's clock, written in order, and kept through a
+// database failure.
+func TestSaverWritesRareDropsInOrderAndKeepsThemThroughAFailure(t *testing.T) {
+	ctx := context.Background()
+	m := persist.NewMemStore()
+	var lost []string
+	s, clock := newSaver(t, m, &lost)
+	acc, id := newID(), newID()
+	m.AddCharacter(acc, id)
+	d := persist.RareDrop{CharacterID: id, Item: "razor_sharp_tooth", Qty: 1, Creature: "small_raptor", Region: "r"}
+	s.RecordRareDrop(d)
+	m.Fail(errors.New("database down"))
+	if err := s.Flush(ctx); err == nil {
+		t.Fatal("flush succeeded with the database down")
+	}
+	clock.t = clock.t.Add(time.Minute)
+	d.Qty = 2
+	s.RecordRareDrop(d)
+	if s.Pending() != 2 {
+		t.Fatalf("%d pending, want both rows", s.Pending())
+	}
+	m.Fail(nil)
+	if err := s.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows := m.RareDrops()
+	if len(rows) != 2 || rows[0].Qty != 1 || !rows[0].At.Equal(persisttest.T0) || rows[1].Qty != 2 ||
+		!rows[1].At.Equal(persisttest.T0.Add(time.Minute)) || rows[0].World != 1 {
+		t.Fatalf("rows %+v", rows)
+	}
+}
+
+// RecordRareDrop is called from a region's tick: it must return at once while the database is stuck.
+func TestRecordRareDropNeverWaitsForTheDatabase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	m := persist.NewMemStore()
+	var lost []string
+	s, _ := newSaver(t, m, &lost)
+	m.Block()
+	defer m.Unblock()
+	s.RecordRareDrop(persist.RareDrop{CharacterID: newID(), Item: "a", Qty: 1, Creature: "c", Region: "r"})
+	flushed := make(chan error, 1)
+	go func() { flushed <- s.Flush(ctx) }()
+	for range 1000 {
+		s.RecordRareDrop(persist.RareDrop{CharacterID: newID(), Item: "a", Qty: 1, Creature: "c", Region: "r"})
+	}
+	m.Unblock()
+	if err := <-flushed; err != nil {
+		t.Fatal(err)
 	}
 }
 

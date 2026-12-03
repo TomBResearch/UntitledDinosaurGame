@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
 )
@@ -57,8 +58,9 @@ func thousands(n int64) string {
 }
 
 // WikiFiles returns every generated wiki file's new contents, by path relative to wiki/, worked out
-// from the current files in wikiDir: the XP table, and each gathering skill's page (named after the
-// skill id: lumberjacking.md) with its nodes and tools.
+// from the current files in wikiDir: the XP table, each gathering skill's page (named after the
+// skill id: lumberjacking.md) with its nodes and tools, and each creature's page (its id with hyphens:
+// small-raptor.md) with its drop table.
 func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	gen := func(name, start, end, body string) error {
@@ -95,7 +97,72 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	if err := gen(WikiFoodPage, foodStart, foodEnd, c.FoodMarkdown()); err != nil {
 		return nil, err
 	}
+	for _, cr := range c.Creatures.All() {
+		if cr.Drops == nil {
+			continue
+		}
+		start, end := dropMarkers(cr.Drops.ID)
+		if err := gen(CreaturePage(cr.ID), start, end, DropsMarkdown(cr.Drops)); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
+}
+
+// CreaturePage is a creature's wiki page, relative to wiki/: its id with hyphens.
+func CreaturePage(id string) string { return strings.ReplaceAll(id, "_", "-") + ".md" }
+
+func dropMarkers(table string) (start, end string) {
+	return "<!-- drop-table: generated from data/drops/" + table + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /drop-table -->"
+}
+
+// Rarity words for the wiki: the exact chances stay in data/ (docs/design/items-and-bank.md).
+const (
+	rarityAlways   = "Always"
+	rarityCommon   = "Common"
+	rarityUncommon = "Uncommon"
+	rarityRare     = "Rare"
+	// commonOneIn: a drop that comes at least once in this many kills, on average, is common.
+	commonOneIn = 10
+)
+
+// Rarity is how the wiki describes a table entry: always; common (1 in 10 kills or better); rare (1
+// in 100 or rarer, drops.RareOneIn); uncommon between.
+func Rarity(t *drops.Table, e drops.Entry) string {
+	switch kills := t.Chance(e); {
+	case e.Weight == 0:
+		return rarityAlways
+	case e.Rare:
+		return rarityRare
+	case kills <= commonOneIn:
+		return rarityCommon
+	default:
+		return rarityUncommon
+	}
+}
+
+// DropsMarkdown is a drop table for the wiki: each item, how many, and how often in words, always
+// drops first, then the table in file order.
+func DropsMarkdown(t *drops.Table) string {
+	var b strings.Builder
+	b.WriteString("| Item | Quantity | Rarity |\n|---|---|---|\n")
+	row := func(e drops.Entry) {
+		qty := strconv.Itoa(int(e.Min))
+		if e.Max > e.Min {
+			qty += "–" + strconv.Itoa(int(e.Max))
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", e.Def.Name, qty, Rarity(t, e))
+	}
+	for _, e := range t.Always {
+		row(e)
+	}
+	for _, e := range t.Table {
+		if e.Def != nil {
+			row(e)
+		}
+	}
+	return b.String()
 }
 
 // processingSkills are the skills with recipes, in data/skills.json order.

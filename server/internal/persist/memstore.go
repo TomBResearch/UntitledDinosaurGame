@@ -15,6 +15,7 @@ import (
 type MemStore struct {
 	mu    sync.Mutex
 	chars map[string]*MemCharacter
+	rare  []MemRareDrop
 	err   error
 	gate  chan struct{}
 }
@@ -35,6 +36,12 @@ type MemCharacter struct {
 	LeaseUntil time.Time
 	Lease      string
 	LastPlayed time.Time
+}
+
+// MemRareDrop is a rare drop audit row as MemStore holds it.
+type MemRareDrop struct {
+	RareDrop
+	World int
 }
 
 var _ Store = (*MemStore)(nil)
@@ -59,11 +66,12 @@ func (m *MemStore) DeleteCharacter(id string) {
 }
 
 // RemoveCharacter removes a character's row altogether, as the API's account deletion (the
-// deletion hook) does, lease and all.
+// deletion hook) does, lease, rare drop audit rows and all.
 func (m *MemStore) RemoveCharacter(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.chars, id)
+	m.rare = slices.DeleteFunc(m.rare, func(r MemRareDrop) bool { return r.CharacterID == id })
 }
 
 // Get is a copy of a character's row (tests).
@@ -249,6 +257,26 @@ func (m *MemStore) Renew(ctx context.Context, world int, leases []string, until 
 	}
 	slices.Sort(lost)
 	return lost, nil
+}
+
+func (m *MemStore) RecordRareDrops(ctx context.Context, world int, drops []RareDrop) error {
+	if err := m.enter(ctx); err != nil {
+		return err
+	}
+	defer m.mu.Unlock()
+	for _, d := range drops {
+		if m.chars[d.CharacterID] != nil {
+			m.rare = append(m.rare, MemRareDrop{RareDrop: d, World: world})
+		}
+	}
+	return nil
+}
+
+// RareDrops is every rare drop audit row, in the order written.
+func (m *MemStore) RareDrops() []MemRareDrop {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.rare)
 }
 
 func (m *MemStore) ReleaseWorld(ctx context.Context, world int) (int, error) {

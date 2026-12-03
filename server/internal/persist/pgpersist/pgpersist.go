@@ -237,6 +237,28 @@ func (s *Store) Renew(ctx context.Context, world int, leases []string, until tim
 	return lost, nil
 }
 
+func (s *Store) RecordRareDrops(ctx context.Context, world int, drops []persist.RareDrop) error {
+	if len(drops) == 0 {
+		return nil
+	}
+	n := len(drops)
+	chars, items, creatures, regions := make([]string, n), make([]string, n), make([]string, n), make([]string, n)
+	qty, at := make([]int32, n), make([]time.Time, n)
+	for i, d := range drops {
+		chars[i], items[i], creatures[i], regions[i], qty[i], at[i] = d.CharacterID, d.Item, d.Creature, d.Region, d.Qty, d.At
+	}
+	// One statement for the batch, skipping characters deleted since (the row would break the foreign
+	// key, and fail every retry with it).
+	_, err := s.pool.Exec(ctx, `INSERT INTO rare_drops (character_id, item, qty, creature, world_id, region, dropped_at)
+		SELECT d.character_id, d.item, d.qty, d.creature, $1, d.region, d.dropped_at
+		FROM unnest($2::uuid[], $3::text[], $4::int[], $5::text[], $6::text[], $7::timestamptz[])
+			WITH ORDINALITY AS d (character_id, item, qty, creature, region, dropped_at, n)
+		WHERE EXISTS (SELECT 1 FROM characters c WHERE c.id = d.character_id)
+		ORDER BY d.n`,
+		world, chars, items, qty, creatures, regions, at)
+	return err
+}
+
 func (s *Store) ReleaseWorld(ctx context.Context, world int) (int, error) {
 	tag, err := s.pool.Exec(ctx, `UPDATE characters SET online_world_id = NULL, lease_until = NULL, lease_id = NULL
 		WHERE online_world_id = $1`, world)

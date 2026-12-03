@@ -312,6 +312,10 @@ func test_the_game_screen_attacks_and_shows_combat() -> void:
 	note.note = Proto.CombatNote.CANT_REACH
 	var kit := Proto.KitAdded.new()
 	kit.items = ["bone_club"] as Array[String]
-	net.handle_frame(_frame([note, kit]), NetClient.now_ms())
+	var rare := Proto.RareDrop.new()
+	rare.item_id = "razor_sharp_tooth"
+	rare.qty = 1
+	net.handle_frame(_frame([note, kit, rare]), NetClient.now_ms())
 	assert_string_contains(chat.shown_text(), "You can't reach that.")
 	assert_string_contains(chat.shown_text(), "You've been given some new starting gear: Bone club.")
+	assert_string_contains(chat.shown_text(), "Rare drop: Razor-sharp tooth!")

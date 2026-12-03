@@ -17,6 +17,7 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
@@ -112,6 +113,9 @@ type Content struct {
 	// Creatures is data/creatures/*.json. The client gets only their names, examine text, levels
 	// and looks (creatures.json, made by EmitClient).
 	Creatures *combat.CreatureCatalog
+	// Drops is data/drops/*.json: the creature drop tables. Server only; the wiki shows them, rare
+	// chances as "rare" (EmitWiki).
+	Drops *drops.Catalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -179,6 +183,10 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, err)
 	}
 	creatureFiles, err := readDir[combat.CreatureFile](c, dir, "creatures")
+	if err != nil {
+		problems = append(problems, err)
+	}
+	dropFiles, err := readDir[drops.File](c, dir, "drops")
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -287,12 +295,28 @@ func Load(dir string) (*Content, error) {
 		var combatProblems []error
 		c.Combat, combatProblems = combat.NewRules(combatFile, c.SkillSet, p.Server.TickHz, p.MaxLevel)
 		problems = append(problems, combatProblems...)
+		dfiles := make([]drops.NamedFile, len(dropFiles))
+		for i, f := range dropFiles {
+			dfiles[i] = drops.NamedFile{Name: f.name, File: f.file}
+		}
+		var dropProblems []error
+		c.Drops, dropProblems = drops.NewCatalog(dfiles, c.Items)
+		problems = append(problems, dropProblems...)
 		cfiles := make([]combat.NamedCreatureFile, len(creatureFiles))
 		for i, f := range creatureFiles {
 			cfiles[i] = combat.NamedCreatureFile{Name: f.name, File: f.file}
 		}
-		c.Creatures, combatProblems = combat.NewCreatureCatalog(cfiles, c.Combat, c.Items)
+		c.Creatures, combatProblems = combat.NewCreatureCatalog(cfiles, c.Combat, c.Drops)
 		problems = append(problems, combatProblems...)
+		used := map[*drops.Table]bool{}
+		for _, cr := range c.Creatures.All() {
+			used[cr.Drops] = true
+		}
+		for _, t := range c.Drops.All() {
+			if !used[t] {
+				problems = append(problems, fmt.Errorf("drops/%s.json: no creature drops it", t.ID))
+			}
+		}
 	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)

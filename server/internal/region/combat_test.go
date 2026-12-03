@@ -147,7 +147,7 @@ func TestKillARaptorWithTheBoneClub(t *testing.T) {
 	var mine []uint32 // the ticks of the player's swings
 	dealt, taken := 0, 0
 	var died bool
-	var drop *proto.GroundItem
+	var bones *proto.GroundItem
 	h.stepUntil(300*h.hz, "the raptor dying", func() bool {
 		for _, m := range cl.take() {
 			switch m := m.(type) {
@@ -162,7 +162,9 @@ func TestKillARaptorWithTheBoneClub(t *testing.T) {
 			case *proto.Died:
 				died = died || m.Entity == uint32(rid)
 			case *proto.GroundItem:
-				drop = m
+				if m.ItemID == "bones" {
+					bones = m
+				}
 			}
 		}
 		return died
@@ -196,9 +198,9 @@ func TestKillARaptorWithTheBoneClub(t *testing.T) {
 		t.Fatal("still attacking a dead raptor")
 	}
 
-	// Its drop lands for the killer, in the same tick.
-	if drop == nil || drop.ItemID != "bones" || drop.Qty != 1 {
-		t.Fatalf("no bones dropped: %+v", drop)
+	// Its drops land for the killer, in the same tick: bones always (the rest is drops_test.go).
+	if bones == nil || bones.Qty != 1 {
+		t.Fatalf("no bones dropped: %+v", bones)
 	}
 	// The body goes, and a new raptor comes back at its spawn after its respawn time.
 	diedAt := h.r.tick

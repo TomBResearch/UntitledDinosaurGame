@@ -15,6 +15,7 @@ import (
 //
 //	::xp <skill id|all> <amount>   grant XP (e.g. "::xp lumberjacking 500")
 //	::hp <amount>                  set your HP, 1 to your maximum (e.g. "::hp 5", to try dying)
+//	::lucky                        the next creature whose loot is yours drops its rarest drop
 
 // devCommand runs a dev command line (without its "::"). It reports whether the line was one.
 func (r *Region) devCommand(e *entity, text []rune) bool {
@@ -44,6 +45,9 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 		r.mHPChanged = proto.HPChanged{Entity: uint32(e.id), HP: hpFraction(e)}
 		r.broadcast(e, &r.mHPChanged)
 		r.sendOwnHP(e)
+	}
+	if len(args) == 1 && args[0] == "lucky" {
+		e.devLucky = true
 	}
 	return true
 }

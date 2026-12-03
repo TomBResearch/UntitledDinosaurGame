@@ -86,6 +86,9 @@ func run() error {
 
 	cfg := region.ConfigFor(data)
 	cfg.Saver = saver
+	if saver != nil {
+		cfg.RareDrops = saver
+	}
 	cfg.DevCommands = *devCommands
 	var regions []*region.Region
 	var spawn *region.Region
@@ -125,7 +128,7 @@ func run() error {
 	}
 
 	if *devCommands {
-		log.Warn("DEV COMMANDS ARE ON: dev players can grant themselves XP with \"::xp\" and set their HP with \"::hp\". Saved characters can't. Development only.")
+		log.Warn("DEV COMMANDS ARE ON: dev players can grant themselves XP with \"::xp\" and set their HP with \"::hp\" and force a rare drop with \"::lucky\". Saved characters can't. Development only.")
 		if !*devTickets {
 			log.Warn("-dev-commands does nothing without -dev-tickets: only dev players can use them")
 		}

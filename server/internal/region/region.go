@@ -17,6 +17,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
@@ -198,6 +199,10 @@ type Config struct {
 	// spawns.
 	Creatures *combat.CreatureCatalog
 
+	// RareDrops gets an audit row for each rare drop a saved character gets (persist.Saver). Nil
+	// audits nothing.
+	RareDrops RareDropLog
+
 	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
 	// devcommands.go, such as "::xp lumberjacking 500". Off by default, and never for saved
 	// characters whatever it's set to.
@@ -282,6 +287,8 @@ type Stats struct {
 	// started, swings made, creatures that gave up a chase at their leash, deaths, and creatures
 	// (re)spawned.
 	AttackInvalid, Attacks, Swings, Leashed, CreaturesKilled, PlayerDeaths, CreaturesSpawned uint64
+	// Rare drops (1 in 100 kills or rarer) rolled.
+	RareDrops uint64
 	// Auto-retaliations started, and HP regenerations given.
 	Retaliations, Regens uint64
 }
@@ -366,7 +373,10 @@ type Region struct {
 	mLevelChanged proto.CombatLevel
 	mCombatMsg    proto.CombatMessage
 	mKit          proto.KitAdded
+	mRareDrop     proto.RareDrop
 	mRetaliate    proto.AutoRetaliateChanged
+
+	drops []drops.Drop // a dying creature's drops, reused
 
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer

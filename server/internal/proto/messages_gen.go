@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xe086c315
+const ProtocolHash uint32 = 0x9b99fd69
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -81,6 +81,7 @@ const (
 	MsgCombatMessage        MsgID = 104
 	MsgKitAdded             MsgID = 105
 	MsgAutoRetaliateChanged MsgID = 106
+	MsgRareDrop             MsgID = 118
 )
 
 // String returns the message's schema name.
@@ -200,6 +201,8 @@ func (id MsgID) String() string {
 		return "kit_added"
 	case MsgAutoRetaliateChanged:
 		return "auto_retaliate_changed"
+	case MsgRareDrop:
+		return "rare_drop"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -321,6 +324,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 1471, true
 	case MsgAutoRetaliateChanged:
 		return FromServer, 1, true
+	case MsgRareDrop:
+		return FromServer, 54, true
 	}
 	return 0, 0, false
 }
@@ -441,6 +446,8 @@ func newMessage(id MsgID) Message {
 		return &KitAdded{}
 	case MsgAutoRetaliateChanged:
 		return &AutoRetaliateChanged{}
+	case MsgRareDrop:
+		return &RareDrop{}
 	}
 	return nil
 }
@@ -2103,6 +2110,27 @@ func (m *AutoRetaliateChanged) decode(d *decoder) {
 
 // MessageID returns MsgAutoRetaliateChanged.
 func (*AutoRetaliateChanged) MessageID() MsgID { return MsgAutoRetaliateChanged }
+
+// A creature you killed dropped something rare (1 in 100 kills or rarer, docs/design/items-and-bank.md).
+// Sent only to you, as the drop lands; the client announces it in the chat box.
+type RareDrop struct {
+	// The item's id in data/items.json.
+	ItemID string
+	Qty    uint32
+}
+
+func (m *RareDrop) encode(e *encoder) {
+	e.str(m.ItemID, 48)
+	e.u32(m.Qty)
+}
+
+func (m *RareDrop) decode(d *decoder) {
+	m.ItemID = d.str(48)
+	m.Qty = d.u32()
+}
+
+// MessageID returns MsgRareDrop.
+func (*RareDrop) MessageID() MsgID { return MsgRareDrop }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

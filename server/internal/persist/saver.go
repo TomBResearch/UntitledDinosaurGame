@@ -38,10 +38,15 @@ type SaverConfig struct {
 	OnLost func(characterID string)
 }
 
+// MaxRareQueue is the most rare drop audit rows a Saver keeps waiting while the database is down;
+// past it, new ones are logged and dropped. At 1 in 100 kills, it's days of a busy world's drops.
+const MaxRareQueue = 10_000
+
 // Saver hands character saves from the regions to the store. Enqueue never blocks and never waits
 // for the database, so a region's tick can't be held up by it: saves wait in memory, one per
 // character (a newer save replaces an older one that hasn't been written yet), until Run writes them.
-// Run also renews the world's leases every RenewEvery.
+// Run also renews the world's leases every RenewEvery. Rare drop audit rows go the same way
+// (RecordRareDrop), in order and never merged.
 type Saver struct {
 	cfg  SaverConfig
 	wake chan struct{}
@@ -49,6 +54,9 @@ type Saver struct {
 	mu      sync.Mutex
 	pending map[string]Save   // by character id: the newest save not yet written
 	held    map[string]string // character id -> lease id, for every lease the world holds
+	rare    []RareDrop        // rare drop audit rows not yet written, oldest first
+	// rareLost counts audit rows thrown away because MaxRareQueue were already waiting.
+	rareLost uint64
 
 	// writing serialises Flush and Renew, so saves for one character are written in order.
 	writing sync.Mutex
@@ -125,11 +133,30 @@ func (s *Saver) Enqueue(sv Save) {
 	}
 }
 
-// Pending is how many saves are waiting to be written.
+// RecordRareDrop queues a rare drop audit row, stamped with the saver's clock now. It never blocks:
+// safe to call from a region's tick.
+func (s *Saver) RecordRareDrop(d RareDrop) {
+	d.At = s.cfg.Now()
+	s.mu.Lock()
+	if len(s.rare) >= MaxRareQueue {
+		s.rareLost++
+		s.mu.Unlock()
+		s.cfg.Log.Error("rare drop audit queue full: row dropped", "character", d.CharacterID, "item", d.Item, "creature", d.Creature)
+		return
+	}
+	s.rare = append(s.rare, d)
+	s.mu.Unlock()
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Pending is how many saves and rare drop audit rows are waiting to be written.
 func (s *Saver) Pending() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.pending)
+	return len(s.pending) + len(s.rare)
 }
 
 // Held is how many leases the world holds.
@@ -139,11 +166,36 @@ func (s *Saver) Held() int {
 	return len(s.held)
 }
 
-// Flush writes every pending save in one transaction. If the write fails, the saves go back in the
-// queue (behind any newer ones) and the error is returned.
+// Flush writes every pending save in one transaction, then every pending rare drop audit row in
+// another. If a write fails, what it held goes back in the queue (saves behind any newer ones, audit
+// rows in front of any newer ones) and the error is returned.
 func (s *Saver) Flush(ctx context.Context) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
+	if err := s.flushSaves(ctx); err != nil {
+		return err
+	}
+	return s.flushRare(ctx)
+}
+
+func (s *Saver) flushRare(ctx context.Context) error {
+	s.mu.Lock()
+	batch := s.rare
+	s.rare = nil
+	s.mu.Unlock()
+	if len(batch) == 0 {
+		return nil
+	}
+	if err := s.cfg.Store.RecordRareDrops(ctx, s.cfg.World, batch); err != nil {
+		s.mu.Lock()
+		s.rare = append(batch, s.rare...)
+		s.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+func (s *Saver) flushSaves(ctx context.Context) error {
 	s.mu.Lock()
 	if len(s.pending) == 0 {
 		s.mu.Unlock()

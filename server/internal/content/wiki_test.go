@@ -77,6 +77,9 @@ func TestEmitWikiRewritesOnlyTheTable(t *testing.T) {
 	for _, skill := range append(c.gatheringSkills(), c.processingSkills()...) { // the skill pages, already current
 		write(t, dir, skill+".md", read(t, "../../../wiki", skill+".md"))
 	}
+	for _, cr := range c.Creatures.All() { // the creature pages, already current
+		write(t, dir, CreaturePage(cr.ID), read(t, "../../../wiki", CreaturePage(cr.ID)))
+	}
 	if stale, err := c.StaleWiki(dir); err != nil || len(stale) != 1 {
 		t.Fatalf("stale %v, %v", stale, err)
 	}
@@ -121,6 +124,39 @@ func TestGatheringTablesComeFromTheData(t *testing.T) {
 	}
 	if md := c.GatheringMarkdown("digging"); !strings.Contains(md, "| Bone pit | 1 | 22 | Bones, Small tooth (uncommon) |") {
 		t.Errorf("the bone pit's finds:\n%s", md)
+	}
+}
+
+// The small raptor's page shows its drop table from the data, rare drops as "Rare", not their odds.
+func TestDropTablesComeFromTheData(t *testing.T) {
+	c := mustLoad(t, repoData)
+	tab := c.Drops.Get("small_raptor")
+	md := DropsMarkdown(tab)
+	for _, want := range []string{"| Bones | 1 | Always |\n", "| Shells | 3–12 | Common |\n",
+		"| Small tooth | 1–2 | Common |\n", "| Razor-sharp tooth | 1 | Rare |\n"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("the small raptor's drops have no row %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "100") || strings.Contains(md, "%") {
+		t.Errorf("the drop table shows exact odds:\n%s", md)
+	}
+	if CreaturePage("small_raptor") != "small-raptor.md" {
+		t.Fatal(CreaturePage("small_raptor"))
+	}
+	// The words' boundaries: 1 in 10 is common, 1 in 11 to 1 in 99 uncommon, 1 in 100 rare.
+	for _, tc := range []struct {
+		weight int
+		want   string
+	}{{100, "Common"}, {99, "Uncommon"}, {11, "Uncommon"}, {10, "Rare"}, {1, "Rare"}} {
+		e := tab.Table[0]
+		e.Weight = tc.weight
+		e.Rare = tc.weight*100 <= 1000
+		t1 := *tab
+		t1.OutOf = 1000
+		if got := Rarity(&t1, e); got != tc.want {
+			t.Errorf("weight %d of 1000: %s, want %s", tc.weight, got, tc.want)
+		}
 	}
 }
 

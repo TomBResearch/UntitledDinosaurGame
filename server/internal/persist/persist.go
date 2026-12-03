@@ -1,6 +1,6 @@
 // Package persist is a world server's side of saving characters (docs/architecture/world-server.md,
 // "Saving characters", and ADR 0017): taking and keeping the online lease, loading a character on
-// join, and writing its position, region, HP and XP.
+// join, writing its position, region, HP and XP, and the audit rows for rare drops.
 //
 // Store is the database. The world talks to Postgres directly (pgpersist), as the restricted
 // udg_world role; MemStore is the same rules in memory, for fast tests. persisttest runs one contract
@@ -92,6 +92,18 @@ type Save struct {
 	LeaseOnly bool
 }
 
+// RareDrop is an audit row for a rare drop (docs/design/items-and-bank.md, "Drops and ground items"):
+// who got it, what, from which creature, when and where. The world only ever adds them.
+type RareDrop struct {
+	CharacterID string
+	Item        string
+	Qty         int32
+	Creature    string
+	Region      string
+	// At is when it dropped, by the world's clock (the Saver sets it).
+	At time.Time
+}
+
 // Store errors.
 var (
 	// ErrNotFound: no such live character on that account.
@@ -116,6 +128,9 @@ type Store interface {
 	// Renew extends the given leases (ids) to until. Ids this world no longer holds are returned in
 	// lost. A lease that has run out but that nobody else has taken is renewed.
 	Renew(ctx context.Context, world int, leases []string, until time.Time) (lost []string, err error)
+	// RecordRareDrops adds audit rows for rare drops on the world, in one transaction. A drop for a
+	// character that no longer exists (its account was deleted since) is skipped.
+	RecordRareDrops(ctx context.Context, world int, drops []RareDrop) error
 	// ReleaseWorld ends every lease on the world. A world calls it as it starts: any lease it holds
 	// then is left over from a crash. It returns how many it ended.
 	ReleaseWorld(ctx context.Context, world int) (int, error)

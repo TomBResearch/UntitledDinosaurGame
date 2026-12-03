@@ -87,6 +87,14 @@
       "options": ["drop", "examine"]
     },
     {
+      "id": "razor_sharp_tooth",
+      "name": "Razor-sharp tooth",
+      "examine": "Curved, serrated and still sharp enough to shave with. Raptors don't give these up easily.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
       "id": "fossil_fragment",
       "name": "Fossil fragment",
       "examine": "A chip of stone-turned bone.",

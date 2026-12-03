@@ -53,7 +53,7 @@ The formulas and numbers are in `data/combat.json`, which is server-only ([ADR 0
 | Damage | evenly from 0 to the max hit, on a hit |
 | Respawn | 3 s after death; a creature's body stays 2.5 s |
 | Regeneration | 1 HP every 6 s, from 10 s after your last attack or the last attack on you |
-| Small raptor | 30 HP, attack level 2 (max hit 6, slash, every 2.4 s), Defence 1, walks 2 m/s, runs 4 m/s, wanders 6 m every 4–12 s, leash 14 m, respawns after 30 s, drops bones (until drop tables) |
+| Small raptor | 30 HP, attack level 2 (max hit 6, slash, every 2.4 s), Defence 1, walks 2 m/s, runs 4 m/s, wanders 6 m every 4–12 s, leash 14 m, respawns after 30 s, drops bones plus one roll on its drop table, with a 1/100 Razor-sharp tooth ([items-and-bank.md](items-and-bank.md#drops-and-ground-items)) |
 
 With these, a new character with the club kills a raptor in about 20–30 s and loses about 15–20 HP doing it, so a few fights in a row need food (Cooking, M3) or a death. The first kill takes Strength to level 2.
 

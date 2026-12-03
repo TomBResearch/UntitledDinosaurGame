@@ -317,10 +317,7 @@ func (r *Region) die(e *entity) {
 		r.Stats.CreaturesKilled++
 		e.deadUntil = r.tick + r.cfg.Combat.CorpseTicks
 		if owner := c.topDamage(); owner != "" {
-			for _, d := range c.def.Drops {
-				// The drop table's hook: proper drop tables and rare drops come later.
-				_ = r.loot(owner, e.pos, d.Def, d.Qty) // creature data is checked: never invalid
-			}
+			r.dropLoot(owner, e)
 		}
 		return
 	}
