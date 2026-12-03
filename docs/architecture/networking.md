@@ -122,7 +122,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `set_stance` **(M3)** | `attack` or `defend` | 10/s with the item intents |
 | `set_auto_retaliate` **(M3)** | on or off | 10/s with the item intents |
 | `ability` | slot (1–4), direction or target | 4/s |
-| `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`, `eat` **(M3)**). Eating during the eat delay is ignored. | 10/s with `item_move` |
+| `item_action` **(M2)** | container (inventory or equipment), slot, the item id shown there, option (`equip`, `remove`, `drop`, `eat` **(M3)**, `drink` **(M4)**). Eating during the eat delay is ignored. A drink whose boosts are all smaller than yours is refused with `boost_message`, and you keep it. | 10/s with `item_move` |
 | `item_move` **(M2)** | from and to inventory slot (swaps) | 10/s with `item_action` |
 | `bank_open` **(M2)** | which bank (its index in the region, in scene-tree order). The server walks you there and sends `bank_opened` once you're in reach. | 10/s with the item intents |
 | `bank_withdraw` / `bank_deposit` **(M2)** | bank slot (0–399) or inventory slot (0–29), the item id shown there, amount (2,147,483,647 for all) | 10/s with the item intents |
@@ -172,6 +172,9 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `make_started` / `make_stopped` **(M3)** | the player (and the station and recipe). Sent to everyone who can see them, and after a cooking player's `entity_enter`. |
 | `make_message` **(M3)** | how an action went (`made`, `failed`: burnt) or why making didn't start or stopped (`nothing_to_make`, `level_too_low` with the skill and level, `inventory_full`, `cant_reach`), with the recipe for the wording. Only to you. |
 | `ate` **(M3)** | the item you ate and the HP it healed. Only to you. |
+| `drank` **(M4)** | the item you drank (a tonic). Only to you, before its `boosts`. |
+| `boosts` **(M4)** | every boost you have: each skill's index, how many levels, and the tick it ends on ([world-server.md](world-server.md#boosts-herbology)). Only to you, whenever they change: after drinking, when one wears off, and when you die. You start with none. |
+| `boost_message` **(M4)** | `worn_off` (with the skill) or `already_stronger` (with the tonic you kept). Only to you. |
 | `chat` **(M0)** | sender entity, name, role badge, text. Sent to every player within 40 m of the speaker, the speaker included. |
 | `system_message` **(M0)** | key (the client localises it) and `seconds`, for keys that count down. Keys: `chat_muted`; `idle_warning` (you'll be logged out in `seconds`); `shutdown_warning` (the world restarts in `seconds`). |
 | `dialogue` | NPC, text key, options |

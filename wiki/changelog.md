@@ -10,6 +10,15 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Herbology:**
+  - **Picking herbs:** pick herbs by hand from patches, with no tool. Horsetail grows near where you start; ginkgo saplings need level 10 and magnolia bushes level 25.
+  - **Brewing:** brew herbs into tonics at the new **brewing pot**:
+    - a **Strength tonic** from horsetail and a small tooth;
+    - a **Defence tonic** from a ginkgo leaf and bones;
+    - a **Battle tonic** from a magnolia flower and a fossil fragment.
+  - **Drinking:** drink a tonic and your Strength or Defence counts as a few levels higher in combat for 5 minutes.
+  - **Seeing your boosts:** the Skills tab shows the boosted level in green, and a timer sits under your health.
+  - See [Herbology](herbology.md).
 - A herd of **Protoceratops** grazes a walk north of where you start. They're a little tougher than small raptors but slower, and only the one you hit fights back. Every one drops bones and a **Protoceratops hide**, which you'll be able to make into armour. See [Protoceratops](protoceratops.md).
 - You now heal slowly on your own once you're out of a fight, starting about 10 seconds after the last attack. See [Combat](combat.md#hitpoints).
 - **Auto retaliate:** if something attacks you while you're idle, you fight back on your own. It's on to start with; switch it off in the Combat tab. See [Combat](combat.md#auto-retaliate).

@@ -79,6 +79,15 @@ A spot gives a handful of fish (6–12 in the shallows, 4–8 in the pool), then
 
 The recipe format (`data/recipes/`) is general: several inputs and outputs, a station, and an optional fail block, so M4's Crafting and Weapon-Crafting use the same thing at workbenches.
 
+## Herbology in M4
+
+Built in the M4 task "Herbology", accepted as proposed by the owner on 2026-12-03. The full design is in [herbology.md](herbology.md).
+- **Herb patches** are gathering nodes picked by hand, with no tool, for Herbology XP: Horsetail patch (1), Ginkgo sapling (10) and Magnolia bush (25).
+- **The Brewing pot** is Herbology's station (one station per skill). You brew a herb with a secondary item into a one-dose tonic. Brewing never fails.
+- **Tonics:** Strength tonic (1), Defence tonic (10) and Battle tonic (25, both).
+  - Each raises its skill by a few levels plus 10% for 5 minutes.
+  - The boost counts only in combat. It doesn't stack, and it ends on death or logout.
+
 ## Material tiers (working ideas)
 
 These are flavour ideas for the first regions. They're not final, and they're tuned in `data/`.

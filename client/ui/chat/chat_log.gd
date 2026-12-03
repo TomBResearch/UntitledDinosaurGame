@@ -141,6 +141,23 @@ static func ate_text(m: Proto.Ate, items: ItemCatalog) -> String:
 	return text
 
 
+## The English text for drank: what you drank.
+static func drank_text(m: Proto.Drank, items: ItemCatalog) -> String:
+	return "You drink the %s." % items.name_of(m.item_id).to_lower()
+
+
+## The English text for a boost_message: a boost wore off, or a drink was refused. skill_names are
+## the skills' display names, in data/skills.json order.
+static func boost_text(m: Proto.BoostMessage, skill_names: PackedStringArray) -> String:
+	match m.note:
+		Proto.BoostNote.ALREADY_STRONGER:
+			return "You already feel stronger than that."
+		Proto.BoostNote.WORN_OFF:
+			var skill := skill_names[m.skill] if m.skill < skill_names.size() else "skill"
+			return "Your %s boost has worn off." % skill
+	return ""
+
+
 ## "an" before a vowel, "a" otherwise.
 static func article(word: String) -> String:
 	return "an" if word != "" and "aeiou".contains(word[0].to_lower()) else "a"

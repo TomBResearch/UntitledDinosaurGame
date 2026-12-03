@@ -1,5 +1,5 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash; attack_speed_ms between attacks) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. The use option lets a player use the item on something, such as a camp fire (data/stations.json). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash; attack_speed_ms between attacks) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
   "start": {
     "equipment": { "legs": "pelt_loincloth" },
     "inventory": [
@@ -252,6 +252,63 @@
       "stackable": false,
       "tradeable": true,
       "options": ["drop", "examine"]
+    },
+    {
+      "id": "horsetail",
+      "name": "Horsetail",
+      "examine": "A jointed green stem, rough as sand. Good for brewing.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "ginkgo_leaf",
+      "name": "Ginkgo leaf",
+      "examine": "A little fan-shaped leaf. It smells sour.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "magnolia_flower",
+      "name": "Magnolia flower",
+      "examine": "A big waxy flower, one of the first there ever were.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
+      "id": "strength_tonic",
+      "name": "Strength tonic",
+      "examine": "Gritty and bitter. It makes your arms feel thicker.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drink", "drop", "examine"],
+      "potion": { "duration_ms": 300000, "boosts": [{ "skill": "strength", "levels": 2, "pct": 10 }] }
+    },
+    {
+      "id": "defence_tonic",
+      "name": "Defence tonic",
+      "examine": "Sour and chalky. Your skin feels tougher already.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drink", "drop", "examine"],
+      "potion": { "duration_ms": 300000, "boosts": [{ "skill": "defence", "levels": 2, "pct": 10 }] }
+    },
+    {
+      "id": "battle_tonic",
+      "name": "Battle tonic",
+      "examine": "Sweet, then sharp. You feel ready for anything.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drink", "drop", "examine"],
+      "potion": {
+        "duration_ms": 300000,
+        "boosts": [
+          { "skill": "strength", "levels": 3, "pct": 10 },
+          { "skill": "defence", "levels": 3, "pct": 10 }
+        ]
+      }
     }
   ]
 }

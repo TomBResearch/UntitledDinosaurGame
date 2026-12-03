@@ -16,15 +16,16 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
 
-// File is one data/nodes/<skill>.json: every node of one gathering skill.
+// File is one data/nodes/<skill>.json: every node of one skill (a gathering skill, or Herbology).
 type File struct {
 	About string `json:"about"`
-	// Skill is the gathering skill (data/skills.json id).
+	// Skill is the skill its nodes train (data/skills.json id).
 	Skill string `json:"skill"`
 	// Action is the right-click option on its nodes ("Chop"), and the verb in messages.
 	Action string `json:"action"`
-	// Tool is what the skill's tools are called in messages ("axe": "You need an axe").
-	Tool  string     `json:"tool"`
+	// Tool is what the skill's tools are called in messages ("axe": "You need an axe"). Empty: its
+	// nodes need no tool (herb patches are picked by hand), and gather at attempt_ms.
+	Tool  string     `json:"tool,omitempty"`
 	Nodes []NodeFile `json:"nodes"`
 }
 
@@ -79,7 +80,7 @@ type ModelFile struct {
 }
 
 // Shapes the client knows how to draw.
-var shapes = map[string]bool{"tree": true, "rock": true, "dig_site": true, "fishing_spot": true}
+var shapes = map[string]bool{"tree": true, "rock": true, "dig_site": true, "fishing_spot": true, "herb_patch": true}
 
 // Node is one node type.
 type Node struct {
@@ -95,10 +96,12 @@ type Node struct {
 	// The chance, in basis points (1/100 of a percent).
 	BaseBP, PerLevelBP, MaxBP int
 	MinToolTier               int
-	Gives                     []Give
-	TotalWeight               int
-	YieldMin, YieldMax        int
-	RespawnMs                 int
+	// NoTool: it's gathered by hand (its file names no tool).
+	NoTool             bool
+	Gives              []Give
+	TotalWeight        int
+	YieldMin, YieldMax int
+	RespawnMs          int
 }
 
 // Give is one thing a success can give.
@@ -173,9 +176,9 @@ var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
 var colourPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // NewCatalog checks the nodes files (by file name, in order) against the items, the skills (only
-// those in gathering may have nodes) and the level cap, and builds the catalog. Every problem is
-// returned, not just the first.
-func NewCatalog(files []NamedFile, items *item.Catalog, sk *skills.Catalog, gathering map[string]bool, maxLevel int) (*Catalog, []error) {
+// those in gatherable may have nodes: the gathering and processing skills, so Herbology can have herb
+// patches) and the level cap, and builds the catalog. Every problem is returned, not just the first.
+func NewCatalog(files []NamedFile, items *item.Catalog, sk *skills.Catalog, gatherable map[string]bool, maxLevel int) (*Catalog, []error) {
 	var problems []error
 	c := &Catalog{byID: map[string]*Node{}}
 	for _, nf := range files {
@@ -187,14 +190,14 @@ func NewCatalog(files []NamedFile, items *item.Catalog, sk *skills.Catalog, gath
 			bad("a nodes file is named after its skill: nodes/%s.json", f.Skill)
 		}
 		skill, ok := sk.Index(f.Skill)
-		if !ok || !gathering[f.Skill] {
-			bad("%q isn't a gathering skill", f.Skill)
+		if !ok || !gatherable[f.Skill] {
+			bad("%q isn't a skill with nodes (gathering, or processing)", f.Skill)
 		}
 		if f.Action == "" || utf8.RuneCountInString(f.Action) > 16 {
 			bad("action must be 1..16 characters")
 		}
-		if f.Tool == "" || utf8.RuneCountInString(f.Tool) > 16 {
-			bad("tool must be 1..16 characters")
+		if utf8.RuneCountInString(f.Tool) > 16 {
+			bad("tool must be at most 16 characters")
 		}
 		if len(f.Nodes) == 0 {
 			bad("no nodes")
@@ -217,7 +220,11 @@ func NewCatalog(files []NamedFile, items *item.Catalog, sk *skills.Catalog, gath
 			n := buildNode(df, skill, f.Skill, items, maxLevel, func(format string, args ...any) {
 				bad("%q: "+format, append([]any{df.ID}, args...)...)
 			})
-			if bestTier < max(1, n.MinToolTier) {
+			n.NoTool = f.Tool == ""
+			switch {
+			case n.NoTool && n.MinToolTier != 0:
+				bad("%q: a node gathered by hand can't need a tool tier", df.ID)
+			case !n.NoTool && bestTier < max(1, n.MinToolTier):
 				bad("%q: no %s tool of tier %d or better in items.json", df.ID, f.Skill, max(1, n.MinToolTier))
 			}
 			c.nodes = append(c.nodes, n)

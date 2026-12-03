@@ -1,7 +1,8 @@
 class_name ResourceNodeView
 extends Node3D
-## A tree, rock, dig site or fishing spot as the client draws it: a greybox shape and colour from
-## data/nodes/, with a used-up look (a stump, a flattened rock, a dug-out pit, still water) while
+## A tree, rock, dig site, fishing spot or herb patch as the client draws it: a greybox shape and
+## colour from data/nodes/, with a used-up look (a stump, a flattened rock, a dug-out pit, still water,
+## a picked-clean stub) while
 ## the server says it's depleted. It has a click shape on its own physics layer, so clicks can find it and the camera
 ## ignores it. It never moves: nodes stand where the region's markers put them.
 
@@ -20,6 +21,9 @@ const PIT_HEIGHT_M := 0.35
 const PIT_DEPLETED_HEIGHT_M := 0.08
 const SPOT_RADIUS_M := 0.9
 const SPOT_RING_SPEED := 0.6 # ripple rings per second (cosmetic)
+const HERB_RADIUS_M := 0.5
+const HERB_HEIGHT_M := 0.6
+const HERB_DEPLETED_HEIGHT_M := 0.12
 ## How far a model reaches below its marker, so it never floats where the drawn terrain dips.
 const SINK_M := 0.3
 
@@ -65,6 +69,12 @@ func set_depleted(on: bool) -> void:
 			_body.scale = ROCK_DEPLETED_SQUASH if on else ROCK_SQUASH
 		"fishing_spot":
 			_top.visible = not on
+		"herb_patch":
+			var tuft := _body.mesh as CylinderMesh
+			var h := HERB_DEPLETED_HEIGHT_M if on else HERB_HEIGHT_M
+			tuft.height = h + SINK_M
+			tuft.top_radius = HERB_RADIUS_M * (0.5 if on else 1.0)
+			_body.position.y = h / 2.0 - SINK_M / 2.0
 		_:
 			var mound := _body.mesh as CylinderMesh
 			var h := PIT_DEPLETED_HEIGHT_M if on else PIT_HEIGHT_M
@@ -140,6 +150,16 @@ func _build() -> void:
 			add_child(_top)
 			cylinder.radius = SPOT_RADIUS_M * 1.2
 			cylinder.height = 1.0
+		"herb_patch":
+			# A tuft that flares out from the ground; picked clean, a short stub.
+			var tuft := CylinderMesh.new()
+			tuft.top_radius = HERB_RADIUS_M
+			tuft.bottom_radius = HERB_RADIUS_M * 0.3
+			tuft.radial_segments = 7
+			_body.mesh = tuft
+			cylinder.radius = HERB_RADIUS_M * 1.2
+			cylinder.height = 1.0
+			shape.position.y = 0.4
 		_:
 			var mound := CylinderMesh.new()
 			mound.top_radius = PIT_RADIUS_M * 0.75

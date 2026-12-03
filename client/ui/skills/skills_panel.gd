@@ -1,7 +1,8 @@
 class_name SkillsPanel
 extends PanelContainer
 ## The skills panel: every skill with its level and a bar for progress through the level, the XP
-## and XP to the next level on hover, and the total level. It shows a PlayerSkills and redraws
+## and XP to the next level on hover, and the total level. A boosted skill shows its boosted level
+## over its real one in green ("6/4"), with the time left on hover. It shows a PlayerSkills and redraws
 ## when it changes; it decides nothing (CLAUDE.md rule 2). Its own scene, so it can join the
 ## inventory and equipment panels in one tabbed window later.
 
@@ -9,10 +10,16 @@ const BAR_HEIGHT := 4.0
 const CELL_MIN_WIDTH := 150.0
 const LEVEL_COLOR := Color(1.0, 0.9, 0.45)
 const MAX_LEVEL_COLOR := Color(0.55, 1.0, 0.45)
+const BOOST_COLOR := Color(0.45, 1.0, 0.55)
+## How often the hover text of boosted skills is redrawn, for their time left (seconds).
+const BOOST_REFRESH_S := 0.5
 
 var skills: PlayerSkills = null
 ## Your combat level, as the server says (0 until it does).
 var combat_level: int = 0
+## The server tick now, for boosts' time left (the game sets it; without it they show from tick 0).
+var tick_source: Callable = Callable()
+var _since_refresh: float = 0.0
 var _cells: Array[Control] = []
 var _levels: Array[Label] = []
 var _bars: Array[ProgressBar] = []
@@ -108,11 +115,29 @@ func _build() -> void:
 
 func _draw_skill(i: int) -> void:
 	var level := skills.level(i)
+	var color := MAX_LEVEL_COLOR if level >= skills.progression.max_level else LEVEL_COLOR
 	_levels[i].text = str(level)
-	_levels[i].add_theme_color_override("font_color",
-		MAX_LEVEL_COLOR if level >= skills.progression.max_level else LEVEL_COLOR)
+	if skills.boost(i) > 0:
+		_levels[i].text = "%d/%d" % [skills.boosted_level(i), level]
+		color = BOOST_COLOR
+	_levels[i].add_theme_color_override("font_color", color)
 	_bars[i].value = skills.progress(i)
-	_cells[i].tooltip_text = skills.describe(i)
+	_cells[i].tooltip_text = skills.describe(i, _now_tick())
+
+
+func _now_tick() -> float:
+	return tick_source.call() if tick_source.is_valid() else 0.0
+
+
+func _process(delta: float) -> void:
+	if skills == null or not visible:
+		return
+	_since_refresh += delta
+	if _since_refresh < BOOST_REFRESH_S:
+		return
+	_since_refresh = 0.0
+	for i in skills.boosted_skills():
+		_cells[i].tooltip_text = skills.describe(i, _now_tick())
 
 
 func _on_changed(skill: int) -> void:
