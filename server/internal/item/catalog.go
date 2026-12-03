@@ -482,7 +482,7 @@ func buildPotion(df DefFile, skills map[string]bool, bad func(string, ...any)) *
 			bad("%q: a boost to %q needs levels 0..%d and pct 0..%d, not both 0", df.ID, b.Skill, MaxBoostLevels, MaxBoostPct)
 		}
 		seen[b.Skill] = true
-		p.Boosts = append(p.Boosts, PotionBoost{Skill: b.Skill, Levels: b.Levels, Pct: b.Pct})
+		p.Boosts = append(p.Boosts, PotionBoost(b))
 	}
 	return p
 }
