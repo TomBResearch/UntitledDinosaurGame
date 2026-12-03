@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x9b99fd69
+const ProtocolHash uint32 = 0x6253a443
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -82,6 +82,9 @@ const (
 	MsgKitAdded             MsgID = 105
 	MsgAutoRetaliateChanged MsgID = 106
 	MsgRareDrop             MsgID = 118
+	MsgBoosts               MsgID = 124
+	MsgDrank                MsgID = 125
+	MsgBoostMessage         MsgID = 126
 )
 
 // String returns the message's schema name.
@@ -203,6 +206,12 @@ func (id MsgID) String() string {
 		return "auto_retaliate_changed"
 	case MsgRareDrop:
 		return "rare_drop"
+	case MsgBoosts:
+		return "boosts"
+	case MsgDrank:
+		return "drank"
+	case MsgBoostMessage:
+		return "boost_message"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -326,6 +335,12 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 1, true
 	case MsgRareDrop:
 		return FromServer, 54, true
+	case MsgBoosts:
+		return FromServer, 449, true
+	case MsgDrank:
+		return FromServer, 49, true
+	case MsgBoostMessage:
+		return FromServer, 51, true
 	}
 	return 0, 0, false
 }
@@ -448,6 +463,12 @@ func newMessage(id MsgID) Message {
 		return &AutoRetaliateChanged{}
 	case MsgRareDrop:
 		return &RareDrop{}
+	case MsgBoosts:
+		return &Boosts{}
+	case MsgDrank:
+		return &Drank{}
+	case MsgBoostMessage:
+		return &BoostMessage{}
 	}
 	return nil
 }
@@ -568,9 +589,13 @@ const (
 	// after eating you can't eat again (data/progression.json eating.delay_ms): an eat in that time is
 	// ignored. Allowed at full HP.
 	ItemOptionEat ItemOption = 3
+	// Drink an inventory item (one dose; it's used up). Only for items whose data lists the drink
+	// option. It boosts skills for a while (boosts); if every boost it gives is smaller than one you
+	// already have, you keep the dose and get boost_message already_stronger instead.
+	ItemOptionDrink ItemOption = 4
 )
 
-const itemOptionCount = 4
+const itemOptionCount = 5
 
 // Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
 type ItemRefusal uint8
@@ -674,6 +699,19 @@ const (
 )
 
 const combatNoteCount = 2
+
+// Why a boost changed other than by drinking, sent only to you (boost_message).
+type BoostNote uint8
+
+// BoostNote values.
+const (
+	// Every boost the potion (`item_id`) would give is smaller than one you already have: you kept it.
+	BoostNoteAlreadyStronger BoostNote = 0
+	// Your boost to `skill` ran out.
+	BoostNoteWornOff BoostNote = 1
+)
+
+const boostNoteCount = 2
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -791,6 +829,28 @@ func (m *EquipmentSlot) decode(d *decoder) {
 	m.Slot = EquipSlot(d.enum(equipSlotCount))
 	m.ItemID = d.str(48)
 	m.Qty = d.u32()
+}
+
+// A boost to one of your skills (docs/design/herbology.md): your level in it counts as `amount` more
+// (for combat) until ends_tick.
+type Boost struct {
+	// The skill's index in data/skills.json.
+	Skill  uint8
+	Amount uint8
+	// The tick it ends on.
+	EndsTick uint32
+}
+
+func (m *Boost) encode(e *encoder) {
+	e.u8(m.Skill)
+	e.u8(m.Amount)
+	e.u32(m.EndsTick)
+}
+
+func (m *Boost) decode(d *decoder) {
+	m.Skill = d.u8()
+	m.Amount = d.u8()
+	m.EndsTick = d.u32()
 }
 
 // The first message on a connection. Its id and first field never change, so a server can
@@ -2131,6 +2191,72 @@ func (m *RareDrop) decode(d *decoder) {
 
 // MessageID returns MsgRareDrop.
 func (*RareDrop) MessageID() MsgID { return MsgRareDrop }
+
+// Every boost you have now, at most one per skill. Sent only to you, whenever they change: you drank
+// something, one ran out, or you died (they all end). You start with none.
+type Boosts struct {
+	Boosts []Boost
+}
+
+func (m *Boosts) encode(e *encoder) {
+	if e.listLen(len(m.Boosts), 64) {
+		for i := range m.Boosts {
+			m.Boosts[i].encode(e)
+		}
+	}
+}
+
+func (m *Boosts) decode(d *decoder) {
+	if n := d.listLen(64); n > 0 {
+		m.Boosts = make([]Boost, n)
+		for i := range m.Boosts {
+			m.Boosts[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgBoosts.
+func (*Boosts) MessageID() MsgID { return MsgBoosts }
+
+// You drank something. Sent only to you, before the boosts it gave.
+type Drank struct {
+	ItemID string
+}
+
+func (m *Drank) encode(e *encoder) {
+	e.str(m.ItemID, 48)
+}
+
+func (m *Drank) decode(d *decoder) {
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgDrank.
+func (*Drank) MessageID() MsgID { return MsgDrank }
+
+// A boost changed other than by drinking, or a drink was refused. Sent only to you.
+type BoostMessage struct {
+	Note BoostNote
+	// For worn_off: the skill's index in data/skills.json. 0 otherwise.
+	Skill uint8
+	// For already_stronger: the potion. Empty otherwise.
+	ItemID string
+}
+
+func (m *BoostMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), boostNoteCount)
+	e.u8(m.Skill)
+	e.str(m.ItemID, 48)
+}
+
+func (m *BoostMessage) decode(d *decoder) {
+	m.Note = BoostNote(d.enum(boostNoteCount))
+	m.Skill = d.u8()
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgBoostMessage.
+func (*BoostMessage) MessageID() MsgID { return MsgBoostMessage }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

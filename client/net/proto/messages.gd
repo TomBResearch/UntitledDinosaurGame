@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x9b99fd69
+const PROTOCOL_HASH: int = 0x6253a443
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -95,6 +95,10 @@ enum ItemOption {
 	## after eating you can't eat again (data/progression.json eating.delay_ms): an eat in that time is
 	## ignored. Allowed at full HP.
 	EAT = 3,
+	## Drink an inventory item (one dose; it's used up). Only for items whose data lists the drink
+	## option. It boosts skills for a while (boosts); if every boost it gives is smaller than one you
+	## already have, you keep the dose and get boost_message already_stronger instead.
+	DRINK = 4,
 }
 
 ## Why the server refused an item action that was fair to ask for. The client explains it in the chat box.
@@ -170,6 +174,14 @@ enum CombatNote {
 	ALREADY_DEAD = 1,
 }
 
+## Why a boost changed other than by drinking, sent only to you (boost_message).
+enum BoostNote {
+	## Every boost the potion (`item_id`) would give is smaller than one you already have: you kept it.
+	ALREADY_STRONGER = 0,
+	## Your boost to `skill` ran out.
+	WORN_OFF = 1,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -229,6 +241,9 @@ const MSG_COMBAT_MESSAGE: int = 104
 const MSG_KIT_ADDED: int = 105
 const MSG_AUTO_RETALIATE_CHANGED: int = 106
 const MSG_RARE_DROP: int = 118
+const MSG_BOOSTS: int = 124
+const MSG_DRANK: int = 125
+const MSG_BOOST_MESSAGE: int = 126
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -626,6 +641,12 @@ static func new_message(id: int) -> Message:
 			return AutoRetaliateChanged.new()
 		MSG_RARE_DROP:
 			return RareDrop.new()
+		MSG_BOOSTS:
+			return Boosts.new()
+		MSG_DRANK:
+			return Drank.new()
+		MSG_BOOST_MESSAGE:
+			return BoostMessage.new()
 	return null
 
 
@@ -729,6 +750,26 @@ class EquipmentSlot extends RefCounted:
 		slot = r.enum8(11) as EquipSlot
 		item_id = r.utf8(48)
 		qty = r.u32()
+
+
+## A boost to one of your skills (docs/design/herbology.md): your level in it counts as `amount` more
+## (for combat) until ends_tick.
+class Boost extends RefCounted:
+	## The skill's index in data/skills.json.
+	var skill: int = 0
+	var amount: int = 0
+	## The tick it ends on.
+	var ends_tick: int = 0
+
+	func encode_body(w: Writer) -> void:
+		w.u8(skill)
+		w.u8(amount)
+		w.u32(ends_tick)
+
+	func decode_body(r: Reader) -> void:
+		skill = r.u8()
+		amount = r.u8()
+		ends_tick = r.u32()
 
 
 ## The first message on a connection. Its id and first field never change, so a server can
@@ -863,13 +904,13 @@ class ItemAction extends Message:
 		w.enum8(container, 2)
 		w.u8(slot)
 		w.utf8(item_id, 48)
-		w.enum8(option, 4)
+		w.enum8(option, 5)
 
 	func decode_body(r: Reader) -> void:
 		container = r.enum8(2) as ItemContainer
 		slot = r.u8()
 		item_id = r.utf8(48)
-		option = r.enum8(4) as ItemOption
+		option = r.enum8(5) as ItemOption
 
 
 ## Move an inventory item to another inventory slot, swapping with whatever is there.
@@ -2434,3 +2475,89 @@ class RareDrop extends Message:
 	func decode_body(r: Reader) -> void:
 		item_id = r.utf8(48)
 		qty = r.u32()
+
+
+## Every boost you have now, at most one per skill. Sent only to you, whenever they change: you drank
+## something, one ran out, or you died (they all end). You start with none.
+class Boosts extends Message:
+	var boosts: Array[Boost] = []
+
+	func message_id() -> int:
+		return MSG_BOOSTS
+
+	func message_name() -> String:
+		return "boosts"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 449
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(boosts.size(), 64):
+			for item in boosts:
+				if item == null:
+					w.fail("boosts has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(64)):
+			var item := Boost.new()
+			item.decode_body(r)
+			boosts.append(item)
+
+
+## You drank something. Sent only to you, before the boosts it gave.
+class Drank extends Message:
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_DRANK
+
+	func message_name() -> String:
+		return "drank"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 49
+
+	func encode_body(w: Writer) -> void:
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		item_id = r.utf8(48)
+
+
+## A boost changed other than by drinking, or a drink was refused. Sent only to you.
+class BoostMessage extends Message:
+	var note: BoostNote = BoostNote.ALREADY_STRONGER
+	## For worn_off: the skill's index in data/skills.json. 0 otherwise.
+	var skill: int = 0
+	## For already_stronger: the potion. Empty otherwise.
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_BOOST_MESSAGE
+
+	func message_name() -> String:
+		return "boost_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 51
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 2)
+		w.u8(skill)
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(2) as BoostNote
+		skill = r.u8()
+		item_id = r.utf8(48)

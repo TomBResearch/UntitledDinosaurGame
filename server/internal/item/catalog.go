@@ -60,16 +60,17 @@ func ParseSlot(id string) (Slot, bool) {
 
 // The right-click options an item can have in data/items.json. Use picks the item to use on
 // something (a station, such as a camp fire): it never reaches the server on its own. Eat needs a
-// food block.
+// food block, and drink a potion block.
 const (
 	OptionEquip   = "equip"
 	OptionDrop    = "drop"
 	OptionExamine = "examine"
 	OptionUse     = "use"
 	OptionEat     = "eat"
+	OptionDrink   = "drink"
 )
 
-var knownOptions = map[string]bool{OptionEquip: true, OptionDrop: true, OptionExamine: true, OptionUse: true, OptionEat: true}
+var knownOptions = map[string]bool{OptionEquip: true, OptionDrop: true, OptionExamine: true, OptionUse: true, OptionEat: true, OptionDrink: true}
 
 // Def is one item type.
 type Def struct {
@@ -88,6 +89,8 @@ type Def struct {
 	Tool *Tool
 	// Food is set for items that can be eaten.
 	Food *Food
+	// Potion is set for items that can be drunk.
+	Potion *Potion
 }
 
 // Food makes an item edible (docs/design/combat.md, "Healing"): eating it uses it up and gives back
@@ -95,6 +98,36 @@ type Def struct {
 type Food struct {
 	Heal int
 }
+
+// Potion makes an item drinkable (docs/design/herbology.md): drinking it uses it up and boosts
+// skills for DurationMs.
+type Potion struct {
+	DurationMs int
+	// Boosts are the skills it raises, in file order, each at most once.
+	Boosts []PotionBoost
+}
+
+// PotionBoost is one skill a potion raises: by Levels plus Pct% of the player's level in it
+// (rounded down), worked out when it's drunk.
+type PotionBoost struct {
+	// Skill is the skill's id (data/skills.json).
+	Skill  string
+	Levels int
+	Pct    int
+}
+
+// Amount is how many levels the boost adds for a player at this level.
+func (b PotionBoost) Amount(level int) int { return b.Levels + level*b.Pct/100 }
+
+// Limits on potions: a boost is at most MaxBoostLevels plus MaxBoostPct% (so it fits the protocol's
+// u8 even at the level cap), and lasts at most MaxPotionMs.
+const (
+	MaxBoostLevels = 50
+	MaxBoostPct    = 50
+	MinPotionMs    = 1_000
+	MaxPotionMs    = 3_600_000
+	MaxBoosts      = 4
+)
 
 // MaxHeal is the most HP one item can heal.
 const MaxHeal = 10_000
@@ -255,15 +288,29 @@ type StackFile struct {
 
 // DefFile is one item in data/items.json.
 type DefFile struct {
-	ID        string     `json:"id"`
-	Name      string     `json:"name"`
-	Examine   string     `json:"examine"`
-	Stackable bool       `json:"stackable"`
-	Tradeable bool       `json:"tradeable"`
-	Options   []string   `json:"options"`
-	Equip     *EquipFile `json:"equip,omitempty"`
-	Tool      *ToolFile  `json:"tool,omitempty"`
-	Food      *FoodFile  `json:"food,omitempty"`
+	ID        string      `json:"id"`
+	Name      string      `json:"name"`
+	Examine   string      `json:"examine"`
+	Stackable bool        `json:"stackable"`
+	Tradeable bool        `json:"tradeable"`
+	Options   []string    `json:"options"`
+	Equip     *EquipFile  `json:"equip,omitempty"`
+	Tool      *ToolFile   `json:"tool,omitempty"`
+	Food      *FoodFile   `json:"food,omitempty"`
+	Potion    *PotionFile `json:"potion,omitempty"`
+}
+
+// PotionFile is an item's potion block.
+type PotionFile struct {
+	DurationMs int               `json:"duration_ms"`
+	Boosts     []PotionBoostFile `json:"boosts"`
+}
+
+// PotionBoostFile is one boost in a potion block.
+type PotionBoostFile struct {
+	Skill  string `json:"skill"`
+	Levels int    `json:"levels"`
+	Pct    int    `json:"pct"`
 }
 
 // FoodFile is an item's food block.
@@ -394,6 +441,12 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 			}
 			d.Food = &Food{Heal: df.Food.Heal}
 		}
+		if seen[OptionDrink] != (df.Potion != nil) {
+			bad("%q: the drink option and the potion block go together", df.ID)
+		}
+		if df.Potion != nil {
+			d.Potion = buildPotion(df, skills, bad)
+		}
 		c.defs = append(c.defs, d)
 		c.byID[d.ID] = d
 	}
@@ -401,6 +454,37 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 		c.start, problems = c.buildStart(f.Start)
 	}
 	return c, problems
+}
+
+func buildPotion(df DefFile, skills map[string]bool, bad func(string, ...any)) *Potion {
+	pf := df.Potion
+	p := &Potion{DurationMs: pf.DurationMs}
+	if df.Stackable {
+		bad("%q: potions can't be stackable (one dose is drunk at a time, from its slot)", df.ID)
+	}
+	if df.Food != nil {
+		bad("%q: an item is food or a potion, not both", df.ID)
+	}
+	if pf.DurationMs < MinPotionMs || pf.DurationMs > MaxPotionMs {
+		bad("%q: potion duration_ms must be %d..%d, got %d", df.ID, MinPotionMs, MaxPotionMs, pf.DurationMs)
+	}
+	if len(pf.Boosts) == 0 || len(pf.Boosts) > MaxBoosts {
+		bad("%q: a potion has 1..%d boosts", df.ID, MaxBoosts)
+	}
+	seen := map[string]bool{}
+	for _, b := range pf.Boosts {
+		switch {
+		case !skills[b.Skill]:
+			bad("%q: boosts unknown skill %q", df.ID, b.Skill)
+		case seen[b.Skill]:
+			bad("%q: boosts %q twice", df.ID, b.Skill)
+		case b.Levels < 0 || b.Levels > MaxBoostLevels || b.Pct < 0 || b.Pct > MaxBoostPct || b.Levels+b.Pct == 0:
+			bad("%q: a boost to %q needs levels 0..%d and pct 0..%d, not both 0", df.ID, b.Skill, MaxBoostLevels, MaxBoostPct)
+		}
+		seen[b.Skill] = true
+		p.Boosts = append(p.Boosts, PotionBoost{Skill: b.Skill, Levels: b.Levels, Pct: b.Pct})
+	}
+	return p
 }
 
 func buildEquip(df DefFile, skills map[string]bool, maxLevel int, bad func(string, ...any)) *Equip {

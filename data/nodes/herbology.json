@@ -1,0 +1,52 @@
+{
+  "about": "Herbology nodes: herb patches, picked by hand with no tool (docs/design/herbology.md). Each attempt takes attempt_ms, and succeeds with chance base_pct at the node's level, plus per_level_pct for each level above it, up to max_pct. A success gives xp and one entry of gives, picked by weight. A patch gives between yield.min and yield.max herbs, then is picked clean for respawn_ms while it regrows. model is its greybox look on the client.",
+  "skill": "herbology",
+  "action": "Pick",
+  "nodes": [
+    {
+      "id": "horsetail_patch",
+      "name": "Horsetail patch",
+      "examine": "A clump of stiff, jointed green stems.",
+      "level": 1,
+      "xp": 15,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 50, "per_level_pct": 2, "max_pct": 95 },
+      "gives": [
+        { "item": "horsetail", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 3, "max": 5 },
+      "respawn_ms": 15000,
+      "model": { "shape": "herb_patch", "colour": "#6f9a3a", "depleted_colour": "#7a6a45" }
+    },
+    {
+      "id": "ginkgo_sapling",
+      "name": "Ginkgo sapling",
+      "examine": "A young ginkgo, covered in little fan-shaped leaves.",
+      "level": 10,
+      "xp": 30,
+      "attempt_ms": 2400,
+      "chance": { "base_pct": 40, "per_level_pct": 1.5, "max_pct": 90 },
+      "gives": [
+        { "item": "ginkgo_leaf", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 3, "max": 5 },
+      "respawn_ms": 20000,
+      "model": { "shape": "herb_patch", "colour": "#a8b83a", "depleted_colour": "#6e6a45" }
+    },
+    {
+      "id": "magnolia_bush",
+      "name": "Magnolia bush",
+      "examine": "A leafy bush with big pale flowers.",
+      "level": 25,
+      "xp": 55,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 35, "per_level_pct": 1.5, "max_pct": 85 },
+      "gives": [
+        { "item": "magnolia_flower", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 3, "max": 5 },
+      "respawn_ms": 30000,
+      "model": { "shape": "herb_patch", "colour": "#e6c8d8", "depleted_colour": "#5e6a45" }
+    }
+  ]
+}
