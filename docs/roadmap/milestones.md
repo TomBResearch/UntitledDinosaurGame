@@ -85,7 +85,18 @@ Planned with the owner on 2026-12-03: one station per skill (Knapping stone, Bre
 
 ## M5: Abilities, Ranged and Voodoo
 
-Abilities 1–4 with gear modifiers, ground telegraphs, the first mini-boss with dodgeable attacks, Ranged (slingshot and ammo) and Voodoo (staffs, runes or totems, to be decided).
+Abilities 1–4 with gear modifiers, ground telegraphs, the first mini-boss with dodgeable attacks, Ranged (slingshot and ammo) and Voodoo (staffs and charm stones).
+
+Planned with the owner on 2026-12-03 ([open-questions.md](../open-questions.md#answered)): the abilities as designed in [combat.md](../design/combat.md#abilities-keys-14), slingshots firing knapped shot by rock tier, Voodoo casting with bone, shell and tooth charm stones from the Workbench, and a Raptor matriarch as the first mini-boss. Every task proposes its names and numbers to the owner before building.
+
+| Task | Done when |
+|---|---|
+| Abilities and telegraphs **(wave 1)** | Keys 1–4 on the server with cooldowns from `data/`: Dash/Dodge, the melee leap, the damage-reduction defensive and weapon specials (club stun, and spear and dagger specials proposed to the owner); an ability bar in the client; one or two example gear modifiers; and the ground-shape engine (circle, cone, line, ring, shown at least 600 ms, checked against positions on the tick it lands) with a test creature attack that uses it. |
+| Ranged **(wave 1)** | The Ranged skill in combat: slingshots by wood tier and knapped shot by rock tier (stone 1, flint 20, granite 30, basalt 40, obsidian 50) made with Weapon-Crafting, the ammo slot, range and line of sight, shot used up with some left on the ground to pick up, and wiki tables. |
+| Voodoo **(wave 2, after Ranged)** | Staffs and the Voodoo skill in combat, built on Ranged's range and line of sight; bone, shell and tooth charm stones from the Workbench (1 Stone + 1 secondary makes 20), one used per cast; and key 2's ranged knockback and Voodoo root on the ability engine. |
+| The Raptor matriarch **(wave 2, after Abilities)** | A mini-boss in a lair in the greybox: pounces that land in circles, a tail sweep ring and a call for two small raptors, all shown as ground shapes you can dash out of, with its own drop table and wiki page. |
+
+**Acceptance:** fight with melee, a slingshot and a staff, use all four ability keys, and beat the Raptor matriarch by dashing out of its telegraphed attacks.
 
 ## M6: Quests and Hunting
 
