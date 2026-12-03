@@ -10,6 +10,8 @@ What's changed in each update, newest first.
 
 ## In development
 
+- You now heal slowly on your own once you're out of a fight, starting about 10 seconds after the last attack. See [Combat](combat.md#hitpoints).
+- **Auto retaliate:** if something attacks you while you're idle, you fight back on your own. It's on to start with; switch it off in the Combat tab. See [Combat](combat.md#auto-retaliate).
 - You can fish and cook. Every character now has a **Bone fishing spear** (characters made before today get one the next time they log in with a free inventory space). Click the ripples in the river to fish for lungfish (Angling), or the deep pool for coelacanth from Angling level 20; an Obsidian fishing spear fishes half as fast again from level 30. Then cook them on a camp fire (there's one by the spawn and one by the river): click the fire, or use a raw fish on it, and choose how many. At low Cooking levels you sometimes burn them; you stop burning lungfish at level 21 and coelacanth at 50. Eat cooked fish to heal (lungfish 30, coelacanth 60), with a short pause between bites. See [Angling](angling.md) and [Cooking](cooking.md).
 - You can fight! Small raptors live a short walk from where you start: click one to attack it with your new **Bone club**, watch the hits land, and pick up the bones it drops. Raptors leave you alone until you hit them, then fight back and chase you until they give up and go home. See [Combat](combat.md) and [Small raptor](small-raptor.md).
 - Every character now has a **Bone club**. Characters made before today get one the next time they log in with a free inventory space, and the chat box tells you.

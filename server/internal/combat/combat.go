@@ -51,6 +51,13 @@ type File struct {
 		PerDamage      int    `json:"per_damage"`
 		HitpointsShare [2]int `json:"hitpoints_share"`
 	} `json:"xp"`
+	// Regen: a player who hasn't attacked or been attacked for AfterCombatMs gets HP back every
+	// EveryMs (open question C5, answered 2026-12-02).
+	Regen struct {
+		HP            int `json:"hp"`
+		EveryMs       int `json:"every_ms"`
+		AfterCombatMs int `json:"after_combat_ms"`
+	} `json:"regen"`
 	Death struct {
 		// RespawnMs: how long a dead player lies there before reappearing at a respawn point.
 		RespawnMs int `json:"respawn_ms"`
@@ -72,7 +79,10 @@ type Rules struct {
 	hpNum, hpDen           int64
 	RespawnTicks           uint32
 	CorpseTicks            uint32
-	TickHz                 int
+	// Regen: RegenHP every RegenTicks, once RegenAfterTicks have passed since the player's last fight.
+	RegenHP                     int32
+	RegenTicks, RegenAfterTicks uint32
+	TickHz                      int
 	// Skill indexes (data/skills.json) of the combat skills.
 	Strength, Ranged, Voodoo, Defence, Hitpoints int
 	// StartXP is the Hitpoints XP of StartLevel.
@@ -136,6 +146,18 @@ func NewRules(f File, sk *skills.Catalog, tickHz, maxLevel int) (*Rules, []error
 	if f.Death.CorpseMs < 0 || f.Death.CorpseMs > 60_000 {
 		bad("death.corpse_ms must be 0..60000, got %d", f.Death.CorpseMs)
 	}
+	if f.Regen.HP < 0 || f.Regen.HP > 1000 {
+		bad("regen.hp must be 0..1000 (0: no regeneration), got %d", f.Regen.HP)
+	}
+	if f.Regen.EveryMs < 1000 || f.Regen.EveryMs > 600_000 {
+		bad("regen.every_ms must be 1000..600000, got %d", f.Regen.EveryMs)
+	}
+	if f.Regen.AfterCombatMs < 0 || f.Regen.AfterCombatMs > 600_000 {
+		bad("regen.after_combat_ms must be 0..600000, got %d", f.Regen.AfterCombatMs)
+	}
+	r.RegenHP = int32(f.Regen.HP)
+	r.RegenTicks = Ticks(f.Regen.EveryMs, tickHz)
+	r.RegenAfterTicks = uint32(math.Round(float64(f.Regen.AfterCombatMs) * float64(tickHz) / 1000))
 	r.RespawnTicks = Ticks(f.Death.RespawnMs, tickHz)
 	r.CorpseTicks = Ticks(f.Death.CorpseMs, tickHz)
 	if sk != nil {

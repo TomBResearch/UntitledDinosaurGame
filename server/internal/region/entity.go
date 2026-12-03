@@ -125,6 +125,11 @@ type entity struct {
 	// Players: their stance (and as last saved), and the Hitpoints XP not yet granted (a fraction).
 	stance, savedStance proto.Stance
 	hpXPRemainder       int64
+	// Players: whether they fight back on their own when attacked while idle (and as last saved).
+	retaliate, savedRetaliate bool
+	// Players: the tick of their next HP regeneration (combat.go, regen). Attacking or being
+	// attacked pushes it back.
+	regenAt uint32
 	// Creatures only.
 	creature *creatureState
 

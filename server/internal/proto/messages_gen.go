@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x1626dcb8
+const ProtocolHash uint32 = 0xe086c315
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -24,61 +24,63 @@ const MaxServerMessageSize = 22406
 
 // Message ids.
 const (
-	MsgHello            MsgID = 1
-	MsgPing             MsgID = 2
-	MsgMoveTo           MsgID = 3
-	MsgChatSay          MsgID = 4
-	MsgItemAction       MsgID = 8
-	MsgItemMove         MsgID = 9
-	MsgBankOpen         MsgID = 10
-	MsgBankWithdraw     MsgID = 11
-	MsgBankDeposit      MsgID = 12
-	MsgBankDepositAll   MsgID = 13
-	MsgGroundTake       MsgID = 14
-	MsgGather           MsgID = 15
-	MsgStationUse       MsgID = 30
-	MsgMake             MsgID = 31
-	MsgAttack           MsgID = 20
-	MsgSetStance        MsgID = 21
-	MsgWelcome          MsgID = 64
-	MsgPong             MsgID = 65
-	MsgPathStarted      MsgID = 66
-	MsgPathStopped      MsgID = 67
-	MsgEntityEnter      MsgID = 68
-	MsgEntityLeave      MsgID = 69
-	MsgChat             MsgID = 70
-	MsgKick             MsgID = 71
-	MsgSystemMessage    MsgID = 72
-	MsgSkills           MsgID = 73
-	MsgXPGained         MsgID = 74
-	MsgLevelUp          MsgID = 75
-	MsgInventoryChanged MsgID = 80
-	MsgEquipmentChanged MsgID = 81
-	MsgItemRefused      MsgID = 82
-	MsgWornChanged      MsgID = 83
-	MsgBankOpened       MsgID = 84
-	MsgBankChanged      MsgID = 85
-	MsgBankClosed       MsgID = 86
-	MsgGroundItem       MsgID = 87
-	MsgNodeState        MsgID = 90
-	MsgGatherStarted    MsgID = 91
-	MsgGatherStopped    MsgID = 92
-	MsgGatherMessage    MsgID = 93
-	MsgMakeMenu         MsgID = 112
-	MsgMakeStarted      MsgID = 113
-	MsgMakeStopped      MsgID = 114
-	MsgMakeMessage      MsgID = 115
-	MsgAte              MsgID = 116
-	MsgHit              MsgID = 96
-	MsgHPChanged        MsgID = 97
-	MsgOwnHP            MsgID = 98
-	MsgCombatTarget     MsgID = 99
-	MsgDied             MsgID = 100
-	MsgRespawned        MsgID = 101
-	MsgStanceChanged    MsgID = 102
-	MsgCombatLevel      MsgID = 103
-	MsgCombatMessage    MsgID = 104
-	MsgKitAdded         MsgID = 105
+	MsgHello                MsgID = 1
+	MsgPing                 MsgID = 2
+	MsgMoveTo               MsgID = 3
+	MsgChatSay              MsgID = 4
+	MsgItemAction           MsgID = 8
+	MsgItemMove             MsgID = 9
+	MsgBankOpen             MsgID = 10
+	MsgBankWithdraw         MsgID = 11
+	MsgBankDeposit          MsgID = 12
+	MsgBankDepositAll       MsgID = 13
+	MsgGroundTake           MsgID = 14
+	MsgGather               MsgID = 15
+	MsgStationUse           MsgID = 30
+	MsgMake                 MsgID = 31
+	MsgAttack               MsgID = 20
+	MsgSetStance            MsgID = 21
+	MsgSetAutoRetaliate     MsgID = 22
+	MsgWelcome              MsgID = 64
+	MsgPong                 MsgID = 65
+	MsgPathStarted          MsgID = 66
+	MsgPathStopped          MsgID = 67
+	MsgEntityEnter          MsgID = 68
+	MsgEntityLeave          MsgID = 69
+	MsgChat                 MsgID = 70
+	MsgKick                 MsgID = 71
+	MsgSystemMessage        MsgID = 72
+	MsgSkills               MsgID = 73
+	MsgXPGained             MsgID = 74
+	MsgLevelUp              MsgID = 75
+	MsgInventoryChanged     MsgID = 80
+	MsgEquipmentChanged     MsgID = 81
+	MsgItemRefused          MsgID = 82
+	MsgWornChanged          MsgID = 83
+	MsgBankOpened           MsgID = 84
+	MsgBankChanged          MsgID = 85
+	MsgBankClosed           MsgID = 86
+	MsgGroundItem           MsgID = 87
+	MsgNodeState            MsgID = 90
+	MsgGatherStarted        MsgID = 91
+	MsgGatherStopped        MsgID = 92
+	MsgGatherMessage        MsgID = 93
+	MsgMakeMenu             MsgID = 112
+	MsgMakeStarted          MsgID = 113
+	MsgMakeStopped          MsgID = 114
+	MsgMakeMessage          MsgID = 115
+	MsgAte                  MsgID = 116
+	MsgHit                  MsgID = 96
+	MsgHPChanged            MsgID = 97
+	MsgOwnHP                MsgID = 98
+	MsgCombatTarget         MsgID = 99
+	MsgDied                 MsgID = 100
+	MsgRespawned            MsgID = 101
+	MsgStanceChanged        MsgID = 102
+	MsgCombatLevel          MsgID = 103
+	MsgCombatMessage        MsgID = 104
+	MsgKitAdded             MsgID = 105
+	MsgAutoRetaliateChanged MsgID = 106
 )
 
 // String returns the message's schema name.
@@ -116,6 +118,8 @@ func (id MsgID) String() string {
 		return "attack"
 	case MsgSetStance:
 		return "set_stance"
+	case MsgSetAutoRetaliate:
+		return "set_auto_retaliate"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -194,6 +198,8 @@ func (id MsgID) String() string {
 		return "combat_message"
 	case MsgKitAdded:
 		return "kit_added"
+	case MsgAutoRetaliateChanged:
+		return "auto_retaliate_changed"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -232,6 +238,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgAttack:
 		return FromClient, 5, true
 	case MsgSetStance:
+		return FromClient, 1, true
+	case MsgSetAutoRetaliate:
 		return FromClient, 1, true
 	case MsgWelcome:
 		return FromServer, 44, true
@@ -311,6 +319,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 1, true
 	case MsgKitAdded:
 		return FromServer, 1471, true
+	case MsgAutoRetaliateChanged:
+		return FromServer, 1, true
 	}
 	return 0, 0, false
 }
@@ -349,6 +359,8 @@ func newMessage(id MsgID) Message {
 		return &Attack{}
 	case MsgSetStance:
 		return &SetStance{}
+	case MsgSetAutoRetaliate:
+		return &SetAutoRetaliate{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -427,6 +439,8 @@ func newMessage(id MsgID) Message {
 		return &CombatMessage{}
 	case MsgKitAdded:
 		return &KitAdded{}
+	case MsgAutoRetaliateChanged:
+		return &AutoRetaliateChanged{}
 	}
 	return nil
 }
@@ -1099,6 +1113,28 @@ func (m *SetStance) decode(d *decoder) {
 
 // MessageID returns MsgSetStance.
 func (*SetStance) MessageID() MsgID { return MsgSetStance }
+
+// Turn auto-retaliate on or off: when it's on and you're doing nothing, whatever attacks you, you
+// attack back. Kept with your character.
+type SetAutoRetaliate struct {
+	On bool
+}
+
+func (m *SetAutoRetaliate) encode(e *encoder) {
+	var f uint64
+	if m.On {
+		f |= 1 << 0
+	}
+	e.flags(f, 1)
+}
+
+func (m *SetAutoRetaliate) decode(d *decoder) {
+	f := d.flags(1, 1)
+	m.On = f&(1<<0) != 0
+}
+
+// MessageID returns MsgSetAutoRetaliate.
+func (*SetAutoRetaliate) MessageID() MsgID { return MsgSetAutoRetaliate }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -2046,6 +2082,27 @@ func (m *KitAdded) decode(d *decoder) {
 
 // MessageID returns MsgKitAdded.
 func (*KitAdded) MessageID() MsgID { return MsgKitAdded }
+
+// Whether your auto-retaliate is on: straight after welcome, and when it changes.
+type AutoRetaliateChanged struct {
+	On bool
+}
+
+func (m *AutoRetaliateChanged) encode(e *encoder) {
+	var f uint64
+	if m.On {
+		f |= 1 << 0
+	}
+	e.flags(f, 1)
+}
+
+func (m *AutoRetaliateChanged) decode(d *decoder) {
+	f := d.flags(1, 1)
+	m.On = f&(1<<0) != 0
+}
+
+// MessageID returns MsgAutoRetaliateChanged.
+func (*AutoRetaliateChanged) MessageID() MsgID { return MsgAutoRetaliateChanged }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

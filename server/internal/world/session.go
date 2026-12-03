@@ -240,6 +240,7 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 	s.character, s.lease = who.characterID, lease
 	join.Character, join.Lease, join.HP, join.XP = who.characterID, lease, c.HP, c.XP
 	join.Stance = region.ParseStance(c.Stance)
+	join.AutoRetaliate = c.AutoRetaliate == nil || *c.AutoRetaliate
 	if r, ok := s.srv.regions[c.Region]; ok && c.Pos != nil {
 		s.region, join.Start = r, c.Pos
 	}

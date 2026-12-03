@@ -40,7 +40,7 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 		// for one account take turns: only one can find no lease and take one. The API's renames and
 		// deletes lock the character's row too.
 		rows, err := tx.Query(ctx, `SELECT id::text, deleted_at IS NOT NULL, coalesce(region, ''), pos_x, pos_y, pos_z, hp,
-				items, bank, coalesce(stance, ''), online_world_id IS NOT NULL AND lease_until > $2
+				items, bank, coalesce(stance, ''), auto_retaliate, online_world_id IS NOT NULL AND lease_until > $2
 			FROM characters WHERE account_id = $1 ORDER BY id FOR UPDATE`, c.AccountID, c.Now)
 		if err != nil {
 			return err
@@ -50,18 +50,20 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 			var (
 				id, region      string
 				stance          string
+				retaliate       *bool
 				deleted, leased bool
 				x, y, z, hp     *int32
 				items, bank     []byte
 			)
-			if err := rows.Scan(&id, &deleted, &region, &x, &y, &z, &hp, &items, &bank, &stance, &leased); err != nil {
+			if err := rows.Scan(&id, &deleted, &region, &x, &y, &z, &hp, &items, &bank, &stance, &retaliate, &leased); err != nil {
 				rows.Close()
 				return err
 			}
 			online = online || leased
 			if id == c.CharacterID && !deleted {
 				found = true
-				out = persist.Character{ID: id, AccountID: c.AccountID, Region: region, HP: persist.HPFull, Items: items, Bank: bank, Stance: stance}
+				out = persist.Character{ID: id, AccountID: c.AccountID, Region: region, HP: persist.HPFull, Items: items, Bank: bank, Stance: stance,
+					AutoRetaliate: retaliate}
 				if x != nil && y != nil && z != nil {
 					out.Pos = &proto.Pos{X: *x, Y: *y, Z: *z}
 				}
@@ -168,12 +170,13 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 					items = coalesce($12::jsonb, items),
 					bank = coalesce($13::jsonb, bank),
 					stance = coalesce(nullif($14, ''), stance),
+					auto_retaliate = $15,
 					online_world_id = CASE WHEN $4 THEN NULL ELSE online_world_id END,
 					lease_id = CASE WHEN $4 THEN NULL ELSE lease_id END,
 					lease_until = $5
 				WHERE id = $1 AND lease_id = $2 AND online_world_id = $3`,
 				sv.CharacterID, sv.Lease, world, sv.Release, leaseUntil,
-				sv.Region, sv.Pos.X, sv.Pos.Y, sv.Pos.Z, hp(sv.HP), now, jsonb(sv.Items), jsonb(sv.Bank), sv.Stance)
+				sv.Region, sv.Pos.X, sv.Pos.Y, sv.Pos.Z, hp(sv.HP), now, jsonb(sv.Items), jsonb(sv.Bank), sv.Stance, sv.AutoRetaliate)
 		}
 		res := tx.SendBatch(ctx, b)
 		for i, sv := range saves {

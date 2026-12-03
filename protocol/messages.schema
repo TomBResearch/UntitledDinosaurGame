@@ -349,6 +349,12 @@ message set_stance = 21 client {
   stance: Stance
 }
 
+# Turn auto-retaliate on or off: when it's on and you're doing nothing, whatever attacks you, you
+# attack back. Kept with your character.
+message set_auto_retaliate = 22 client {
+  on: bool
+}
+
 ## Server -> client (events) ##
 
 # Reply to hello once the ticket is accepted.
@@ -647,4 +653,9 @@ message combat_message = 104 server {
 # your items when you join.
 message kit_added = 105 server {
   items: list<string<48>, 30>
+}
+
+# Whether your auto-retaliate is on: straight after welcome, and when it changes.
+message auto_retaliate_changed = 106 server {
+  on: bool
 }

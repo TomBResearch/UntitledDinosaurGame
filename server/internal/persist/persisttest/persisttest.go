@@ -130,17 +130,18 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		}
 	})
 
-	t.Run("the stance is saved, kept by saves without it, and loaded next time", func(t *testing.T) {
+	t.Run("the stance and auto-retaliate are saved and loaded next time", func(t *testing.T) {
 		acc := h.NewAccount(t)
 		id := h.AddCharacter(t, acc)
 		c, lease := mustClaim(t, acc, id, world1, T0)
-		if c.Stance != "" {
-			t.Fatalf("a new character has stance %q", c.Stance)
+		if c.Stance != "" || c.AutoRetaliate != nil {
+			t.Fatalf("a new character has stance %q and auto-retaliate %v", c.Stance, c.AutoRetaliate)
 		}
 		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Stance: "defend"})
 		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Release: true})
-		if c, _ = mustClaim(t, acc, id, world1, T0.Add(2*time.Second)); c.Stance != "defend" {
-			t.Fatalf("loaded stance %q, want defend", c.Stance)
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(2*time.Second)); c.Stance != "defend" ||
+			c.AutoRetaliate == nil || *c.AutoRetaliate {
+			t.Fatalf("loaded stance %q and auto-retaliate %v, want defend and off", c.Stance, c.AutoRetaliate)
 		}
 	})
 
