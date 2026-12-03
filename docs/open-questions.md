@@ -2,12 +2,6 @@
 
 Agents: if your task depends on one of these, **ask the owner** before building. Proposals are only suggestions until the owner answers. When a question is answered, move it to the "Answered" table with the date.
 
-## Combat
-
-| # | Question | Proposal | Blocks |
-|---|---|---|---|
-| C4 | What does **Voodoo** use up when casting? | Craftable "fetishes" or charm stones, made with Crafting or Herbology | M5 |
-
 ## Items and crafting
 
 | # | Question | Proposal | Blocks |
@@ -25,6 +19,10 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-03 | C4: What Voodoo uses up | **Charm stones**, one per cast. For now three kinds: bone, shell and tooth charm stones, made at the Workbench with Crafting, where 1 Stone and 1 secondary (Bones, Shells or a Small tooth) make 20 charm stones. Levels, XP and spell strengths are for the Voodoo task to propose. |
+| 2026-12-03 | M5 abilities | As designed in [design/combat.md](design/combat.md#abilities-keys-14): Dash/Dodge, the style utility, the damage-reduction defensive and the weapon special, cooldowns as first guesses, with one or two example gear modifiers. |
+| 2026-12-03 | M5 mini-boss | A **Raptor matriarch**: a big pack leader whose pounces land in circles, with a tail sweep in a ring, and who calls two small raptors to help. Stats, lair and drops are for the mini-boss task to propose. |
+| 2026-12-03 | M5 Ranged ammo | Slingshots fire **knapped shot by rock tier**, made with Weapon-Crafting: stone 1, flint 20, granite 30, basalt 40, obsidian 50. Shot is used up, and some can be picked back up. Slingshot tiers, numbers and recovery chance are for the Ranged task to propose. |
 | 2026-12-03 | Crafting in M4: the Workbench, tools, hide armour and shell jewellery | As proposed, with two changes. Accepted as proposed: the Workbench (option Craft); Crafting makes every gathering tool, one recipe per tier from that tier's wood and stone or bone, the obsidian tools included; nothing fails; 3 s per action; hide armour needs Defence 10 to wear, made from Crafting 8 to 14; the Tooth necklace (Crafting 25, +2 accuracy, +4 melee strength). **Changes:** hide armour is "the basic tier-10 armour", and shell jewellery gives only very tiny bonuses (Shell ring +1 accuracy; Shell necklace +1 accuracy and +1 defence). Higher tiers of both come later (I1). See [design/skills.md](design/skills.md#crafting-in-m4). |
 | 2026-12-03 | Moving saved starters to their new ids | The old starters' saved items are renamed when they're loaded, by a rename version saved with them, not by a migration; top-up 2 now gives the Wooden fishing spear ([ADR 0021](decisions/0021-item-renames-on-load.md)). The agent's technical choice, accepted by the owner. |
 | 2026-12-03 | Mobile browsers (P4) | Desktop browsers first. New UI stays touch-safe (no hover-only actions). Real mobile support is decided at M7. |
