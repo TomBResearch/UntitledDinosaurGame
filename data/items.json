@@ -95,6 +95,14 @@
       "options": ["drop", "examine"]
     },
     {
+      "id": "protoceratops_hide",
+      "name": "Protoceratops hide",
+      "examine": "A thick, leathery hide with a bony frill edge. A Workbench could make something of this.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["drop", "examine"]
+    },
+    {
       "id": "fossil_fragment",
       "name": "Fossil fragment",
       "examine": "A chip of stone-turned bone.",

@@ -1,20 +1,24 @@
 class_name CreatureView
 extends Node3D
-## A creature as the client draws it: a greybox raptor in its data's colour and size, its name and
+## A creature as the client draws it: a greybox model of its data's shape (a raptor or a
+## protoceratops) in its data's colour and size, its name and
 ## combat level over its head, and an HP bar while it's hurt. Like a player, it never decides where
 ## it is: its position is its MotionTrack at the tick the entity manager passes in, plus any
 ## ErrorBlend correction. It has a click shape on the node click layer, so a click finds it and the
 ## camera ignores it. A dead creature lies on its side until the server removes it.
 
-## Greybox sizes at scale 1, in metres (cosmetic).
+## Greybox raptor sizes at scale 1, in metres (cosmetic).
 const BODY_SIZE := Vector3(0.45, 0.45, 1.0)
 const BODY_HEIGHT_M := 0.75
 const NECK_LENGTH_M := 0.45
 const HEAD_SIZE := Vector3(0.28, 0.28, 0.45)
 const TAIL_LENGTH_M := 1.1
 const LEG_LENGTH_M := 0.6
-const LABEL_HEIGHT_M := 1.75
-const BAR_HEIGHT_M := 1.55
+## Per shape at scale 1 (cosmetic): the name's and HP bar's heights, and the click box's size.
+const LOOKS: Dictionary[String, Dictionary] = {
+	"raptor": {"label": 1.75, "bar": 1.55, "click": Vector3(0.9, 1.4, 2.0)},
+	"protoceratops": {"label": 1.35, "bar": 1.15, "click": Vector3(1.0, 1.0, 1.9)},
+}
 const SPLAT_HEIGHT_M := 1.0
 const NAME_COLOR := Color(1.0, 1.0, 0.55)
 ## How fast it turns to face where it's going, in radians a second.
@@ -54,7 +58,11 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, catalog: CreatureCatalog) -> 
 	_model.name = "Model"
 	_model.scale = Vector3.ONE * s
 	add_child(_model)
-	_build_raptor(catalog.colour_of(creature_id))
+	var shape := catalog.shape_of(creature_id)
+	if not LOOKS.has(shape):
+		shape = "raptor"
+	var look: Dictionary = LOOKS[shape]
+	_build(_parts_of(shape), catalog.colour_of(creature_id))
 	_label.name = "Name"
 	_label.text = "%s (level %d)" % [catalog.name_of(creature_id), enter.combat_level]
 	_label.modulate = NAME_COLOR
@@ -63,12 +71,12 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, catalog: CreatureCatalog) -> 
 	_label.font_size = 28
 	_label.pixel_size = 0.005
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.position.y = LABEL_HEIGHT_M * s
+	_label.position.y = (look["label"] as float) * s
 	add_child(_label)
-	bar.position.y = BAR_HEIGHT_M * s
+	bar.position.y = (look["bar"] as float) * s
 	add_child(bar)
 	bar.set_hp(enter.hp, false)
-	_add_click(s)
+	_add_click((look["click"] as Vector3) * s)
 	set_dead(enter.dead, true)
 
 
@@ -76,12 +84,23 @@ func label_text() -> String:
 	return _label.text
 
 
-func _build_raptor(colour: Color) -> void:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = colour
-	m.roughness = 0.9
-	var parts: Array[Array] = [
-		# name, mesh size, position, rotation about x
+## The model's parts for a shape (facing -z): name, box size, position, rotation about x.
+static func _parts_of(shape: String) -> Array[Array]:
+	if shape == "protoceratops":
+		# Sheep-sized: a low, wide body on four stubby legs, a big head with a beak and a frill
+		# tilted back over the neck, and a short tail.
+		return [
+			["Body", Vector3(0.6, 0.5, 0.95), Vector3(0, 0.5, 0), 0.0],
+			["Head", Vector3(0.36, 0.32, 0.4), Vector3(0, 0.58, -0.62), 0.0],
+			["Beak", Vector3(0.16, 0.18, 0.2), Vector3(0, 0.5, -0.88), -0.3],
+			["Frill", Vector3(0.62, 0.48, 0.06), Vector3(0, 0.82, -0.44), 0.5],
+			["Tail", Vector3(0.24, 0.24, 0.45), Vector3(0, 0.52, 0.65), -0.2],
+			["LegFrontLeft", Vector3(0.15, 0.3, 0.15), Vector3(-0.2, 0.15, -0.3), 0.0],
+			["LegFrontRight", Vector3(0.15, 0.3, 0.15), Vector3(0.2, 0.15, -0.3), 0.0],
+			["LegBackLeft", Vector3(0.15, 0.3, 0.15), Vector3(-0.2, 0.15, 0.3), 0.0],
+			["LegBackRight", Vector3(0.15, 0.3, 0.15), Vector3(0.2, 0.15, 0.3), 0.0],
+		]
+	return [
 		["Body", BODY_SIZE, Vector3(0, BODY_HEIGHT_M, 0), 0.0],
 		["Neck", Vector3(0.2, NECK_LENGTH_M, 0.2), Vector3(0, BODY_HEIGHT_M + 0.25, -0.5), -0.6],
 		["Head", HEAD_SIZE, Vector3(0, BODY_HEIGHT_M + 0.45, -0.78), 0.0],
@@ -89,6 +108,12 @@ func _build_raptor(colour: Color) -> void:
 		["LegLeft", Vector3(0.12, LEG_LENGTH_M, 0.12), Vector3(-0.15, LEG_LENGTH_M / 2, 0.05), 0.0],
 		["LegRight", Vector3(0.12, LEG_LENGTH_M, 0.12), Vector3(0.15, LEG_LENGTH_M / 2, 0.05), 0.0],
 	]
+
+
+func _build(parts: Array[Array], colour: Color) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = 0.9
 	for p: Array in parts:
 		var box := BoxMesh.new()
 		box.size = p[1]
@@ -101,7 +126,7 @@ func _build_raptor(colour: Color) -> void:
 		_model.add_child(mi)
 
 
-func _add_click(s: float) -> void:
+func _add_click(size: Vector3) -> void:
 	var click := StaticBody3D.new()
 	click.name = "Click"
 	click.collision_layer = 1 << (ResourceNodeView.CLICK_LAYER - 1)
@@ -110,9 +135,9 @@ func _add_click(s: float) -> void:
 	click.set_meta("creature", true)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.9, 1.4, 2.0) * s
+	box.size = size
 	shape.shape = box
-	shape.position.y = 0.7 * s
+	shape.position.y = size.y / 2.0
 	click.add_child(shape)
 	add_child(click)
 

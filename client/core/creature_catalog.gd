@@ -56,7 +56,7 @@ func level_of(id: String) -> int:
 	return JsonRead.whole(_def(id), "level", 0)
 
 
-## The greybox shape ("raptor").
+## The greybox shape ("raptor" or "protoceratops").
 func shape_of(id: String) -> String:
 	return JsonRead.text(JsonRead.object(_def(id), "model"), "shape", "raptor")
 

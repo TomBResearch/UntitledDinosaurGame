@@ -1,7 +1,7 @@
 ---
 title: Changelog
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Changelog
@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- A herd of **Protoceratops** grazes a walk north of where you start. They're a little tougher than small raptors but slower, and only the one you hit fights back. Every one drops bones and a **Protoceratops hide**, which you'll be able to make into armour. See [Protoceratops](protoceratops.md).
 - You now heal slowly on your own once you're out of a fight, starting about 10 seconds after the last attack. See [Combat](combat.md#hitpoints).
 - **Auto retaliate:** if something attacks you while you're idle, you fight back on your own. It's on to start with; switch it off in the Combat tab. See [Combat](combat.md#auto-retaliate).
 - You can fish and cook. Every character now has a **Bone fishing spear** (characters made before today get one the next time they log in with a free inventory space). Click the ripples in the river to fish for lungfish (Angling), or the deep pool for coelacanth from Angling level 20; an Obsidian fishing spear fishes half as fast again from level 30. Then cook them on a camp fire (there's one by the spawn and one by the river): click the fire, or use a raw fish on it, and choose how many. At low Cooking levels you sometimes burn them; you stop burning lungfish at level 21 and coelacanth at 50. Eat cooked fish to heal (lungfish 30, coelacanth 60), with a short pause between bites. See [Angling](angling.md) and [Cooking](cooking.md).

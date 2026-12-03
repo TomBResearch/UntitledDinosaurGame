@@ -3,7 +3,8 @@
     {"pos":[-14.000,1.100,5.500],"yaw":0.000}
   ],
   "creature_spawns": [
-    {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000}
+    {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000},
+    {"count":4,"creature_id":"protoceratops","pos":[-16.000,1.270,-22.000],"respawn_s":0.000,"wander_radius":0.000}
   ],
   "entry_points": [],
   "exits": [],
@@ -2891,7 +2892,7 @@
     {"pos":[-2.500,1.250,20.000]},
     {"pos":[18.000,0.750,22.000]}
   ],
-  "source_hash": "1ccf4a08e9409227b4025c6957944a8e70b251d3312e4567797c17123dfb6ddd",
+  "source_hash": "28545b9cb876a6e33772721f791a05b51ef15425ac6107240ac25748912e5729",
   "stations": [
     {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
     {"pos":[20.000,0.688,22.500],"station":"camp_fire"},

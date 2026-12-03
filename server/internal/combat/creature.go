@@ -69,7 +69,7 @@ type CreatureModelFile struct {
 }
 
 // Shapes the client knows how to draw.
-var creatureShapes = map[string]bool{"raptor": true}
+var creatureShapes = map[string]bool{"raptor": true, "protoceratops": true}
 
 // Creature is one creature type.
 type Creature struct {
