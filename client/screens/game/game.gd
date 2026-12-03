@@ -2,9 +2,10 @@ class_name GameScreen
 extends Node3D
 ## The in-world screen: the region, every entity in view (players and resource nodes), your items
 ## on the ground, your camera and the click marker, plus a HUD with connection status, the chat box,
-## the inventory, equipment, skills and combat panels, your HP, the bank panel and XP drops. It sends
-## intents (move_to, gather, attack, set_stance, chat_say, item_action, item_move, the bank's,
-## ground_take) and draws what the server sends; nothing here decides an outcome (CLAUDE.md rule 2).
+## the inventory, equipment, skills and combat panels, your HP, the bank panel, the make-X dialogue
+## and XP drops. It sends intents (move_to, gather, attack, set_stance, chat_say, item_action,
+## item_move, the bank's, ground_take, station_use, make) and draws what the server sends; nothing
+## here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -30,6 +31,9 @@ const SCREENSHOT_EVERY_S := 2.0
 ## A node menu entry: gather from it (what a left click does), or examine it.
 const NODE_GATHER := 0
 const NODE_EXAMINE := 1
+## A station menu entry: use it (what a left click does), or examine it.
+const STATION_USE := 0
+const STATION_EXAMINE := 1
 ## A creature menu entry: attack it (what a left click does), or examine it.
 const CREATURE_ATTACK := 0
 const CREATURE_EXAMINE := 1
@@ -62,6 +66,16 @@ var _ground_entries: Array[Array] = []
 ## The right-click menu for a resource node, and the node it's open for.
 var _node_menu := PopupMenu.new()
 var _menu_node: int = 0
+## The right-click menu for a camp fire, and the fire it's open for.
+var _station_menu := PopupMenu.new()
+var _menu_fire: int = -1
+## "Use" picked on an inventory item: the slot and item, until the next click uses it on something
+## (-1 and "": not using anything).
+var use_slot: int = -1
+var use_item: String = ""
+## The make-X dialogue, and the line saying what you're using.
+var make_dialog := MakeDialog.new()
+var _use_label := Label.new()
 ## The right-click menu for a creature, and the creature it's open for.
 var _creature_menu := PopupMenu.new()
 var _menu_creature: int = 0
@@ -124,8 +138,24 @@ func _ready() -> void:
 	_creature_menu.name = "CreatureMenu"
 	_ground_menu.id_pressed.connect(_on_ground_menu_id)
 	$Hud.add_child(_ground_menu)
+	_node_menu.name = "NodeMenu"
 	_node_menu.id_pressed.connect(func(id: int) -> void: choose_node_option(_menu_node, id))
 	$Hud.add_child(_node_menu)
+	_station_menu.name = "StationMenu"
+	_station_menu.id_pressed.connect(func(id: int) -> void: choose_station_option(_menu_fire, id))
+	$Hud.add_child(_station_menu)
+	make_dialog.name = "MakeDialog"
+	make_dialog.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	make_dialog.position.y = 80
+	make_dialog.make_requested.connect(func(recipe: String, count: int) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_make(recipe, count))
+	$Hud.add_child(make_dialog)
+	_use_label.name = "UseLabel"
+	_use_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_use_label.position.y = 48
+	_use_label.visible = false
+	$Hud.add_child(_use_label)
 	_creature_menu.id_pressed.connect(func(id: int) -> void: choose_creature_option(_menu_creature, id))
 	$Hud.add_child(_creature_menu)
 
@@ -156,6 +186,15 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.item_refused.connect(func(m: Proto.ItemRefused) -> void:
 		_chat.add_system(ChatLog.item_refused_text(m, ItemCatalog.shared())))
 	net.gather_message.connect(_on_gather_message)
+	net.make_menu.connect(func(m: Proto.MakeMenu) -> void:
+		make_dialog.open(m, RecipeCatalog.shared(), ItemCatalog.shared(), skills))
+	net.make_started.connect(_on_make_started)
+	net.make_stopped.connect(func(m: Proto.MakeStopped) -> void:
+		var v := _entities.view(m.entity)
+		if v != null:
+			v.set_gathering(false, Vector3.ZERO))
+	net.make_message.connect(_on_make_message)
+	net.ate.connect(func(m: Proto.Ate) -> void: _chat.add_info(ChatLog.ate_text(m, ItemCatalog.shared())))
 	net.own_hp.connect(_on_own_hp)
 	net.stance_changed.connect(func(m: Proto.StanceChanged) -> void: _combat_panel.set_stance(m.stance))
 	net.combat_level_changed.connect(_on_combat_level)
@@ -308,14 +347,26 @@ func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String,
 	if option.begins_with("deposit_"):
 		net.send_bank_deposit(slot, item_id, _bank_panel.amount_for(option))
 		return
+	if use_item != "":
+		# Using one item on another: nothing does anything with that yet.
+		var used := use_item
+		cancel_use()
+		if container == Proto.ItemContainer.INVENTORY and not (slot == use_slot and item_id == used):
+			_chat.add_info("Nothing interesting happens.")
+		return
 	var opt: Proto.ItemOption
 	match option:
+		"use":
+			begin_use(slot, item_id)
+			return
 		"equip":
 			opt = Proto.ItemOption.EQUIP
 		"drop":
 			opt = Proto.ItemOption.DROP
 		"remove":
 			opt = Proto.ItemOption.REMOVE
+		"eat":
+			opt = Proto.ItemOption.EAT
 		_:
 			return
 	net.send_item_action(container, slot, item_id, opt)
@@ -375,8 +426,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if button.button_index != MOUSE_BUTTON_LEFT and button.button_index != MOUSE_BUTTON_RIGHT:
 		return
+	make_dialog.close_dialog()
 	var hit := _pick(button.position)
 	if hit.is_empty():
+		cancel_use()
 		return
 	var collider: Object = hit["collider"]
 	var point: Vector3 = hit["position"]
@@ -386,8 +439,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if CreatureView.is_creature(collider):
 		creature = node
 		node = 0
+	var fire := _fire_index(collider)
+	if use_item != "":
+		# The click after Use: use the item on what was clicked. Only a camp fire takes anything yet;
+		# the ground just walks there, and a right click cancels.
+		var slot := use_slot
+		var used := use_item
+		cancel_use()
+		if button.button_index == MOUSE_BUTTON_RIGHT:
+			get_viewport().set_input_as_handled()
+			return
+		if fire >= 0:
+			use_fire(fire, point, slot, used)
+			get_viewport().set_input_as_handled()
+			return
+		if creature != 0 or node != 0 or ground_item != null or _bank_index(collider) >= 0:
+			_chat.add_info("Nothing interesting happens.")
+			get_viewport().set_input_as_handled()
+			return
 	if button.button_index == MOUSE_BUTTON_RIGHT:
-		if creature != 0:
+		if fire >= 0:
+			open_station_menu(fire, button.position)
+			get_viewport().set_input_as_handled()
+		elif creature != 0:
 			open_creature_menu(creature, button.position)
 			get_viewport().set_input_as_handled()
 		elif ground_item != null:
@@ -403,6 +477,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		take_ground_item(ground_item)
 	elif node != 0:
 		choose_node_option(node, NODE_GATHER)
+	elif fire >= 0:
+		use_fire(fire, point)
 	elif _bank_index(collider) >= 0:
 		use_bank(_bank_index(collider), point)
 	else:
@@ -435,6 +511,82 @@ func _bank_index(collider: Object) -> int:
 		return -1
 	var marker := BankMarker.owning(node, _region)
 	return BankMarker.all_in(_region).find(marker) if marker != null else -1
+
+
+## Which camp fire (its number in the region, as station_use names it) a collider belongs to, or -1.
+func _fire_index(collider: Object) -> int:
+	var node := collider as Node
+	if node == null or _region == null:
+		return -1
+	var fire := CampFire.owning(node, _region)
+	return CampFire.all_in(_region).find(fire) if fire != null else -1
+
+
+## Asks to use camp fire `index` (with the inventory item in slot, if item_id is set): the server
+## walks you there and sends make_menu.
+func use_fire(index: int, point: Vector3, slot: int = 0, item_id: String = "") -> void:
+	cancel_use()
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	_marker.clear()
+	var me := _entities.self_view
+	if me != null:
+		me.face_point(point)
+	net.send_station_use(Proto.StationKind.CAMP_FIRE, index, slot, item_id)
+
+
+## Opens the right-click menu for a camp fire: "Cook Camp fire", "Examine Camp fire", "Cancel".
+func open_station_menu(index: int, at: Vector2) -> void:
+	_menu_fire = index
+	_station_menu.clear()
+	var labels := RecipeCatalog.shared().station_menu_labels(Proto.StationKind.CAMP_FIRE)
+	for i in labels.size():
+		_station_menu.add_item(labels[i], i)
+	_station_menu.reset_size()
+	_station_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+func choose_station_option(index: int, option: int) -> void:
+	var fires := CampFire.all_in(_region) if _region != null else ([] as Array[CampFire])
+	if index < 0 or index >= fires.size():
+		return
+	match option:
+		STATION_USE:
+			use_fire(index, fires[index].global_position)
+		STATION_EXAMINE:
+			_chat.add_info(RecipeCatalog.shared().station_examine(Proto.StationKind.CAMP_FIRE))
+
+
+## "Use" on an inventory item: the next click uses it on something.
+func begin_use(slot: int, item_id: String) -> void:
+	use_slot = slot
+	use_item = item_id
+	_use_label.text = "Use %s on…" % ItemCatalog.shared().name_of(item_id)
+	_use_label.visible = true
+
+
+func cancel_use() -> void:
+	use_slot = -1
+	use_item = ""
+	_use_label.visible = false
+
+
+func _on_make_started(m: Proto.MakeStarted) -> void:
+	var v := _entities.view(m.entity)
+	if v == null or _region == null:
+		return
+	var fires := CampFire.all_in(_region)
+	var at := fires[m.index].global_position if m.station == Proto.StationKind.CAMP_FIRE and m.index < fires.size() else v.position
+	v.set_gathering(true, at)
+
+
+## Cooking (or burning) one is news; anything that stopped you is red.
+func _on_make_message(m: Proto.MakeMessage) -> void:
+	var text := ChatLog.make_text(m, RecipeCatalog.shared(), ItemCatalog.shared())
+	if m.note == Proto.MakeNote.MADE or m.note == Proto.MakeNote.FAILED:
+		_chat.add_info(text)
+	else:
+		_chat.add_system(text)
 
 
 ## Asks to use a bank: the server walks you there and opens it.

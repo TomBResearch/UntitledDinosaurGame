@@ -52,6 +52,9 @@ func (r *Region) itemIntent(e *entity, msg proto.Message) {
 	}
 	var level *item.LevelError
 	switch {
+	case errors.Is(err, errTooSoon):
+		r.Stats.EatTooSoon++
+		return
 	case err == nil:
 		r.Stats.ItemDone++
 	case errors.Is(err, item.ErrNoRoom):
@@ -91,6 +94,8 @@ func (r *Region) itemAction(e *entity, m *proto.ItemAction) error {
 			return e.items.Equip(int(m.Slot), e.levels())
 		case m.Option == proto.ItemOptionDrop && st.Def.Has(item.OptionDrop):
 			return r.dropItem(e, int(m.Slot))
+		case m.Option == proto.ItemOptionEat && st.Def.Food != nil:
+			return r.eat(e, int(m.Slot), st.Def)
 		}
 	case proto.ItemContainerEquipment:
 		s := item.Slot(m.Slot)

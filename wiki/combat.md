@@ -31,7 +31,7 @@ Whichever you pick, **Hitpoints** always gets a share on top. The more damage yo
 
 - Your **Hitpoints** level sets your health: **10 health for every level**. Everyone starts at Hitpoints level 10, with 100 health. (Characters made before combat arrived were raised to level 10.)
 - Your health shows at the bottom right, and in the Combat tab.
-- Eating cooked food will heal you. Until then, dying is the way back to full health; see [Dying](dying.md).
+- **Eat cooked food to heal:** left-click a cooked fish in your inventory (a lungfish heals 30). You can eat mid-fight; your next swing waits a moment. See [Cooking](cooking.md#eating). Dying also puts you back to full health; see [Dying](dying.md).
 
 ## Combat level
 

@@ -36,8 +36,12 @@ const (
 	ReasonLoot
 	// ReasonExpired: a ground item disappeared, unclaimed.
 	ReasonExpired
-	// ReasonGather: gathering from a resource node (a tree, rock or dig site).
+	// ReasonGather: gathering from a resource node (a tree, rock, dig site or fishing spot).
 	ReasonGather
+	// ReasonMake: a recipe's inputs used up and its outputs made (cooking; crafting later).
+	ReasonMake
+	// ReasonEat: food eaten.
+	ReasonEat
 )
 
 func (r Reason) String() string {
@@ -54,6 +58,10 @@ func (r Reason) String() string {
 		return "expired"
 	case ReasonGather:
 		return "gather"
+	case ReasonMake:
+		return "make"
+	case ReasonEat:
+		return "eat"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }
@@ -81,6 +89,8 @@ func (l FixedLevels) Level(string) int { return int(l) }
 var (
 	ErrInvalid = errors.New("item: invalid operation")
 	ErrNoRoom  = errors.New("item: not enough inventory space")
+	// ErrMissing refuses a Make: the inventory doesn't hold every input.
+	ErrMissing = errors.New("item: missing an input")
 )
 
 // LevelError refuses an equip: the player needs Level in Skill.
@@ -93,7 +103,7 @@ func (e *LevelError) Error() string {
 // Refused reports whether err is a refusal (as opposed to an invalid operation).
 func Refused(err error) bool {
 	var le *LevelError
-	return errors.Is(err, ErrNoRoom) || errors.Is(err, ErrBankFull) || errors.As(err, &le)
+	return errors.Is(err, ErrNoRoom) || errors.Is(err, ErrBankFull) || errors.Is(err, ErrMissing) || errors.As(err, &le)
 }
 
 func invalid(format string, args ...any) error {
@@ -370,4 +380,81 @@ func (h *Holder) Remove(i int, qty int32, r Reason, l Ledger) error {
 		l.Record(r, d, -int64(qty))
 	}
 	return nil
+}
+
+// Make uses up the inputs from the inventory and puts the outputs there (a sink and a source
+// together: cooking, and crafting later). Inputs are taken from the first slots holding them; the
+// first output goes in the first slot an input emptied, if one did, so a cooked fish takes the raw
+// one's place. All of it happens or none: ErrMissing if the inventory doesn't hold every input,
+// ErrNoRoom if the outputs don't fit once the inputs are gone.
+func (h *Holder) Make(inputs, outputs []Stack, r Reason, l Ledger) error {
+	for _, list := range [2][]Stack{inputs, outputs} {
+		for _, s := range list {
+			if s.Def == nil || s.Qty < 1 || !s.Def.Stackable && s.Qty > InventorySize {
+				return invalid("make with %d of %v", s.Qty, s.Def)
+			}
+		}
+	}
+	n := h.containers
+	prefer := -1
+	for _, in := range inputs {
+		need := in.Qty
+		for i := range n.inv {
+			if need == 0 {
+				break
+			}
+			if n.inv[i].Def != in.Def {
+				continue
+			}
+			take := min(need, n.inv[i].Qty)
+			need -= take
+			if n.inv[i].Qty -= take; n.inv[i].Qty == 0 {
+				n.inv[i] = Stack{}
+				if prefer < 0 {
+					prefer = i
+				}
+			}
+		}
+		if need > 0 {
+			return ErrMissing
+		}
+	}
+	for _, out := range outputs {
+		count, each := out.Qty, int32(1)
+		if out.Def.Stackable {
+			count, each = 1, out.Qty
+		}
+		for range count {
+			if !n.place(Stack{Def: out.Def, Qty: each}, prefer) {
+				return ErrNoRoom
+			}
+			prefer = -1
+		}
+	}
+	h.commit(&n)
+	if l != nil {
+		for _, in := range inputs {
+			l.Record(r, in.Def, -int64(in.Qty))
+		}
+		for _, out := range outputs {
+			l.Record(r, out.Def, int64(out.Qty))
+		}
+	}
+	return nil
+}
+
+// HasAll reports whether the inventory holds at least these stacks (the equipment doesn't count).
+func (h *Holder) HasAll(stacks []Stack) bool {
+	for _, s := range stacks {
+		var n int64
+		for _, slot := range h.inv {
+			if slot.Def == s.Def {
+				n += int64(slot.Qty)
+			}
+		}
+		if n < int64(s.Qty) {
+			return false
+		}
+	}
+	return true
 }

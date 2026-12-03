@@ -79,7 +79,7 @@ type ModelFile struct {
 }
 
 // Shapes the client knows how to draw.
-var shapes = map[string]bool{"tree": true, "rock": true, "dig_site": true}
+var shapes = map[string]bool{"tree": true, "rock": true, "dig_site": true, "fishing_spot": true}
 
 // Node is one node type.
 type Node struct {

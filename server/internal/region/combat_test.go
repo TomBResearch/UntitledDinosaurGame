@@ -373,6 +373,7 @@ func TestLeavingWhileDeadSavesAtTheRespawnPoint(t *testing.T) {
 	if !e.dead {
 		t.Fatal("not dead")
 	}
+	respawn := quantise(h.r.nearestRespawn(e.pos))
 	h.send(Input{Kind: InputLeave, Session: 1})
 	h.r.Step()
 	saves := f.take()
@@ -380,7 +381,7 @@ func TestLeavingWhileDeadSavesAtTheRespawnPoint(t *testing.T) {
 		t.Fatal("no save")
 	}
 	s := saves[len(saves)-1]
-	if !s.Release || s.Pos != quantise(h.r.respawns[0]) || s.HP != persist.HPFull {
+	if !s.Release || s.Pos != respawn || s.HP != persist.HPFull {
 		t.Fatalf("saved %+v, want released at the respawn point with full HP", s)
 	}
 }

@@ -41,7 +41,7 @@ func (r *Region) attackIntent(e *entity, m *proto.Attack) {
 		r.invalid(e)
 		return
 	}
-	r.stopGathering(e)
+	r.interrupt(e) // attacking stops gathering and making
 	e.goal, e.pendingMove = goal{}, false
 	if t.dead {
 		r.combatMessage(e, proto.CombatNoteAlreadyDead)
@@ -278,7 +278,7 @@ func (r *Region) die(e *entity) {
 	}
 	r.Stats.PlayerDeaths++
 	e.deadUntil = r.tick + r.cfg.Combat.RespawnTicks
-	r.stopGathering(e)
+	r.interrupt(e)
 	r.closeBank(e)
 	e.goal, e.pendingMove = goal{}, false
 }

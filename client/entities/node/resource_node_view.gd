@@ -1,8 +1,8 @@
 class_name ResourceNodeView
 extends Node3D
-## A tree, rock or dig site as the client draws it: a greybox shape and colour from data/nodes/,
-## with a used-up look (a stump, a flattened rock, a dug-out pit) while the server says it's
-## depleted. It has a click shape on its own physics layer, so clicks can find it and the camera
+## A tree, rock, dig site or fishing spot as the client draws it: a greybox shape and colour from
+## data/nodes/, with a used-up look (a stump, a flattened rock, a dug-out pit, still water) while
+## the server says it's depleted. It has a click shape on its own physics layer, so clicks can find it and the camera
 ## ignores it. It never moves: nodes stand where the region's markers put them.
 
 ## The physics layer of node click shapes (layer 2). The ground and props are on layer 1.
@@ -18,6 +18,8 @@ const ROCK_DEPLETED_SQUASH := Vector3(1.1, 0.3, 0.9)
 const PIT_RADIUS_M := 1.0
 const PIT_HEIGHT_M := 0.35
 const PIT_DEPLETED_HEIGHT_M := 0.08
+const SPOT_RADIUS_M := 0.9
+const SPOT_RING_SPEED := 0.6 # ripple rings per second (cosmetic)
 ## How far a model reaches below its marker, so it never floats where the drawn terrain dips.
 const SINK_M := 0.3
 
@@ -31,6 +33,7 @@ var _body: MeshInstance3D = null
 var _top: MeshInstance3D = null
 var _material := StandardMaterial3D.new()
 var _top_material := StandardMaterial3D.new()
+var _ripple: float = 0.0
 
 
 ## Sets the node up from its entity_enter.
@@ -60,6 +63,8 @@ func set_depleted(on: bool) -> void:
 			_top.visible = not on
 		"rock":
 			_body.scale = ROCK_DEPLETED_SQUASH if on else ROCK_SQUASH
+		"fishing_spot":
+			_top.visible = not on
 		_:
 			var mound := _body.mesh as CylinderMesh
 			var h := PIT_DEPLETED_HEIGHT_M if on else PIT_HEIGHT_M
@@ -112,6 +117,29 @@ func _build() -> void:
 			cylinder.radius = ROCK_RADIUS_M * ROCK_SQUASH.x
 			cylinder.height = ROCK_RADIUS_M * 2.0
 			shape.position.y = ROCK_RADIUS_M * 0.5
+		"fishing_spot":
+			# A patch of coloured water with a ripple ring spreading from it.
+			var patch := CylinderMesh.new()
+			patch.top_radius = SPOT_RADIUS_M
+			patch.bottom_radius = SPOT_RADIUS_M
+			patch.height = 0.04
+			_body.mesh = patch
+			_body.position.y = 0.03
+			_top = MeshInstance3D.new()
+			_top.name = "Ripple"
+			var ring := TorusMesh.new()
+			ring.inner_radius = SPOT_RADIUS_M * 0.85
+			ring.outer_radius = SPOT_RADIUS_M
+			ring.rings = 16
+			ring.ring_segments = 4
+			_top.mesh = ring
+			_top.position.y = 0.06
+			_top_material.albedo_color = Color(1, 1, 1, 0.6)
+			_top_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_top.material_override = _top_material
+			add_child(_top)
+			cylinder.radius = SPOT_RADIUS_M * 1.2
+			cylinder.height = 1.0
 		_:
 			var mound := CylinderMesh.new()
 			mound.top_radius = PIT_RADIUS_M * 0.75
@@ -121,6 +149,15 @@ func _build() -> void:
 			cylinder.height = 1.0
 			shape.position.y = 0.3
 	_body.material_override = _material
+
+
+func _process(delta: float) -> void:
+	if _shape != "fishing_spot" or _top == null or not _top.visible:
+		return
+	_ripple = fmod(_ripple + delta * SPOT_RING_SPEED, 1.0)
+	var grow := 0.4 + _ripple * 0.9
+	_top.scale = Vector3(grow, 1.0, grow)
+	_top_material.albedo_color.a = 0.6 * (1.0 - _ripple)
 
 
 ## Whether a physics hit is a node's click shape; its entity id, or 0.

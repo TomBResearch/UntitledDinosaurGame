@@ -42,6 +42,15 @@ signal gather_started(msg: Proto.GatherStarted)
 signal gather_stopped(msg: Proto.GatherStopped)
 ## Why your gathering didn't start or stopped.
 signal gather_message(msg: Proto.GatherMessage)
+## You reached a station you used: what you could make there (the make-X dialogue).
+signal make_menu(msg: Proto.MakeMenu)
+## A player in view started or stopped making something at a station.
+signal make_started(msg: Proto.MakeStarted)
+signal make_stopped(msg: Proto.MakeStopped)
+## How a make action went, or why making didn't start or stopped.
+signal make_message(msg: Proto.MakeMessage)
+## You ate something.
+signal ate(msg: Proto.Ate)
 ## Someone in view was hit (amount 0: a miss).
 signal hit(msg: Proto.Hit)
 ## Someone in view's HP changed other than by a hit (healed, or full again).
@@ -216,6 +225,25 @@ func send_gather(entity: int) -> void:
 	_send(m)
 
 
+## Uses a station (camp fire `index`): the server walks you there and sends make_menu. With item_id
+## set, it's the inventory item in slot used on it.
+func send_station_use(station: Proto.StationKind, index: int, slot: int = 0, item_id: String = "") -> void:
+	var m := Proto.StationUse.new()
+	m.station = station
+	m.index = index
+	m.slot = slot
+	m.item_id = item_id
+	_send(m)
+
+
+## Makes up to count of a recipe at the station whose make_menu arrived last.
+func send_make(recipe: String, count: int) -> void:
+	var m := Proto.Make.new()
+	m.recipe = recipe
+	m.count = count
+	_send(m)
+
+
 ## Asks to attack a creature in view (its entity id): the server walks you there and fights.
 func send_attack(entity: int) -> void:
 	var m := Proto.Attack.new()
@@ -355,6 +383,16 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			gather_stopped.emit(m as Proto.GatherStopped)
 		Proto.MSG_GATHER_MESSAGE:
 			gather_message.emit(m as Proto.GatherMessage)
+		Proto.MSG_MAKE_MENU:
+			make_menu.emit(m as Proto.MakeMenu)
+		Proto.MSG_MAKE_STARTED:
+			make_started.emit(m as Proto.MakeStarted)
+		Proto.MSG_MAKE_STOPPED:
+			make_stopped.emit(m as Proto.MakeStopped)
+		Proto.MSG_MAKE_MESSAGE:
+			make_message.emit(m as Proto.MakeMessage)
+		Proto.MSG_ATE:
+			ate.emit(m as Proto.Ate)
 		Proto.MSG_HIT:
 			hit.emit(m as Proto.Hit)
 		Proto.MSG_HP_CHANGED:

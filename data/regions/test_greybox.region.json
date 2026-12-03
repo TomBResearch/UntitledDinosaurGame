@@ -2,6 +2,10 @@
   "banks": [
     {"pos":[-14.000,1.100,5.500],"yaw":0.000}
   ],
+  "camp_fires": [
+    {"pos":[-1.000,1.281,19.000]},
+    {"pos":[20.000,0.688,22.500]}
+  ],
   "creature_spawns": [
     {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000}
   ],
@@ -2881,10 +2885,15 @@
     {"node_id":"obsidian_rock","pos":[8.000,1.404,-6.000]},
     {"node_id":"bone_pit","pos":[-8.000,1.552,28.000]},
     {"node_id":"bone_pit","pos":[-2.000,1.326,31.000]},
-    {"node_id":"fossil_bed","pos":[6.000,1.096,32.000]}
+    {"node_id":"fossil_bed","pos":[6.000,1.096,32.000]},
+    {"node_id":"muddy_shallows","pos":[25.900,-0.600,20.500]},
+    {"node_id":"muddy_shallows","pos":[26.100,-0.600,25.000]},
+    {"node_id":"deep_pool","pos":[16.000,-0.600,-13.000]}
   ],
   "respawn_points": [
-    {"pos":[-2.000,1.188,24.000]}
+    {"pos":[-2.000,1.188,24.000]},
+    {"pos":[-2.500,1.250,20.000]},
+    {"pos":[18.000,0.750,22.000]}
   ],
-  "source_hash": "6dc9068bb29663ff0a1764fd0e29c9389a20e7f38a740036daee82e921f569b7"
+  "source_hash": "459bbf2441f848727a846b3c140d9dc067154b3ab4eb128df8411d302b66369f"
 }
