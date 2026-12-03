@@ -59,7 +59,7 @@ Melee (Strength), equipment bonuses and requirements, creature AI (small raptor)
 |---|---|
 | Melee, creatures, HP and death **(merged; [#40](https://github.com/TomBResearch/UntitledDinosaurGame/pull/40))** | The small raptor (passive, wanders, fights back, leashes home and heals), melee with weapon speed, style and bonuses from item data, HP and `heal`, combat level and the Attack/Defend stances (owner, 2026-12-02), hit splats and HP bars, death and respawn at the nearest respawn point with nothing lost, the Bone club and versioned starting-kit top-ups, the loot hook stub ([world-server.md](../architecture/world-server.md#combat), [ADR 0019](../decisions/0019-combat-data-and-kit-top-ups.md)). |
 | HP regeneration and auto-retaliate **(built; PR open)** | C5 and C6, answered 2026-12-02: 1 HP every 6 s out of combat, and auto-retaliate on by default with a toggle. |
-| Angling and Cooking | Fishing spots, cooking at camp fires, eating heals through `heal`. |
+| Angling, Cooking and eating **(merged; [#39](https://github.com/TomBResearch/UntitledDinosaurGame/pull/39))** | Fishing spots (Muddy shallows, Deep pool) and fishing spears, camp fires placed in the region, the make-X dialogue and recipes in `data/recipes/` (burning falls with level), food that heals through `heal` with an eat delay that also delays the next swing, and the Bone fishing spear as starting-kit top-up 2 (answered 2026-12-02). |
 | Drop tables | Drop tables with the 1/100 rare tooth, rare-drop announcements and audit rows, through the loot hook. |
 
 **Acceptance:** fight raptors with a bone club, eat cooked fish to survive, get drops including the rare tooth over time, die and respawn with nothing lost.

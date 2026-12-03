@@ -155,6 +155,8 @@ func TestRetaliateOffOrBusyDoesNothing(t *testing.T) {
 		"gathering": func(x *entity) { x.gathering = true },
 		"walk-up":   func(x *entity) { x.goal = goal{kind: goalBank} },
 		"banking":   func(x *entity) { x.bankOpen = true },
+		"making":    func(x *entity) { x.making = h2.r.cfg.Recipes.All()[0] },
+		"make menu": func(x *entity) { x.menu = stationRef{set: true} },
 	} {
 		x := *e2
 		busy(&x)
@@ -190,4 +192,25 @@ func TestAutoRetaliateIsSavedAndLoaded(t *testing.T) {
 	if len(saves) != 1 || !saves[0].AutoRetaliate {
 		t.Fatalf("saves %+v, want one with auto-retaliate on", saves)
 	}
+}
+
+// A player cooking at a camp fire is busy: a raptor biting them doesn't make them drop the pan.
+func TestACookingPlayerDoesntRetaliate(t *testing.T) {
+	h := newCreaturesHarness(t)
+	cl, e, rap := h.joinRetaliator(t, true)
+	cooking := h.r.cfg.Recipes.All()[0]
+	e.making, e.makeLeft, e.nextMake = cooking, 5, h.r.tick+uint32(600*h.hz) // mid-batch, next one far off
+	h.stepUntil(10*h.hz, "the raptor's first attack", func() bool { return h.r.Stats.Swings > 0 })
+	h.steps(2 * h.hz)
+	if e.target != 0 || h.r.Stats.Retaliations != 0 || e.making != cooking {
+		t.Fatalf("a cooking player retaliated (target %v) or stopped making (%v)", e.target, e.making)
+	}
+	for _, m := range all[*proto.Hit](cl.take()) {
+		if m.Source == uint32(e.id) {
+			t.Fatal("a cooking player hit back")
+		}
+	}
+	// Done cooking, standing there: the next bite starts the fight.
+	e.making, e.makeLeft = nil, 0
+	h.stepUntil(10*h.hz, "retaliating once idle", func() bool { return e.target == rap.id })
 }

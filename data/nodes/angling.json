@@ -1,0 +1,38 @@
+{
+  "about": "Angling nodes: fishing spots on rivers and lakes (docs/design/skills.md). Each attempt takes attempt_ms with a tool of speed_pct 100 (a faster tool divides it), and succeeds with chance base_pct at the node's level, plus per_level_pct for each level above it, up to max_pct. A success gives xp and one entry of gives, picked by weight. A spot gives between yield.min and yield.max fish, then the fish move off for respawn_ms. model is its greybox look on the client.",
+  "skill": "angling",
+  "action": "Fish",
+  "tool": "fishing spear",
+  "nodes": [
+    {
+      "id": "muddy_shallows",
+      "name": "Muddy shallows",
+      "examine": "Slow, murky water. Something is wriggling in the mud.",
+      "level": 1,
+      "xp": 20,
+      "attempt_ms": 3000,
+      "chance": { "base_pct": 40, "per_level_pct": 2, "max_pct": 90 },
+      "gives": [
+        { "item": "raw_lungfish", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 6, "max": 12 },
+      "respawn_ms": 10000,
+      "model": { "shape": "fishing_spot", "colour": "#7fa36b", "depleted_colour": "#4f6a5a" }
+    },
+    {
+      "id": "deep_pool",
+      "name": "Deep pool",
+      "examine": "Dark, still water. Big shapes move slowly down there.",
+      "level": 20,
+      "xp": 50,
+      "attempt_ms": 3600,
+      "chance": { "base_pct": 30, "per_level_pct": 1.5, "max_pct": 85 },
+      "gives": [
+        { "item": "raw_coelacanth", "qty": 1, "weight": 1 }
+      ],
+      "yield": { "min": 4, "max": 8 },
+      "respawn_ms": 20000,
+      "model": { "shape": "fishing_spot", "colour": "#3f7fa8", "depleted_colour": "#35556a" }
+    }
+  ]
+}

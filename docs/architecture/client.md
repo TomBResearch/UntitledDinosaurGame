@@ -24,6 +24,7 @@ Rows marked *(planned)* don't exist yet.
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
 | `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
 | `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
+| `core/recipe_catalog.gd` | `RecipeCatalog`: the stations from `data/stations.json` and the recipes from `data/recipes/` (names, actions, levels, outputs) |
 | `core/creature_catalog.gd` | `CreatureCatalog`: every creature from the generated `creatures.json` (names, examine text, combat levels, greybox looks; no stats) |
 | `net/api/` | `GameApi` (the backend API with the session's token; one refresh and retry on a 401) and `ApiText` (plain words for every API error) |
 | `screens/` | `game/` (the world), `name_entry/` (dev runs), `account_check/` ("Checking your account…", or Try again when the platform can't be reached), `characters/` (the character list with rename and delete, and creation) and `worlds/` (the world list). *(planned)* Boot (version check), Loading. Login is on the landing page, not in the client ([ADR 0015](../decisions/0015-login-on-the-landing-page.md)). |
@@ -32,7 +33,7 @@ Rows marked *(planned)* don't exist yet.
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures |
 | `entities/creature/` | `CreatureView`: a greybox raptor from its data, with its name and level, an HP bar, an attack lunge, a fall when it dies, and a click shape |
 | `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/make/`: the `MakeDialog` (make-X). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue, ability bar |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
@@ -155,7 +156,8 @@ The rules are the server's ([world-server.md](world-server.md#gathering)); the c
 - **Clicks:** each node has a `StaticBody3D` click shape on physics layer 2 with its entity id. A left click that hits one sends `gather` (the action, "Chop"), turns you to face it and clears the click marker; a right click opens a menu: "Chop Fern tree", "Examine Fern tree", "Cancel". Examine shows the node's text in the chat box without asking the server. The camera's collision ray and the demo walk only look at layer 1, so nodes don't pull the camera in.
 - **Animation:** between `gather_started` and `gather_stopped`, a player faces the node and leans forward and back in a 0.9 s swing (`PlayerView.gather_lean`). A newcomer gets `gather_started` straight after a gathering player's `entity_enter`.
 - **Messages:** `gather_message` is worded in the chat box with the node's action and tool from the data (`ChatLog.gather_text`): "Your inventory is full.", "You need an axe to chop that.", "You need level 15 Lumberjacking to chop that.", "You need level 30 Lumberjacking to use your obsidian axe.", "You need a better pick to mine that.", "You can't reach that." in red, and "There's nothing left to chop here." in plain colour.
-- **Web export:** `data/nodes/*.json` is in each preset's include filter.
+- **Fishing spots** are drawn as a patch of coloured water with a ripple ring spreading from it; used up, the ring stops (the fish moved off).
+- **Web export:** `data/nodes/*.json` and `data/recipes/*.json` are in each preset's include filter.
 - **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu.
 
 ### Combat
@@ -171,6 +173,18 @@ The rules are the server's ([world-server.md](world-server.md#combat)); the clie
 - **Combat panel** (`CombatPanel`, the Combat tab beside Skills): combat level, Hitpoints (exact, from `own_hp`), your weapon ("Bone club (crush, every 2.4 s)", from the item data's `weapon` block), the Attack and Defend stance buttons, and an Auto retaliate toggle. A button only sends `set_stance` (the toggle `set_auto_retaliate`); each shows what the server last sent (`stance_changed`, `auto_retaliate_changed`). HP also shows at the bottom right, over the tabs.
 - **Messages:** `combat_message` ("You can't reach that.", "It's already dead.") in red; `kit_added` ("You've been given some new starting gear: Bone club.") as a green notice.
 - **Tests** (`tests/test_combat.gd`): the catalog (and that its file has no stats), creature views, HP bars and splats, combat levels on labels, the entity manager following a fight, a death and a respawn, dispatch of the new messages, and the game screen attacking, examining, the menu, HP, the stance toggle, the weapon line and the chat lines.
+
+### Cooking and eating
+
+The rules are the server's ([world-server.md](world-server.md#making-things-cooking), [Eating](world-server.md#eating)); the client draws camp fires, shows the make-X dialogue and sends `station_use`, `make` and `item_action(eat)`.
+
+- **Camp fires** are part of the region scene (`CampFire` markers instancing `regions/markers/camp_fire.tscn`: stones, logs, a flame and a flickering light). Their click shape is on physics layer 2, so the ground ray ignores them. `CampFire.all_in(region)` numbers them as the exporter does. A left click sends `station_use` (no item) and turns you to face it; a right click opens "Cook Camp fire", "Examine Camp fire", "Cancel" (`RecipeCatalog.station_menu_labels`).
+- **Use:** an item's `use` option (a left click on raw fish) doesn't ask the server: it puts the game screen in use mode (`GameScreen.use_slot`, `use_item`) with "Use Raw lungfish on…" at the top of the screen. The next left click on a camp fire sends `station_use` with that slot and item; on a node, ground item or bank, or on another inventory item, it says "Nothing interesting happens."; on the ground it just walks; a right click cancels.
+- **The make-X dialogue** (`MakeDialog`, added to `Hud` by the game screen) opens on `make_menu`: "What would you like to cook?", then a row per recipe with the output's name and 1, 5, All and X buttons (X asks for a number). A recipe above your level (from `PlayerSkills`) is greyed out with "(level 20 Cooking)". Choosing sends `make` and closes it; any click in the world closes it too.
+- **Animation:** between `make_started` and `make_stopped` a player faces the fire and does the gathering lean.
+- **Messages** (`ChatLog.make_text`, `ate_text`): "You cook the lungfish." and "You accidentally burn the lungfish." in plain colour; "You need level 20 Cooking to cook that.", "You don't have anything you can use here.", "Your inventory is full." and "You can't reach that." in red; "You eat the lungfish. It heals 3 hitpoints." (without the second sentence when it healed nothing).
+- **Eat** (a left click on cooked food) sends `item_action` with `eat`.
+- **Tests** (`tests/test_cooking.gd`, and camp fire export in `tests/test_region_export.gd`): the recipe, node and item data the client reads, the fishing spot's look, the dialogue (greying, 1, 5, All and X), every message's wording, and the game screen's station menu, use mode, `station_use`, `make` and eat.
 
 ### The bank and ground items
 

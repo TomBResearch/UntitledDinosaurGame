@@ -28,5 +28,8 @@
   },
   "gathering": {
     "stand_m": 1.2
+  },
+  "eating": {
+    "delay_ms": 1800
   }
 }

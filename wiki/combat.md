@@ -29,14 +29,14 @@ Whichever you pick, **Hitpoints** always gets a share on top. The more damage yo
 
 ## Auto retaliate
 
-With **Auto retaliate** on (it starts on; the switch is in the Combat tab), if something attacks you while you're standing around doing nothing, you fight back without having to click it. If you're busy, walking, chopping or already fighting something else, you carry on with what you were doing. The setting is saved with your character.
+With **Auto retaliate** on (it starts on; the switch is in the Combat tab), if something attacks you while you're standing around doing nothing, you fight back without having to click it. If you're busy, walking, chopping, cooking or already fighting something else, you carry on with what you were doing. The setting is saved with your character.
 
 ## Hitpoints
 
 - Your **Hitpoints** level sets your health: **10 health for every level**. Everyone starts at Hitpoints level 10, with 100 health. (Characters made before combat arrived were raised to level 10.)
 - Your health shows at the bottom right, and in the Combat tab.
 - **You heal slowly on your own** once you're out of a fight: about 10 seconds after the last attack, by you or on you, you start getting health back, a little every few seconds.
-- Eating cooked food heals you much faster. And if all else fails, dying puts you back at full health; see [Dying](dying.md).
+- **Eat cooked food to heal:** left-click a cooked fish in your inventory (a lungfish heals 30). You can eat mid-fight; your next swing waits a moment. See [Cooking](cooking.md#eating). Dying also puts you back to full health; see [Dying](dying.md).
 
 ## Combat level
 

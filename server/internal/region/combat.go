@@ -41,7 +41,7 @@ func (r *Region) attackIntent(e *entity, m *proto.Attack) {
 		r.invalid(e)
 		return
 	}
-	r.stopGathering(e)
+	r.interrupt(e) // attacking stops gathering and making
 	e.goal, e.pendingMove = goal{}, false
 	if t.dead {
 		r.combatMessage(e, proto.CombatNoteAlreadyDead)
@@ -214,9 +214,11 @@ func (r *Region) retaliateIntent(e *entity, m *proto.SetAutoRetaliate) {
 }
 
 // idle reports whether a player is doing nothing: not walking or about to, not fighting, gathering,
-// walking up to something or banking. Auto-retaliate only takes over an idle player.
+// making something (cooking at a camp fire) or choosing what to make, walking up to something or
+// banking. Auto-retaliate only takes over an idle player.
 func (e *entity) idle() bool {
-	return !e.moving && !e.pendingMove && e.target == 0 && !e.gathering && e.goal.kind == goalNone && !e.bankOpen
+	return !e.moving && !e.pendingMove && e.target == 0 && !e.gathering && e.making == nil && !e.menu.set &&
+		e.goal.kind == goalNone && !e.bankOpen
 }
 
 // damage takes up to amount HP from t, hit by src (which may be nil), and tells everyone who can see
@@ -324,7 +326,7 @@ func (r *Region) die(e *entity) {
 	}
 	r.Stats.PlayerDeaths++
 	e.deadUntil = r.tick + r.cfg.Combat.RespawnTicks
-	r.stopGathering(e)
+	r.interrupt(e)
 	r.closeBank(e)
 	e.goal, e.pendingMove = goal{}, false
 }
