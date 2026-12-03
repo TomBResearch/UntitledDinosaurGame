@@ -81,6 +81,7 @@ func (r *Region) itemsChanged(e *entity) {
 		r.mWorn = proto.WornChanged{Entity: uint32(e.id), Worn: e.worn}
 		r.broadcast(e, &r.mWorn)
 		r.mWorn.Worn = nil
+		r.sendAbilities(e) // the weapon (or a modifier) may have changed what's on a key
 	}
 }
 

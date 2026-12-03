@@ -14,7 +14,7 @@ This is a first draft. The numbers come later, in `data/`, and are tuned in play
 | Accuracy | melee, ranged, voodoo |
 | Strength (damage) | melee, ranged, voodoo |
 | Defence | melee, ranged, voodoo |
-| Other | ability modifiers (for example "Dash distance +100%") |
+| Other | ability modifiers (for example "Dash distance +100%"; supported, none on any item yet) |
 
 - **Combat XP** is earned per point of damage dealt, and goes by **stance** (owner, 2026-12-02): **Attack** gives it to the skill matching your style (Strength for melee); **Defend** gives it to Defence instead. **Hitpoints always gets a third on top.** **Hunting** gets XP if you're on a task (M6).
 - **Your maximum HP** comes from your Hitpoints level, and your chance to avoid being hit comes from Defence plus your armour bonuses. The first armour is Crafting's hide armour (M4, Defence 10 to wear, +22 melee and ranged defence for the full set; [skills.md](skills.md#crafting-in-m4)).
@@ -112,23 +112,28 @@ With these, a new character with the club needs about 30–40 s a kill and loses
 
 ## Abilities (keys 1–4)
 
-Each slot has a basic version everyone has from the start. Gear can change what it does.
+Built in M5 (owner's answers, 2026-12-03). The numbers are in `data/abilities.json`; the engine is in [world-server.md](../architecture/world-server.md#abilities).
 
-| Key | Base ability | Cooldown (first guess) | Example gear modifier |
+| Key | Ability | Cooldown | What it does |
 |---|---|---|---|
-| 1 | **Dash / Dodge:** move up to 4 m in a direction, can't be hit for 0.3 s | 8 s | "Raptor-hide sandals": double the dash distance |
-| 2 | **Utility:** changes with your weapon style. Melee: a gap-closer leap at a target within 6 m. Ranged: a knockback shot that pushes the target back 3 m. Voodoo: a root that holds the target in place for 2 s. | 12 s | Gear can change it, for example "Vine bracers" making the root last 3 s |
-| 3 | **Defensive:** take 50% less damage for 2 s | 20 s | A shield that adds reflect damage |
-| 4 | **Weapon special:** set by the main-hand weapon (for example a club stuns for 1.2 s) | Per weapon | Different weapons have different specials |
+| 1 | **Dash** (everyone) | 8 s | Move up to 4 m in a straight line towards the ground point under the mouse, over 0.3 s, stopping short of walls. You can't be hit for those 0.3 s. It stops attacking, like a click on the ground. On touch: tap the bar button, then tap the ground. |
+| 2 | **Utility**, set by your weapon's class | 12 s | **Melee** (bare hands count): **Leap**, a gap-closer only. Jump at a creature 1.5–6 m away (the one under the mouse, or the one you're attacking) and land 1 m from it, attacking it. **Ranged:** a knockback (later, added by the Voodoo task in wave 2; until then key 2 is greyed out with a slingshot). **Voodoo:** a short root (later, with Voodoo). |
+| 3 | **Brace** (everyone) | 20 s | Take half damage for 2 s. |
+| 4 | **Weapon special**, set by the main-hand weapon | per special | Only the Sharp-tooth dagger has one: **Bleed** (15 s). Craftable weapons (spears, clubs, and later slingshots and staffs) have none, so key 4 is greyed out with them. Ranged and Voodoo specials come later. |
 
-- All ability timing is checked and applied by the server ([ADR 0002](../decisions/0002-free-movement-server-paths.md)).
-- Using an ability doesn't reset your auto-attack timer, except where a weapon special says it does.
+- **No shared cooldown.** Each key has its own, kept by key, so swapping weapons doesn't reset key 4. Cooldowns aren't saved across logins.
+- **Bleed:** pressing 4 arms it on the creature you're attacking. It strikes at once if you're in range (or as soon as you are), in place of your next swing, so your swing timer restarts from it. Whether that strike hits or misses, the creature bleeds 3 times, once a second, each for a quarter of your max hit (at least 1). Pressing 4 again, or changing target, disarms it.
+- **Auto-attack timing** is unchanged by abilities, except the special.
+- **Gear modifiers:** worn items can change an ability (`equip.modifiers` in `items.json`): its cooldown, a dash's or leap's distance, a brace's length, or a bleed's damage, each by a percentage. The engine supports them and tests prove them with test data, but no item has one yet: the "Raptor-hide sandals" and "Vine bracers" examples are dropped.
+- **Dropped:** the club's stun (owner, 2026-12-03).
+- All ability timing is checked and applied by the server ([ADR 0002](../decisions/0002-free-movement-server-paths.md)). The client sends only "use key N", with the creature or ground point under the mouse.
 
 ## Creatures and boss mechanics
 
 - **Creature AI:** creatures wander near their spawn, become aggressive within a radius (some), chase up to a leash distance, then return to their spawn and heal fully.
-- **Boss attacks are shown as ground shapes before they land** (circle, cone, line or ring). Each shape lasts at least 600 ms, and longer for heavier attacks. On the tick an attack lands, the server checks every player's position against the shape.
-- These are positional, with no grid. Dash/Dodge exists to get out of them.
+- **Boss attacks are shown as ground shapes before they land** (circle, cone, line or ring). Each shape lasts at least 600 ms (`ground_shapes.min_warn_ms`), and longer for heavier attacks. On the tick an attack lands, the server checks every player's position against the shape. Built in M5 ([world-server.md](../architecture/world-server.md#ground-shapes)); the first creature to use them is the Raptor matriarch.
+- These are positional, with no grid. Dash exists to get out of them: walking or dashing out before the land tick avoids the hit, and so does being mid-dash on that tick. Brace halves it.
+- Dev players can cast test shapes with `::shape` ([world-server.md](../architecture/world-server.md#dev-commands)). The Protoceratops stays unchanged.
 
 ## Death
 

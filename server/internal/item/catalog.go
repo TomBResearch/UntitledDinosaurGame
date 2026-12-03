@@ -156,7 +156,33 @@ type Equip struct {
 	Weapon *Weapon
 	// Bonuses are its combat bonuses (docs/design/combat.md). Every worn item's add up.
 	Bonuses Bonuses
+	// Modifiers change abilities while it's worn (docs/design/combat.md, "Abilities"). Every worn
+	// item's add up. The abilities they name are checked against data/abilities.json by the ability
+	// package.
+	Modifiers []Modifier
 }
+
+// Modifier changes one number of one ability by Value percent while the item is worn, for example
+// dash distance_pct 100 doubles the dash.
+type Modifier struct {
+	// Ability is the ability's id in data/abilities.json.
+	Ability string
+	// Stat is what it changes: one of ModifierStats.
+	Stat string
+	// Value is the change in percent: negative is less (a shorter cooldown).
+	Value int
+}
+
+// ModifierStats are the stats a modifier can change. Which abilities each applies to is the ability
+// package's to check.
+var ModifierStats = []string{"cooldown_pct", "distance_pct", "duration_pct", "damage_pct"}
+
+// Limits on one modifier's value, in percent.
+const (
+	MinModifierPct = -75
+	MaxModifierPct = 300
+	MaxModifiers   = 4
+)
 
 // Style is how a weapon attacks: crush, stab or slash (melee), or ranged (and later voodoo).
 type Style uint8
@@ -216,6 +242,9 @@ type Weapon struct {
 	Style Style
 	// AttackSpeedMs is the time between attacks (rounded to ticks by the region).
 	AttackSpeedMs int
+	// Special is the id of its key-4 special in data/abilities.json, or "" for none (every craftable
+	// weapon: the owner, 2026-12-03).
+	Special string
 	// RangeM is how far a ranged weapon reaches, in metres (3D), with line of sight. 0 for melee, whose
 	// reach is data/combat.json melee_range_m.
 	RangeM float64
@@ -369,15 +398,26 @@ type EquipFile struct {
 	Weapon *WeaponFile `json:"weapon,omitempty"`
 	// Bonuses are its combat bonuses, by kind and then by class.
 	Bonuses *BonusesFile `json:"bonuses,omitempty"`
+	// Modifiers change abilities while it's worn.
+	Modifiers []ModifierFile `json:"modifiers,omitempty"`
 }
 
 // WeaponFile is an equip block's weapon block.
 type WeaponFile struct {
 	Style         string `json:"style"`
 	AttackSpeedMs int    `json:"attack_speed_ms"`
+	// Special names its key-4 special in data/abilities.json (most weapons have none).
+	Special string `json:"special,omitempty"`
 	// RangeM and AmmoTier are for ranged weapons only.
 	RangeM   float64 `json:"range_m,omitempty"`
 	AmmoTier int     `json:"ammo_tier,omitempty"`
+}
+
+// ModifierFile is one of an equip block's ability modifiers.
+type ModifierFile struct {
+	Ability string `json:"ability"`
+	Stat    string `json:"stat"`
+	Value   int    `json:"value"`
 }
 
 // BonusesFile is an equip block's bonuses: each kind by class, leaving out the zeros.
@@ -611,7 +651,24 @@ func buildEquip(df DefFile, skills map[string]bool, maxLevel int, bad func(strin
 		case style.Class() != Ranged && (w.RangeM != 0 || w.AmmoTier != 0):
 			bad("%q: only a ranged weapon has range_m and ammo_tier", df.ID)
 		}
-		e.Weapon = &Weapon{Style: style, AttackSpeedMs: w.AttackSpeedMs, RangeM: w.RangeM, AmmoTier: w.AmmoTier}
+		e.Weapon = &Weapon{Style: style, AttackSpeedMs: w.AttackSpeedMs, Special: w.Special, RangeM: w.RangeM, AmmoTier: w.AmmoTier}
+	}
+	if len(df.Equip.Modifiers) > MaxModifiers {
+		bad("%q: at most %d modifiers", df.ID, MaxModifiers)
+	}
+	seenMod := map[[2]string]bool{}
+	for _, m := range df.Equip.Modifiers {
+		k := [2]string{m.Ability, m.Stat}
+		switch {
+		case !slices.Contains(ModifierStats, m.Stat):
+			bad("%q: unknown modifier stat %q (one of %v)", df.ID, m.Stat, ModifierStats)
+		case m.Value == 0 || m.Value < MinModifierPct || m.Value > MaxModifierPct:
+			bad("%q: a modifier's value must be %d..%d and not 0, got %d", df.ID, MinModifierPct, MaxModifierPct, m.Value)
+		case seenMod[k]:
+			bad("%q: modifies %s %s twice", df.ID, m.Ability, m.Stat)
+		}
+		seenMod[k] = true
+		e.Modifiers = append(e.Modifiers, Modifier(m))
 	}
 	if b := df.Equip.Bonuses; b != nil {
 		e.Bonuses = Bonuses{Accuracy: b.Accuracy.array(), Strength: b.Strength.array(), Defence: b.Defence.array()}

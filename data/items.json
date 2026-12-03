@@ -260,7 +260,7 @@
       "options": ["equip", "drop", "examine"],
       "equip": {
         "slot": "main_hand", "requirements": { "strength": 25 },
-        "weapon": { "style": "slash", "attack_speed_ms": 1800 },
+        "weapon": { "style": "slash", "attack_speed_ms": 1800, "special": "bleed" },
         "bonuses": { "accuracy": { "melee": 24 }, "strength": { "melee": 16 } }
       }
     },

@@ -10,6 +10,12 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Abilities** are here, on keys **1–4** and a new ability bar at the bottom of the screen (click or tap a button to use it). See [Abilities](abilities.md).
+  - **Dash** (1, every 8 s): dash up to 4 m towards the mouse. Nothing can hurt you while you dash.
+  - **Leap** (2, every 12 s): with a melee weapon or bare hands, leap at a creature up to 6 m away and start fighting it.
+  - **Brace** (3, every 20 s): take half damage for 2 seconds.
+  - **Weapon specials** (4): the **Sharp-tooth dagger** has **Bleed** (every 15 s), a strike in place of your next swing that leaves a wound bleeding three times over 3 seconds, even if the strike misses. Spears, clubs and slingshots have no special, and with a slingshot key 2 is greyed out for now.
+  - Some attacks will now show a **red shape on the ground** before they land: get out of it, or dash as it lands.
 - **Ranged** is here: fight from a distance with a **slingshot**. Wield it (it takes both hands), put **shot** in your ammo slot and click a creature: you walk until it's within 10 metres and you can see it, then fire every 2.4 seconds. Each shot uses one, and about 2 in 5 land under the creature for you to pick up again; shot you're wearing goes straight back in your ammo slot. Your Ranged level and your shot decide how hard you hit, and you earn Ranged XP in the Attack stance. See [Ranged](ranged.md).
   - **Everyone gets a Fern slingshot and 50 stone shot.** Characters made before today get them the next time they log in with two free inventory spaces, and the chat box tells you.
   - **Make slingshots and shot** at the knapping stone with [Weapon-Crafting](weapon-crafting.md): six slingshots from two logs each, Fern (level 1) to Redwood (52), and shot from rock, 15 from each: Stone (1), Flint (20), Granite (30), Basalt (40) and Obsidian (50). Better slingshots and shot need a Ranged level to use.

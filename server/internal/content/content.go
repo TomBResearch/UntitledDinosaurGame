@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ability"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -113,6 +114,9 @@ type Content struct {
 	// Creatures is data/creatures/*.json. The client gets only their names, examine text, levels
 	// and looks (creatures.json, made by EmitClient).
 	Creatures *combat.CreatureCatalog
+	// Abilities is data/abilities.json: the ability keys 1-4. The client gets the file for the ability
+	// bar's names and descriptions.
+	Abilities *ability.Catalog
 	// Drops is data/drops/*.json: the creature drop tables. Server only; the wiki shows them, rare
 	// chances as "rare" (EmitWiki).
 	Drops *drops.Catalog
@@ -128,7 +132,7 @@ type Content struct {
 // The files that are copied to the client as they are. Everything server-only is left out (ADR 0011),
 // including chat_filter.json and name_filter.json: the client never filters, the server does.
 // Every nodes/*.json and recipes/*.json is copied too.
-var clientFiles = []string{"appearance.json", "items.json", "progression.json", "skills.json", "stations.json"}
+var clientFiles = []string{"abilities.json", "appearance.json", "items.json", "progression.json", "skills.json", "stations.json"}
 
 // clientDirs are the folders of data/ copied to the client whole.
 var clientDirs = []string{"nodes", "recipes"}
@@ -180,6 +184,10 @@ func Load(dir string) (*Content, error) {
 	}
 	var combatFile combat.File
 	if err := c.readJSON(dir, "combat.json", &combatFile); err != nil {
+		problems = append(problems, err)
+	}
+	var abilitiesFile ability.File
+	if err := c.readJSON(dir, "abilities.json", &abilitiesFile); err != nil {
 		problems = append(problems, err)
 	}
 	creatureFiles, err := readDir[combat.CreatureFile](c, dir, "creatures")
@@ -309,6 +317,9 @@ func Load(dir string) (*Content, error) {
 		}
 		c.Creatures, combatProblems = combat.NewCreatureCatalog(cfiles, c.Combat, c.Drops)
 		problems = append(problems, combatProblems...)
+		var abilityProblems []error
+		c.Abilities, abilityProblems = ability.NewCatalog(abilitiesFile, c.Items, p.Server.TickHz, c.Combat.MeleeRange)
+		problems = append(problems, abilityProblems...)
 		used := map[*drops.Table]bool{}
 		for _, cr := range c.Creatures.All() {
 			used[cr.Drops] = true

@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xddf6f526
+const ProtocolHash uint32 = 0x8cc726cd
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -41,6 +41,7 @@ const (
 	MsgAttack               MsgID = 20
 	MsgSetStance            MsgID = 21
 	MsgSetAutoRetaliate     MsgID = 22
+	MsgUseAbility           MsgID = 50
 	MsgWelcome              MsgID = 64
 	MsgPong                 MsgID = 65
 	MsgPathStarted          MsgID = 66
@@ -85,6 +86,10 @@ const (
 	MsgBoosts               MsgID = 124
 	MsgDrank                MsgID = 125
 	MsgBoostMessage         MsgID = 126
+	MsgAbilities            MsgID = 140
+	MsgAbilityUsed          MsgID = 141
+	MsgAbilityMessage       MsgID = 142
+	MsgGroundShape          MsgID = 143
 	MsgProjectile           MsgID = 150
 	MsgRangedMessage        MsgID = 151
 )
@@ -126,6 +131,8 @@ func (id MsgID) String() string {
 		return "set_stance"
 	case MsgSetAutoRetaliate:
 		return "set_auto_retaliate"
+	case MsgUseAbility:
+		return "use_ability"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -214,6 +221,14 @@ func (id MsgID) String() string {
 		return "drank"
 	case MsgBoostMessage:
 		return "boost_message"
+	case MsgAbilities:
+		return "abilities"
+	case MsgAbilityUsed:
+		return "ability_used"
+	case MsgAbilityMessage:
+		return "ability_message"
+	case MsgGroundShape:
+		return "ground_shape"
 	case MsgProjectile:
 		return "projectile"
 	case MsgRangedMessage:
@@ -259,6 +274,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 1, true
 	case MsgSetAutoRetaliate:
 		return FromClient, 1, true
+	case MsgUseAbility:
+		return FromClient, 21, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -347,6 +364,14 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 49, true
 	case MsgBoostMessage:
 		return FromServer, 51, true
+	case MsgAbilities:
+		return FromServer, 181, true
+	case MsgAbilityUsed:
+		return FromServer, 43, true
+	case MsgAbilityMessage:
+		return FromServer, 1, true
+	case MsgGroundShape:
+		return FromServer, 38, true
 	case MsgProjectile:
 		return FromServer, 59, true
 	case MsgRangedMessage:
@@ -391,6 +416,8 @@ func newMessage(id MsgID) Message {
 		return &SetStance{}
 	case MsgSetAutoRetaliate:
 		return &SetAutoRetaliate{}
+	case MsgUseAbility:
+		return &UseAbility{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -479,6 +506,14 @@ func newMessage(id MsgID) Message {
 		return &Drank{}
 	case MsgBoostMessage:
 		return &BoostMessage{}
+	case MsgAbilities:
+		return &Abilities{}
+	case MsgAbilityUsed:
+		return &AbilityUsed{}
+	case MsgAbilityMessage:
+		return &AbilityMessage{}
+	case MsgGroundShape:
+		return &GroundShape{}
 	case MsgProjectile:
 		return &Projectile{}
 	case MsgRangedMessage:
@@ -730,6 +765,45 @@ const (
 
 const boostNoteCount = 2
 
+// Why an ability key did nothing, sent only to you (ability_message). Nothing was used up.
+type AbilityNote uint8
+
+// AbilityNote values.
+const (
+	// It's still cooling down.
+	AbilityNoteCoolingDown AbilityNote = 0
+	// There's nothing on that key with what you're wielding: no special on your weapon, or no key-2
+	// ability for its class yet.
+	AbilityNoteNone AbilityNote = 1
+	// It needs a creature to aim at: attack one first, or have the mouse over one.
+	AbilityNoteNoTarget AbilityNote = 2
+	// The creature is too far away.
+	AbilityNoteTooFar AbilityNote = 3
+	// You're already close enough to hit it.
+	AbilityNoteTooClose AbilityNote = 4
+	// Something is in the way: a dash or leap that couldn't go anywhere.
+	AbilityNoteBlocked AbilityNote = 5
+)
+
+const abilityNoteCount = 6
+
+// What shape an attack shown on the ground has (docs/design/combat.md, "Creatures and boss mechanics").
+type ShapeKind uint8
+
+// ShapeKind values.
+const (
+	// Everything within radius of the origin.
+	ShapeKindCircle ShapeKind = 0
+	// A fan: within radius of the origin and within angle/2 of facing.
+	ShapeKindCone ShapeKind = 1
+	// A rectangle length long and width wide, from the origin towards facing.
+	ShapeKindLine ShapeKind = 2
+	// Between inner and radius from the origin, safe in the middle.
+	ShapeKindRing ShapeKind = 3
+)
+
+const shapeKindCount = 4
+
 // Why your ranged attack didn't start or stopped, sent only to you (ranged_message).
 type RangedNote uint8
 
@@ -882,6 +956,41 @@ func (m *Boost) decode(d *decoder) {
 	m.Skill = d.u8()
 	m.Amount = d.u8()
 	m.EndsTick = d.u32()
+}
+
+// One of your ability keys (docs/design/combat.md, "Abilities (keys 1-4)").
+type AbilityKey struct {
+	// 1-4.
+	Key uint8
+	// The ability's id in data/abilities.json, or empty: nothing on this key with what you're wielding.
+	Ability string
+	// The first tick you can use it again: at or before now, it's ready.
+	ReadyTick uint32
+	// Its whole cooldown in ticks, with your gear's modifiers, to draw the sweep.
+	CooldownTicks uint32
+	// Key 4 only: your special will strike as soon as you're in range of your target.
+	Armed bool
+}
+
+func (m *AbilityKey) encode(e *encoder) {
+	var f uint64
+	if m.Armed {
+		f |= 1 << 0
+	}
+	e.flags(f, 1)
+	e.u8(m.Key)
+	e.str(m.Ability, 32)
+	e.u32(m.ReadyTick)
+	e.u32(m.CooldownTicks)
+}
+
+func (m *AbilityKey) decode(d *decoder) {
+	f := d.flags(1, 1)
+	m.Key = d.u8()
+	m.Ability = d.str(32)
+	m.ReadyTick = d.u32()
+	m.CooldownTicks = d.u32()
+	m.Armed = f&(1<<0) != 0
 }
 
 // The first message on a connection. Its id and first field never change, so a server can
@@ -1233,6 +1342,34 @@ func (m *SetAutoRetaliate) decode(d *decoder) {
 
 // MessageID returns MsgSetAutoRetaliate.
 func (*SetAutoRetaliate) MessageID() MsgID { return MsgSetAutoRetaliate }
+
+// Use an ability key (docs/design/combat.md, "Abilities (keys 1-4)"). The server checks the cooldown
+// and everything else, and answers with abilities (and ability_used for everyone in view), or
+// ability_message if nothing happened. Rate limited with move_to.
+type UseAbility struct {
+	// 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target). 3:
+	// brace. 4: your weapon's special, at the creature you're attacking (pressed again: not now).
+	Key uint8
+	// Key 2: the creature to leap at, or 0 for the one you're attacking.
+	Target uint32
+	// Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
+	Position Pos
+}
+
+func (m *UseAbility) encode(e *encoder) {
+	e.u8(m.Key)
+	e.u32(m.Target)
+	e.pos(m.Position)
+}
+
+func (m *UseAbility) decode(d *decoder) {
+	m.Key = d.u8()
+	m.Target = d.u32()
+	m.Position = d.pos()
+}
+
+// MessageID returns MsgUseAbility.
+func (*UseAbility) MessageID() MsgID { return MsgUseAbility }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -2288,6 +2425,125 @@ func (m *BoostMessage) decode(d *decoder) {
 
 // MessageID returns MsgBoostMessage.
 func (*BoostMessage) MessageID() MsgID { return MsgBoostMessage }
+
+// Your ability keys: straight after welcome, and whenever one changes (used, armed, or what you're
+// wielding changed what's on it). Sent only to you.
+type Abilities struct {
+	Keys []AbilityKey
+}
+
+func (m *Abilities) encode(e *encoder) {
+	if e.listLen(len(m.Keys), 4) {
+		for i := range m.Keys {
+			m.Keys[i].encode(e)
+		}
+	}
+}
+
+func (m *Abilities) decode(d *decoder) {
+	if n := d.listLen(4); n > 0 {
+		m.Keys = make([]AbilityKey, n)
+		for i := range m.Keys {
+			m.Keys[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgAbilities.
+func (*Abilities) MessageID() MsgID { return MsgAbilities }
+
+// Someone in view used an ability: the client shows it. Sent to everyone who can see them. A dash or
+// leap also starts a path (path_started) at its own speed.
+type AbilityUsed struct {
+	Entity uint32
+	// The ability's id in data/abilities.json.
+	Ability string
+	// When its effect ends: a dash's last tick they can't be hit, a brace's last tick, a leap's landing.
+	UntilTick uint32
+}
+
+func (m *AbilityUsed) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.str(m.Ability, 32)
+	e.u32(m.UntilTick)
+}
+
+func (m *AbilityUsed) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Ability = d.str(32)
+	m.UntilTick = d.u32()
+}
+
+// MessageID returns MsgAbilityUsed.
+func (*AbilityUsed) MessageID() MsgID { return MsgAbilityUsed }
+
+// Why an ability key did nothing. Sent only to you.
+type AbilityMessage struct {
+	Note AbilityNote
+}
+
+func (m *AbilityMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), abilityNoteCount)
+}
+
+func (m *AbilityMessage) decode(d *decoder) {
+	m.Note = AbilityNote(d.enum(abilityNoteCount))
+}
+
+// MessageID returns MsgAbilityMessage.
+func (*AbilityMessage) MessageID() MsgID { return MsgAbilityMessage }
+
+// An attack is coming down on the ground (docs/design/combat.md): show its shape until land_tick. On
+// that tick the server checks everyone's position against it. Sent to everyone who can see whoever
+// made it. Sizes are in centimetres.
+type GroundShape struct {
+	// Unique in the region for as long as it's shown.
+	ID     uint32
+	Kind   ShapeKind
+	Origin Pos
+	// Cone and line: the direction, in hundredths of a degree from +X towards +Z (0-35999).
+	Facing uint16
+	// Circle, cone and ring: the (outer) radius.
+	Radius uint16
+	// Ring: the inner radius.
+	Inner uint16
+	// Cone: the full width, in degrees.
+	Angle uint16
+	// Line: its length and width.
+	Length uint16
+	Width  uint16
+	// The tick it lands.
+	LandTick uint32
+}
+
+func (m *GroundShape) encode(e *encoder) {
+	e.u32(m.ID)
+	e.enum(uint8(m.Kind), shapeKindCount)
+	e.pos(m.Origin)
+	e.u16(m.Facing)
+	e.u16(m.Radius)
+	e.u16(m.Inner)
+	e.u16(m.Angle)
+	e.u16(m.Length)
+	e.u16(m.Width)
+	e.u32(m.LandTick)
+}
+
+func (m *GroundShape) decode(d *decoder) {
+	m.ID = d.u32()
+	m.Kind = ShapeKind(d.enum(shapeKindCount))
+	m.Origin = d.pos()
+	m.Facing = d.u16()
+	m.Radius = d.u16()
+	m.Inner = d.u16()
+	m.Angle = d.u16()
+	m.Length = d.u16()
+	m.Width = d.u16()
+	m.LandTick = d.u32()
+}
+
+// MessageID returns MsgGroundShape.
+func (*GroundShape) MessageID() MsgID { return MsgGroundShape }
 
 // Someone in view fired a ranged weapon at someone (the client draws the shot flying). Sent to
 // everyone who can see the attacker, just before the hit on the target. Each one used up one ammo.

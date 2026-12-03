@@ -96,6 +96,8 @@ A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash, or `ra
 }
 ```
 
+A weapon's `weapon.special` names its key-4 ability in `data/abilities.json` (only the Sharp-tooth dagger has one), and anything worn can have `modifiers`, each `{ "ability": "dash", "stat": "distance_pct", "value": 100 }` (no item has one yet). The abilities themselves, and the shortest ground-shape warning, are `data/abilities.json`, which the client also gets for the names and descriptions ([world-server.md](world-server.md#abilities)).
+
 Ammo has an `ammo` block (`tier`: 1 stone shot, 2 flint, 3 granite, 4 basalt, 5 obsidian), is stackable and is worn in the `ammo` slot; only ammo goes there. `dataval` checks every ranged weapon has some ammo it can fire:
 
 ```json

@@ -399,6 +399,43 @@ func samples() -> Array[Sample]:
 	ate.item_id = "coelacanth"
 	ate.healed = 6
 
+	var dash := Proto.UseAbility.new()
+	dash.key = 1
+	dash.position = Vector3i(-600, 125, 1400)
+	var leap := Proto.UseAbility.new()
+	leap.key = 2
+	leap.target = 1048577
+	var keys := Proto.Abilities.new()
+	var k1 := Proto.AbilityKey.new()
+	k1.key = 1
+	k1.ability = "dash"
+	k1.ready_tick = 4_000_000_000
+	k1.cooldown_ticks = 160
+	var k4 := Proto.AbilityKey.new()
+	k4.key = 4
+	k4.ability = "bleed"
+	k4.cooldown_ticks = 300
+	k4.armed = true
+	var k2 := Proto.AbilityKey.new()
+	k2.key = 2
+	keys.keys = [k1, k4, k2]
+	var used := Proto.AbilityUsed.new()
+	used.entity = 7
+	used.ability = "brace"
+	used.until_tick = 1239
+	var a_msg := Proto.AbilityMessage.new()
+	a_msg.note = Proto.AbilityNote.BLOCKED
+	var g_shape := Proto.GroundShape.new()
+	g_shape.id = 1
+	g_shape.kind = Proto.ShapeKind.RING
+	g_shape.origin = Vector3i(-950, 125, 1400)
+	g_shape.facing = 35999
+	g_shape.radius = 500
+	g_shape.inner = 200
+	g_shape.angle = 360
+	g_shape.length = 65535
+	g_shape.width = 200
+	g_shape.land_tick = 1252
 	var shot := Proto.Projectile.new()
 	shot.source = 3
 	shot.target = 70000
@@ -457,6 +494,8 @@ func samples() -> Array[Sample]:
 		Sample.new("skills_empty", [skills_empty]),
 		Sample.new("xp_gained_level_up", [gained, level_up]),
 		Sample.new("rare_drop", [rare]),
+		Sample.new("ability_intents", [dash, leap]),
+		Sample.new("ability_events", [keys, used, a_msg, g_shape]),
 		Sample.new("ranged", [shot, r_message]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]

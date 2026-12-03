@@ -212,6 +212,24 @@ static func ranged_text(m: Proto.RangedMessage, weapon_id: String, catalog: Item
 
 
 ## A rare drop: "Rare drop: Razor-sharp tooth!", or "Rare drop: 2 × Razor-sharp tooth!".
+## Why an ability key did nothing.
+static func ability_text(note: Proto.AbilityNote) -> String:
+	match note:
+		Proto.AbilityNote.COOLING_DOWN:
+			return "That isn't ready yet."
+		Proto.AbilityNote.NONE:
+			return "You have nothing on that key with what you're wielding."
+		Proto.AbilityNote.NO_TARGET:
+			return "Pick a creature to fight first."
+		Proto.AbilityNote.TOO_FAR:
+			return "That's too far away."
+		Proto.AbilityNote.TOO_CLOSE:
+			return "You're already close enough."
+		Proto.AbilityNote.BLOCKED:
+			return "Something's in the way."
+	return "You can't do that right now."
+
+
 static func rare_drop_text(id: String, qty: int, catalog: ItemCatalog) -> String:
 	var item := catalog.name_of(id)
 	if qty > 1:

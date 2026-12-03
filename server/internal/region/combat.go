@@ -73,6 +73,7 @@ func (r *Region) setTarget(e *entity, target EntityID) {
 	if e.target == target {
 		return
 	}
+	r.disarm(e) // an armed special is for the old target
 	e.target = target
 	r.mTarget = proto.CombatTarget{Entity: uint32(e.id), Target: uint32(target)}
 	r.broadcast(e, &r.mTarget)
@@ -80,10 +81,17 @@ func (r *Region) setTarget(e *entity, target EntityID) {
 
 // fight runs after movement each tick: creatures think, then everyone with a target pursues it.
 func (r *Region) fight() {
+	r.landShapes() // shapes.go
 	for i := range r.ents {
 		e := &r.ents[i]
 		if e.id == 0 || e.dead {
 			continue
+		}
+		if e.bleedHits > 0 {
+			r.bleed(e) // ability.go
+			if e.dead {
+				continue
+			}
 		}
 		if e.creature != nil {
 			r.think(e)
@@ -102,10 +110,16 @@ func (r *Region) pursue(e *entity) {
 		r.loseTarget(e)
 		return
 	}
+	if e.moving && r.tick < e.lungeUntil {
+		return // a dash or leap in the air (ability.go)
+	}
 	reach, ranged := r.reach(e)
 	if e.pos.DistSq(t.pos) <= reach*reach && (!ranged || r.lineOfSight(e, t)) {
 		if e.moving {
 			r.stop(e, true)
+		}
+		if r.trySpecial(e, t) { // an armed special strikes in place of the next swing (ability.go)
+			return
 		}
 		if r.tick >= e.nextSwing {
 			r.swing(e, t)
@@ -255,6 +269,7 @@ func (e *entity) idle() bool {
 // damage takes up to amount HP from t, hit by src (which may be nil), and tells everyone who can see
 // t. A player who did it gets combat XP; a creature that was hit fights back; HP 0 is death.
 func (r *Region) damage(t, src *entity, amount int) {
+	amount = r.mitigate(t, amount) // a dash or brace (ability.go)
 	amount = min(max(amount, 0), int(t.hp))
 	t.hp -= int32(amount)
 	r.mHit = proto.Hit{Target: uint32(t.id), Amount: uint16(amount), HP: hpFraction(t)}
@@ -341,6 +356,7 @@ func (r *Region) die(e *entity) {
 		r.stop(e, true)
 	}
 	e.target = 0 // died says it all
+	e.bleedHits, e.specialArmed = 0, false
 	r.mDied = proto.Died{Entity: uint32(e.id)}
 	r.broadcast(e, &r.mDied)
 	for i := range r.ents {
