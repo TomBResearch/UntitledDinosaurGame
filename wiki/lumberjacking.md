@@ -1,12 +1,12 @@
 ---
 title: Lumberjacking
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Lumberjacking
 
-Chop trees for logs. Logs will be used for crafting, weapons and fires. Lumberjacking is a [gathering skill](skills.md#gathering): it goes from level 1 to [level 100](levels-and-xp.md).
+Chop trees for logs. Logs make the shafts and hafts of [weapons](weapon-crafting.md), and will be used for crafting and fires. Each kind of tree needs a higher level and gives a stronger wood: fern, hardwood, pine, hornbeam, ginkgo and redwood. Lumberjacking is a [gathering skill](skills.md#gathering): it goes from level 1 to [level 100](levels-and-xp.md).
 
 ## How to chop
 

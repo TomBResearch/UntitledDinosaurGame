@@ -16,7 +16,7 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 | Gathering | **Excavating** (`excavating`) | Rocks and ore | Flint, stone, obsidian and other minerals |
 | Gathering | **Angling** (`angling`) | Fishing spots | Raw fish (cooking) |
 | Processing | **Crafting** (`crafting`) | Making things at workbenches | Clothing, armour, jewellery, tools |
-| Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at workbenches | Clubs, spears, slingshots, voodoo staffs, ammo |
+| Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at knapping stones | Clubs, spears and daggers (M4); slingshots, voodoo staffs and ammo later |
 | Processing | **Herbology** (`herbology`) | Gathering herbs and brewing | Potions: boosts, cures, utility |
 | Processing | **Cooking** (`cooking`) | Fires and cooking spots | Food, which is how you heal |
 | Other | **Hunting** (`hunting`) | Tasks from Hunt Masters ([below](#hunting)) | Some creatures can only be hunted at a high enough Hunting level, and special rewards |
@@ -33,12 +33,12 @@ That's **14 skills** in total. Defence and Hitpoints were added by the owner on 
 
 ## Gathering in M2
 
-Accepted as proposed by the owner on 2026-12-02. The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/nodes/` and `data/items.json`.
+Accepted as proposed by the owner on 2026-12-02 (M4 added trees and rocks and moved some levels: [below](#weapon-crafting-in-m4)). The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/nodes/` and `data/items.json`.
 
 | Skill | Nodes (level needed) | What they give | Tools (level, speed) |
 |---|---|---|---|
-| Lumberjacking | Fern tree (1), Hardwood tree (15) | Logs, Hardwood logs | Flint axe (1), Obsidian axe (30, 1.5×) |
-| Excavating | Rock (1), Flint rock (10), Obsidian rock (30) | Stone, Flint, Obsidian | Antler pick (1), Obsidian pick (30, 1.5×) |
+| Lumberjacking | Fern tree (1), Hardwood tree (15; 10 from M4) | Logs, Hardwood logs | Flint axe (1), Obsidian axe (30, 1.5×) |
+| Excavating | Rock (1), Flint rock (10; 20 from M4), Obsidian rock (30; 50 from M4) | Stone, Flint, Obsidian | Antler pick (1), Obsidian pick (30, 1.5×) |
 | Digging | Bone pit (1), Fossil bed (15) | Bones and sometimes a Small tooth; Fossil fragments and sometimes an Ammonite fossil | Bone shovel (1), Obsidian shovel (30, 1.5×) |
 
 The tools are tier 1 and tier 3 of the material tiers below; tier 2 (hardwood) tools can come with crafting. A node can also need a minimum tool tier ("You need a better axe"), but none does yet.
@@ -77,11 +77,64 @@ A spot gives a handful of fish (6–12 in the shallows, 4–8 in the pool), then
 
 **Eating** heals: Lungfish 30, Coelacanth 60 (out of 100 HP at Hitpoints 10, where everyone starts) ([combat.md](combat.md#healing)).
 
-The recipe format (`data/recipes/`) is general: several inputs and outputs, a station, and an optional fail block, so M4's Crafting and Weapon-Crafting use the same thing at workbenches.
+The recipe format (`data/recipes/`) is general: several inputs and outputs, a station, and an optional fail block, so M4's Crafting and Weapon-Crafting use the same thing at their own stations.
+
+## Weapon-Crafting in M4
+
+Built in the M4 task "Weapon-Crafting". The weapon list (names, levels and inputs) is the owner's; the stats, the new trees and rocks and the level moves were proposed in the task and accepted by the owner on 2026-12-03. The numbers are first guesses for the [pacing targets](progression.md#pacing-targets-private), tuned in `data/recipes/weaponcrafting.json`, `data/items.json` and `data/nodes/`.
+
+**Decided by the owner on 2026-12-03:**
+- **One station per skill.** Weapon-Crafting is done at a **Knapping stone** ("A flat anvil stone, littered with sharp flakes. Good for shaping weapons."; its option is **Make**). One sits by the spawn camp fire in the greybox.
+- **Nothing fails.** With the level and the inputs, every action makes the weapon.
+- **Melee only for now.** Ranged ammo, slingshots and Voodoo staffs wait for M5.
+- **Weapon bonuses are shown on the wiki** (the combat formulas stay private).
+
+It works like Cooking: click the stone, or Use a material on it (logs, bones, stone, flint, granite, basalt, obsidian and the Razor-sharp tooth have a `use` option), and the make-X box lists the recipes you have the inputs for, with what each uses. Each action takes 3 s, uses up every input and gives the weapon and the XP. Spears are stab and lean to accuracy; clubs are crush and lean to strength; both swing every 2.4 s. Wielding a weapon needs Strength (`equip.requirements` in `data/items.json`), set by its material; making it needs only Weapon-Crafting.
+
+| Weapon | Level | Inputs | XP | Style | Speed | Accuracy / strength | Strength to wield |
+|---|---|---|---|---|---|---|---|
+| Wooden spear | 1 | 2 Logs | 20 | Stab | 2.4 s | +6 / +3 | – |
+| Bone club | 5 | 2 Bones | 30 | Crush | 2.4 s | +8 / +8 (the starter club) | – |
+| Hardwood bone spear | 10 | 2 Hardwood logs, Bones | 60 | Stab | 2.4 s | +16 / +11 | 10 |
+| Hardwood bone club | 15 | Hardwood logs, Bones | 50 | Crush | 2.4 s | +11 / +16 | 10 |
+| Flint spear | 20 | 2 Pine logs, Flint | 85 | Stab | 2.4 s | +22 / +15 | 20 |
+| Stone club | 25 | Pine logs, Stone | 75 | Crush | 2.4 s | +15 / +22 | 20 |
+| Sharp-tooth dagger | 28 | Razor-sharp tooth, Bones | 110 | Slash | 1.8 s | +24 / +16 | 25 |
+| Granite spear | 30 | 2 Hornbeam logs, Granite | 120 | Stab | 2.4 s | +30 / +21 | 30 |
+| Granite club | 35 | Hornbeam logs, Granite | 105 | Crush | 2.4 s | +21 / +30 | 30 |
+| Basalt spear | 40 | 2 Ginkgo logs, Basalt | 165 | Stab | 2.4 s | +38 / +27 | 40 |
+| Basalt club | 45 | Ginkgo logs, Basalt | 145 | Crush | 2.4 s | +27 / +38 | 40 |
+| Obsidian spear | 50 | 2 Redwood logs, Obsidian | 220 | Stab | 2.4 s | +48 / +34 | 50 |
+| Obsidian club | 55 | Redwood logs, Obsidian | 195 | Crush | 2.4 s | +34 / +48 | 50 |
+
+The Sharp-tooth dagger is the quick, rare one: its tooth is the small raptor's 1/100 drop, so it's a little stronger than its level.
+
+**The gathering ladder** was extended so every input can be gathered at or before the level of the first weapon that needs it (a test checks this):
+
+| Skill | Node | Level | XP | Per node | Respawn |
+|---|---|---|---|---|---|
+| Lumberjacking | Fern tree | 1 | 25 | 3–6 logs | 12 s |
+| Lumberjacking | Hardwood tree | 10 (was 15) | 40 (was 50) | 4–8 | 25 s |
+| Lumberjacking | Pine tree | 20 | 60 | 4–7 | 30 s |
+| Lumberjacking | Hornbeam tree | 30 | 85 | 3–6 | 40 s |
+| Lumberjacking | Ginkgo tree | 40 | 115 | 3–5 | 50 s |
+| Lumberjacking | Redwood tree | 50 | 150 | 2–5 | 60 s |
+| Excavating | Rock (Stone) | 1 | 20 | 1–2 | 5 s |
+| Excavating | Flint rock | 20 (was 10) | 35 | 1–3 | 10 s |
+| Excavating | Granite rock | 30 | 60 | 1–3 | 20 s |
+| Excavating | Basalt rock | 40 | 90 | 1–2 | 25 s |
+| Excavating | Obsidian rock | 50 (was 30) | 125 (was 80) | 1–2 | 30 s |
+
+- **Moving Flint rock and Obsidian rock up affects live characters:** Excavating 10–19 can no longer mine flint, and 30–49 can no longer mine obsidian. Nothing they already have is taken away, flint still drops from small raptors, and obsidian had no use before M4. The changelog says so plainly.
+- The Ginkgo tree shares its name with Herbology's Ginkgo sapling on purpose: the leaf and the logs come from the same plant.
+- Digging and Angling get no new tiers for now.
+- The tool ladder (Bone tools at 10 and Flint tools at 20 were asked for, and where granite, basalt and obsidian tools sit) is still being settled with the owner for the Crafting task; until then the existing tools are unchanged, including the obsidian tools at level 30.
 
 ## Material tiers (working ideas)
 
 These are flavour ideas for the first regions. They're not final, and they're tuned in `data/`.
+
+**Out of date (2026-12-03):** M4's [gathering ladder](#weapon-crafting-in-m4) puts a material every 10 levels up to 50, and the owner said tiers only go up to 50 for now. The owner is settling the new table with the tool ladder; it replaces this one in the Crafting task.
 
 | Tier | Level | Material | Example uses |
 |---|---|---|---|

@@ -1,12 +1,12 @@
 ---
 title: Excavating
 status: draft
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # Excavating
 
-Mine rocks for stone, flint and obsidian, the stuff of blades and tools. Excavating is a [gathering skill](skills.md#gathering): it goes from level 1 to [level 100](levels-and-xp.md).
+Mine rocks for stone, flint, granite, basalt and obsidian, the stuff of [weapons](weapon-crafting.md) and tools. Excavating is a [gathering skill](skills.md#gathering): it goes from level 1 to [level 100](levels-and-xp.md).
 
 ## How to mine
 
@@ -17,7 +17,7 @@ Mine rocks for stone, flint and obsidian, the stuff of blades and tools. Excavat
 
 **Tip:** hold your pick (right-click it and choose **Equip**). Then **Deposit inventory** at the [bank](bank.md) banks what you gathered and leaves the pick in your hand, ready to go again.
 
-A rock gives one or two lumps before it's worked out. It's back again soon after. Right-click a rock and choose **Examine** to see what it is.
+A rock gives a lump or a few before it's worked out. It's back again soon after. Right-click a rock and choose **Examine** to see what it is.
 
 If you can't mine something, the chat box says why: you might need a higher level or a pick.
 
