@@ -6,21 +6,23 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 )
 
-// Ranged attacks (docs/architecture/world-server.md, "Ranged"; the rules are docs/design/combat.md,
-// "Ranged"). A player wielding a ranged weapon attacks from up to its RangeM (3D) once the navmesh
-// shows a clear line to the target, and each attack fires one of the ammo worn in the ammo slot. The
-// weapon fires ammo only up to its AmmoTier. A fired shot is used up, but Rules.RecoverPct in 100
-// land under the target, seen only by the shooter: they join the shooter's pile of that ammo there
-// (within Rules.PileM) if there is one, so a fight leaves one pile per kind of shot.
+// Ranged and Voodoo attacks (docs/architecture/world-server.md, "Ranged and Voodoo"; the rules are
+// docs/design/combat.md, "Ranged" and "Voodoo"). A player wielding a ranged weapon (a slingshot) or a
+// voodoo weapon (a staff) attacks from up to its RangeM (3D) once the navmesh shows a clear line to
+// the target, and each attack uses one of the ammo worn in the ammo slot: shot for a slingshot,
+// charm stones for a staff (item.Ammunition.Class). The weapon uses ammo only up to its AmmoTier. A
+// fired shot is used up, but Rules.RecoverPct (by class: none for charm stones) in 100 land under the
+// target, seen only by the shooter: they join the shooter's pile of that ammo there (within
+// Rules.PileM) if there is one, so a fight leaves one pile per kind of shot.
 //
-// An ability that fires (key 2's knockback shot, M5's Voodoo task) checks ammoReady, fires with loose
-// (one ammo used, the projectile drawn), applies its own effect, then calls landShot with the shot.
+// Key 2's knockback shot and bind (ability.go) are an attack at once through swing, so they use ammo
+// the same way.
 
 // reach is how close e must be to its target to attack it, and whether it also needs line of sight
-// (a ranged weapon).
+// (a ranged or voodoo weapon).
 func (r *Region) reach(e *entity) (metres float64, ranged bool) {
 	if e.creature == nil {
-		if w := e.items.Weapon(); w != nil && w.Ranged() {
+		if w := e.items.Weapon(); w != nil && w.FiresAmmo() {
 			return w.RangeM, true
 		}
 	}
@@ -34,12 +36,12 @@ func (r *Region) lineOfSight(a, t *entity) bool {
 	return ok && !hit.Blocked
 }
 
-// ammoReady reports whether player e can fire their weapon: always for melee; for a ranged weapon,
-// only with ammo worn that's no better than it fires. If not, they're told why (ranged_message) and
-// stop attacking.
+// ammoReady reports whether player e can attack with their weapon: always for melee; for a ranged or
+// voodoo weapon, only with ammo of its class worn that's no better than it uses. If not, they're told
+// why (ranged_message) and stop attacking.
 func (r *Region) ammoReady(e *entity) bool {
 	w := e.items.Weapon()
-	if e.creature != nil || w == nil || !w.Ranged() {
+	if e.creature != nil || w == nil || !w.FiresAmmo() {
 		return true
 	}
 	worn := e.items.Equipped(item.Ammo)
@@ -47,6 +49,9 @@ func (r *Region) ammoReady(e *entity) bool {
 	case worn.Empty():
 		r.Stats.NoAmmo++
 		r.rangedMessage(e, proto.RangedNoteNoAmmo, "")
+	case worn.Def.Ammo.Class != w.Style.Class():
+		r.Stats.WrongAmmo++
+		r.rangedMessage(e, proto.RangedNoteWrongAmmo, worn.Def.ID)
 	case worn.Def.Ammo.Tier > w.AmmoTier:
 		r.Stats.AmmoTooStrong++
 		r.rangedMessage(e, proto.RangedNoteAmmoTooStrong, worn.Def.ID)
@@ -80,15 +85,15 @@ func (r *Region) loose(e, t *entity) (item.Stack, bool) {
 	return shot, true
 }
 
-// landShot ends a fired shot: Rules.RecoverPct in 100 land at pos (under the target) for e to pick up,
-// added to e's pile of that ammo within Rules.PileM if there is one (which then lasts the ground item
-// time again); the rest are used up.
+// landShot ends a fired shot or cast charm stone: Rules.RecoverPct for its class in 100 land at pos
+// (under the target) for e to pick up, added to e's pile of that ammo within Rules.PileM if there is
+// one (which then lasts the ground item time again); the rest are used up.
 func (r *Region) landShot(e *entity, pos navmesh.Vec3, shot item.Stack) {
 	rules := r.cfg.Combat
 	if shot.Empty() {
 		return
 	}
-	if r.rng.IntN(100) >= rules.RecoverPct {
+	if pct := rules.RecoverPct[shot.Def.Ammo.Class]; pct <= 0 || r.rng.IntN(100) >= pct {
 		item.Despawn(&shot, item.ReasonFired, r.cfg.Ledger)
 		return
 	}

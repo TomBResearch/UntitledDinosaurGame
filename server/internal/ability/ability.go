@@ -4,8 +4,8 @@
 // all of their timing.
 //
 // Key 1 (dash) and key 3 (brace) are the same for everyone. Key 2 is the utility for the class of
-// the weapon in your main hand: leap for melee (bare hands are melee), with the ranged knockback and
-// the Voodoo root still to come. Key 4 is the main-hand weapon's special, which its item names
+// the weapon in your main hand: leap for melee (bare hands are melee), the knockback shot for ranged
+// and bind (a root) for Voodoo. Key 4 is the main-hand weapon's special, which its item names
 // (weapon.special); a weapon that names none has no key 4. Worn items can change an ability's numbers
 // with modifiers (item.Modifier).
 package ability
@@ -32,6 +32,10 @@ const (
 	Brace
 	// Bleed is a special: an attack at once that leaves the target bleeding (key 4).
 	Bleed
+	// Knockback is a shot at once that pushes the creature away from you, hit or miss (key 2, ranged).
+	Knockback
+	// Bind is a cast at once that roots the creature where it is, hit or miss (key 2, voodoo).
+	Bind
 )
 
 // Ability is one ability, with its times in ticks.
@@ -52,7 +56,10 @@ type Ability struct {
 	// Leap: how far away the creature can be (metres, 3D), and how far from it you land (MoveTicks is
 	// how long the leap takes).
 	RangeM, LandM float64
-	// Brace: the percentage of damage you still take, and for how long.
+	// Knockback: how far the creature is pushed (DistanceM, metres) and how long the push takes
+	// (MoveTicks).
+	// Brace and bind: how long it lasts (DurationTicks); brace: the percentage of damage you still
+	// take.
 	DamageTakenPct int
 	DurationTicks  uint32
 	// Bleed: how many times it bleeds, how often (the first one EveryTicks after the strike), and how
@@ -102,6 +109,13 @@ type AbilityFile struct {
 		EveryMs   int `json:"every_ms"`
 		MaxHitPct int `json:"max_hit_pct"`
 	} `json:"bleed,omitempty"`
+	Knockback *struct {
+		DistanceM  float64 `json:"distance_m"`
+		DurationMs int     `json:"duration_ms"`
+	} `json:"knockback,omitempty"`
+	Bind *struct {
+		DurationMs int `json:"duration_ms"`
+	} `json:"bind,omitempty"`
 }
 
 // Catalog is every ability.
@@ -142,6 +156,7 @@ const (
 	MaxMoveMs         = 2000
 	MaxDashM          = 20
 	MaxLeapM          = 30
+	MaxKnockbackM     = 10
 	MaxEffectMs       = 30_000
 	MaxBleedHits      = 20
 	MinBleedEveryMs   = 250
@@ -155,9 +170,9 @@ var classIDs = [item.NumClasses]string{"melee", "ranged", "voodoo"}
 
 // stats says which modifier stats apply to which kinds. cooldown_pct applies to them all.
 var stats = map[string][]Kind{
-	"cooldown_pct": {Dash, Leap, Brace, Bleed},
-	"distance_pct": {Dash, Leap},
-	"duration_pct": {Brace},
+	"cooldown_pct": {Dash, Leap, Brace, Bleed, Knockback, Bind},
+	"distance_pct": {Dash, Leap, Knockback},
+	"duration_pct": {Brace, Bind},
 	"damage_pct":   {Bleed},
 }
 
@@ -243,8 +258,22 @@ func NewCatalog(f File, items *item.Catalog, tickHz int, meleeRange float64) (*C
 			a.Hits, a.MaxHitPct = b.Hits, b.MaxHitPct
 			a.EveryTicks = ms(af.ID, "bleed.every_ms", b.EveryMs, MinBleedEveryMs, MaxEffectMs)
 		}
+		if k := af.Knockback; k != nil {
+			blocks++
+			a.Kind = Knockback
+			if !(k.DistanceM >= 0.5 && k.DistanceM <= MaxKnockbackM) {
+				bad("%q: knockback.distance_m must be 0.5..%d, got %v", af.ID, MaxKnockbackM, k.DistanceM)
+			}
+			a.DistanceM = k.DistanceM
+			a.MoveTicks = ms(af.ID, "knockback.duration_ms", k.DurationMs, MinMoveMs, MaxMoveMs)
+		}
+		if b := af.Bind; b != nil {
+			blocks++
+			a.Kind = Bind
+			a.DurationTicks = ms(af.ID, "bind.duration_ms", b.DurationMs, MinMoveMs, MaxEffectMs)
+		}
 		if blocks != 1 {
-			bad("%q needs exactly one of dash, leap, brace and bleed", af.ID)
+			bad("%q needs exactly one of dash, leap, brace, bleed, knockback and bind", af.ID)
 			continue
 		}
 		c.place(a, af, bad)
@@ -262,7 +291,7 @@ func NewCatalog(f File, items *item.Catalog, tickHz int, meleeRange float64) (*C
 
 // place checks an ability's key against its kind, and files it.
 func (c *Catalog) place(a *Ability, af AbilityFile, bad func(string, ...any)) {
-	wantKey := map[Kind]int{Dash: 1, Leap: 2, Brace: 3, Bleed: 4}[a.Kind]
+	wantKey := map[Kind]int{Dash: 1, Leap: 2, Brace: 3, Bleed: 4, Knockback: 2, Bind: 2}[a.Kind]
 	if a.Key != wantKey {
 		bad("%q: a %s goes on key %d, not %d", a.ID, a.Kind, wantKey, a.Key)
 		return
@@ -288,6 +317,10 @@ func (c *Catalog) place(a *Ability, af AbilityFile, bad func(string, ...any)) {
 			return
 		}
 		a.Class = item.Class(cl)
+		if want := map[Kind]item.Class{Leap: item.Melee, Knockback: item.Ranged, Bind: item.Voodoo}[a.Kind]; a.Class != want {
+			bad("%q: a %s is for %s weapons, not %s", a.ID, a.Kind, want, a.Class)
+			return
+		}
 		if c.Utility[cl] != nil {
 			bad("%q: %s already has a key-2 ability (%q)", a.ID, af.Class, c.Utility[cl].ID)
 		}
@@ -333,6 +366,10 @@ func (k Kind) String() string {
 		return "brace"
 	case Bleed:
 		return "bleed"
+	case Knockback:
+		return "knockback"
+	case Bind:
+		return "bind"
 	}
 	return fmt.Sprintf("Kind(%d)", uint8(k))
 }

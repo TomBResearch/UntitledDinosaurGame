@@ -151,6 +151,9 @@ type entity struct {
 	bleedNext, bleedEvery uint32
 	bleedDamage           int
 	bleedBy               EntityID
+	// Creatures: bound (key 2 with a voodoo weapon, ability.go) until rootUntil: it can't walk, but
+	// still attacks whoever is in reach.
+	rootUntil uint32
 	// Creatures only.
 	creature *creatureState
 

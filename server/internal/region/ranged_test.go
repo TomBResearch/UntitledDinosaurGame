@@ -22,7 +22,7 @@ func (h *harness) readySlingshot(s SessionID) {
 	h.itemAction(s, proto.ItemContainerInventory, 6, "stone_shot", proto.ItemOptionEquip)
 	h.r.Step()
 	e := h.entity(s)
-	if w := e.items.Weapon(); w == nil || !w.Ranged() || e.items.Equipped(item.Ammo).Qty != 50 {
+	if w := e.items.Weapon(); w == nil || !w.FiresAmmo() || e.items.Equipped(item.Ammo).Qty != 50 {
 		h.t.Fatalf("wielding %v with %v", w, e.items.Equipped(item.Ammo))
 	}
 }
@@ -215,7 +215,7 @@ func TestRecoveredShotGoesInOnePile(t *testing.T) {
 
 func withRecovery(r *combat.Rules, pct int) *combat.Rules {
 	n := *r
-	n.RecoverPct = pct
+	n.RecoverPct[item.Ranged] = pct
 	return &n
 }
 

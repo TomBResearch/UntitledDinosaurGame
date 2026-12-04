@@ -1,5 +1,5 @@
 {
-  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash for melee, or ranged; attack_speed_ms between attacks; a ranged weapon also has range_m, how far it reaches with line of sight, and ammo_tier, the best ammo it fires) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). ammo makes an item ammunition, worn in the ammo slot (and only ammo is): tier is its material tier (1 stone shot, 2 flint, 3 granite, 4 basalt, 5 obsidian), and each ranged attack uses one (docs/design/combat.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). renames move saved items to new ids, by version (1, 2, …): a character's saved items and bank each record the version they were saved at, and when they're loaded every later rename is applied in order (docs/decisions/0021-item-renames-on-load.md). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
+  "about": "Every item in the game (docs/design/items-and-bank.md, docs/architecture/content-pipeline.md). options are the right-click menu in order; the first is what a left click does. equip.slot is one of head, neck, back, body, legs, hands, feet, ring, main_hand, off_hand, ammo. tool makes an item a gathering tool: its skill, tier, the level needed to use it, and speed_pct (100 is a node's attempt time, 150 is half as fast again; data/nodes/). equip.weapon makes a main-hand item a weapon (style crush, stab or slash for melee, ranged for a slingshot or voodoo for a staff; attack_speed_ms between attacks; a ranged or voodoo weapon also has range_m, how far it reaches with line of sight, and ammo_tier, the best ammo of its class it uses) and equip.bonuses are its combat bonuses (accuracy, strength, defence, each by class: melee, ranged, voodoo; docs/design/combat.md). food makes an item edible: heal is the HP eating it gives back. potion makes an item drinkable (the drink option): each of its boosts raises a skill by levels plus pct% of the drinker's level in it (rounded down) for duration_ms (docs/design/herbology.md). ammo makes an item ammunition, worn in the ammo slot (and only ammo is): class is the weapons that use it (ranged: shot, fired by slingshots; voodoo: charm stones, cast by staffs), tier is its tier within its class (shot: 1 stone, 2 flint, 3 granite, 4 basalt, 5 obsidian; charm stones: 1 bone, 2 shell, 3 tooth), and each attack of its class uses one (docs/design/combat.md). The use option lets a player use the item on something, such as a camp fire (data/stations.json). renames move saved items to new ids, by version (1, 2, …): a character's saved items and bank each record the version they were saved at, and when they're loaded every later rename is applied in order (docs/decisions/0021-item-renames-on-load.md). start is what a new character has; start.top_ups are later additions to it, by version (1, 2, …): new characters get them all, and older characters get each one once, when they next join with room.",
   "renames": [
     {
       "version": 1,
@@ -16,7 +16,8 @@
     "top_ups": [
       { "version": 1, "inventory": [{ "item": "bone_club", "qty": 1 }] },
       { "version": 2, "inventory": [{ "item": "wooden_fishing_spear", "qty": 1 }] },
-      { "version": 3, "inventory": [{ "item": "fern_slingshot", "qty": 1 }, { "item": "stone_shot", "qty": 50 }] }
+      { "version": 3, "inventory": [{ "item": "fern_slingshot", "qty": 1 }, { "item": "stone_shot", "qty": 50 }] },
+      { "version": 4, "inventory": [{ "item": "fern_staff", "qty": 1 }, { "item": "bone_charm_stone", "qty": 50 }] }
     ]
   },
   "items": [
@@ -421,6 +422,84 @@
       }
     },
     {
+      "id": "fern_staff",
+      "name": "Fern staff",
+      "examine": "A long fern stave, knotted with sinew. Casts bone charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true,
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 1 },
+        "bonuses": { "accuracy": { "voodoo": 8 }, "strength": { "voodoo": 4 } }
+      }
+    },
+    {
+      "id": "hardwood_staff",
+      "name": "Hardwood staff",
+      "examine": "A heavy hardwood stave, bound with sinew. Casts bone charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 10 },
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 1 },
+        "bonuses": { "accuracy": { "voodoo": 14 }, "strength": { "voodoo": 8 } }
+      }
+    },
+    {
+      "id": "pine_staff",
+      "name": "Pine staff",
+      "examine": "A tall pine stave that smells of resin. Casts up to shell charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 20 },
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 2 },
+        "bonuses": { "accuracy": { "voodoo": 20 }, "strength": { "voodoo": 13 } }
+      }
+    },
+    {
+      "id": "hornbeam_staff",
+      "name": "Hornbeam staff",
+      "examine": "A dense hornbeam stave, carved with spirals. Casts up to shell charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 30 },
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 2 },
+        "bonuses": { "accuracy": { "voodoo": 27 }, "strength": { "voodoo": 18 } }
+      }
+    },
+    {
+      "id": "ginkgo_staff",
+      "name": "Ginkgo staff",
+      "examine": "A pale ginkgo stave hung with fan-shaped leaves. Casts up to tooth charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 40 },
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 3 },
+        "bonuses": { "accuracy": { "voodoo": 34 }, "strength": { "voodoo": 23 } }
+      }
+    },
+    {
+      "id": "redwood_staff",
+      "name": "Redwood staff",
+      "examine": "A great red stave of redwood, humming faintly. Casts up to tooth charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 50 },
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 3 },
+        "bonuses": { "accuracy": { "voodoo": 43 }, "strength": { "voodoo": 29 } }
+      }
+    },
+    {
       "id": "stone_shot",
       "name": "Stone shot",
       "examine": "Round pebbles, knapped to fly true. Fired from any slingshot.",
@@ -428,7 +507,7 @@
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "ammo", "bonuses": { "strength": { "ranged": 6 } } },
-      "ammo": { "tier": 1 }
+      "ammo": { "class": "ranged", "tier": 1 }
     },
     {
       "id": "flint_shot",
@@ -438,7 +517,7 @@
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "ammo", "requirements": { "ranged": 20 }, "bonuses": { "strength": { "ranged": 17 } } },
-      "ammo": { "tier": 2 }
+      "ammo": { "class": "ranged", "tier": 2 }
     },
     {
       "id": "granite_shot",
@@ -448,7 +527,7 @@
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "ammo", "requirements": { "ranged": 30 }, "bonuses": { "strength": { "ranged": 24 } } },
-      "ammo": { "tier": 3 }
+      "ammo": { "class": "ranged", "tier": 3 }
     },
     {
       "id": "basalt_shot",
@@ -458,7 +537,7 @@
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "ammo", "requirements": { "ranged": 40 }, "bonuses": { "strength": { "ranged": 30 } } },
-      "ammo": { "tier": 4 }
+      "ammo": { "class": "ranged", "tier": 4 }
     },
     {
       "id": "obsidian_shot",
@@ -468,7 +547,37 @@
       "tradeable": true,
       "options": ["equip", "drop", "examine"],
       "equip": { "slot": "ammo", "requirements": { "ranged": 50 }, "bonuses": { "strength": { "ranged": 38 } } },
-      "ammo": { "tier": 5 }
+      "ammo": { "class": "ranged", "tier": 5 }
+    },
+    {
+      "id": "bone_charm_stone",
+      "name": "Bone charm stone",
+      "examine": "A stone chip bound with a sliver of bone. Cast from any staff.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "bonuses": { "strength": { "voodoo": 2 } } },
+      "ammo": { "class": "voodoo", "tier": 1 }
+    },
+    {
+      "id": "shell_charm_stone",
+      "name": "Shell charm stone",
+      "examine": "A stone chip set with a polished shell. Cast from a pine staff or better.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "requirements": { "voodoo": 15 }, "bonuses": { "strength": { "voodoo": 5 } } },
+      "ammo": { "class": "voodoo", "tier": 2 }
+    },
+    {
+      "id": "tooth_charm_stone",
+      "name": "Tooth charm stone",
+      "examine": "A stone chip with a small tooth lashed to it. Cast from a ginkgo staff or better.",
+      "stackable": true,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "ammo", "requirements": { "voodoo": 30 }, "bonuses": { "strength": { "voodoo": 9 } } },
+      "ammo": { "class": "voodoo", "tier": 3 }
     },
     {
       "id": "stone_axe",

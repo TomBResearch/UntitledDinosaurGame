@@ -91,14 +91,19 @@ type Def struct {
 	Food *Food
 	// Potion is set for items that can be drunk.
 	Potion *Potion
-	// Ammo is set for ammunition (shot): it's worn in the ammo slot and fired by ranged weapons.
+	// Ammo is set for ammunition (shot and charm stones): it's worn in the ammo slot and used up by
+	// the weapons of its class.
 	Ammo *Ammunition
 }
 
-// Ammunition makes an item ammunition (docs/design/combat.md, "Ranged"): worn in the ammo slot, one is used
-// up by each ranged attack. A ranged weapon fires ammo up to its AmmoTier.
+// Ammunition makes an item ammunition (docs/design/combat.md, "Ranged" and "Voodoo"): worn in the ammo
+// slot, one is used up by each attack of a weapon of its class (shot by slingshots, charm stones by
+// staffs). A weapon uses ammo of its own class up to its AmmoTier.
 type Ammunition struct {
-	// Tier is the ammo's material tier: 1 is stone shot, 2 flint and so on up the rock ladder.
+	// Class is the weapons that use it: Ranged (shot) or Voodoo (charm stones).
+	Class Class
+	// Tier is the ammo's tier within its class: for shot 1 is stone, 2 flint and so on up the rock
+	// ladder; for charm stones 1 is bone, 2 shell and 3 tooth.
 	Tier int
 }
 
@@ -184,7 +189,7 @@ const (
 	MaxModifiers   = 4
 )
 
-// Style is how a weapon attacks: crush, stab or slash (melee), or ranged (and later voodoo).
+// Style is how a weapon attacks: crush, stab or slash (melee), ranged or voodoo.
 type Style uint8
 
 const (
@@ -193,11 +198,13 @@ const (
 	Slash
 	// Shoot is the ranged style: a slingshot firing shot.
 	Shoot
+	// Cast is the voodoo style: a staff casting charm stones.
+	Cast
 	// NumStyles is how many styles there are.
 	NumStyles
 )
 
-var styleIDs = [NumStyles]string{"crush", "stab", "slash", "ranged"}
+var styleIDs = [NumStyles]string{"crush", "stab", "slash", "ranged", "voodoo"}
 
 // String is the style's id in data/.
 func (s Style) String() string {
@@ -231,10 +238,33 @@ const (
 
 // Class is the style's combat class.
 func (s Style) Class() Class {
-	if s == Shoot {
+	switch s {
+	case Shoot:
 		return Ranged
+	case Cast:
+		return Voodoo
 	}
 	return Melee
+}
+
+var classIDs = [NumClasses]string{"melee", "ranged", "voodoo"}
+
+// String is the class's id in data/.
+func (c Class) String() string {
+	if c < NumClasses {
+		return classIDs[c]
+	}
+	return fmt.Sprintf("Class(%d)", uint8(c))
+}
+
+// ParseClass reads a class id.
+func ParseClass(id string) (Class, bool) {
+	for i, s := range classIDs {
+		if s == id {
+			return Class(i), true
+		}
+	}
+	return 0, false
 }
 
 // Weapon is a weapon's part of an item.
@@ -245,15 +275,21 @@ type Weapon struct {
 	// Special is the id of its key-4 special in data/abilities.json, or "" for none (every craftable
 	// weapon: the owner, 2026-12-03).
 	Special string
-	// RangeM is how far a ranged weapon reaches, in metres (3D), with line of sight. 0 for melee, whose
-	// reach is data/combat.json melee_range_m.
+	// RangeM is how far a ranged or voodoo weapon reaches, in metres (3D), with line of sight. 0 for
+	// melee, whose reach is data/combat.json melee_range_m.
 	RangeM float64
-	// AmmoTier is the best ammo a ranged weapon fires (Ammo.Tier); 0 for melee.
+	// AmmoTier is the best ammo of its class a ranged or voodoo weapon uses (Ammo.Tier); 0 for melee.
 	AmmoTier int
 }
 
-// Ranged reports whether the weapon fires ammo from a distance.
-func (w *Weapon) Ranged() bool { return w.Style.Class() == Ranged }
+// FiresAmmo reports whether the weapon attacks from a distance, using up ammo of its class: a
+// slingshot (ranged) or a staff (voodoo).
+func (w *Weapon) FiresAmmo() bool { return w.Style.Class() != Melee }
+
+// Uses reports whether the weapon can use some ammo: ammo of its class, up to its tier.
+func (w *Weapon) Uses(a *Ammunition) bool {
+	return a != nil && a.Class == w.Style.Class() && a.Tier <= w.AmmoTier
+}
 
 // Limits on a weapon's attack speed and a ranged weapon's range.
 const (
@@ -360,7 +396,9 @@ type DefFile struct {
 
 // AmmoFile is an item's ammo block.
 type AmmoFile struct {
-	Tier int `json:"tier"`
+	// Class is "ranged" (shot) or "voodoo" (charm stones).
+	Class string `json:"class"`
+	Tier  int    `json:"tier"`
 }
 
 // PotionFile is an item's potion block.
@@ -535,7 +573,11 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 			if df.Ammo.Tier < 1 || df.Ammo.Tier > MaxAmmoTier {
 				bad("%q: ammo tier must be 1..%d, got %d", df.ID, MaxAmmoTier, df.Ammo.Tier)
 			}
-			d.Ammo = &Ammunition{Tier: df.Ammo.Tier}
+			cl, ok := ParseClass(df.Ammo.Class)
+			if !ok || cl == Melee {
+				bad("%q: ammo class must be ranged or voodoo, got %q", df.ID, df.Ammo.Class)
+			}
+			d.Ammo = &Ammunition{Class: cl, Tier: df.Ammo.Tier}
 		}
 		c.defs = append(c.defs, d)
 		c.byID[d.ID] = d
@@ -554,26 +596,26 @@ func NewCatalog(f File, skills map[string]bool, maxLevel int) (*Catalog, []error
 // MaxAmmoTier is the highest ammo tier.
 const MaxAmmoTier = 20
 
-// checkAmmoTiers checks that every ranged weapon has ammo it can fire.
+// checkAmmoTiers checks that every ranged and voodoo weapon has ammo it can use.
 func (c *Catalog) checkAmmoTiers() []error {
 	var problems []error
 	for _, d := range c.defs {
-		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.Ranged() {
+		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.FiresAmmo() {
 			continue
 		}
 		if c.BestAmmo(d.Equip.Weapon) == nil {
-			problems = append(problems, fmt.Errorf("items.json: %q: there's no ammo of tier %d or below for it to fire", d.ID, d.Equip.Weapon.AmmoTier))
+			problems = append(problems, fmt.Errorf("items.json: %q: there's no %s ammo of tier %d or below for it to use", d.ID, d.Equip.Weapon.Style.Class(), d.Equip.Weapon.AmmoTier))
 		}
 	}
 	return problems
 }
 
-// BestAmmo is the highest-tier ammo a ranged weapon can fire (the first in file order of that
-// tier), or nil: what its examine text and the wiki call "fires up to".
+// BestAmmo is the highest-tier ammo a ranged or voodoo weapon can use (the first in file order of
+// that tier), or nil: what its examine text and the wiki call "fires up to" or "casts up to".
 func (c *Catalog) BestAmmo(w *Weapon) *Def {
 	var best *Def
 	for _, d := range c.defs {
-		if d.Ammo != nil && d.Ammo.Tier <= w.AmmoTier && (best == nil || d.Ammo.Tier > best.Ammo.Tier) {
+		if w.Uses(d.Ammo) && (best == nil || d.Ammo.Tier > best.Ammo.Tier) {
 			best = d
 		}
 	}
@@ -641,15 +683,15 @@ func buildEquip(df DefFile, skills map[string]bool, maxLevel int, bad func(strin
 		case s != MainHand:
 			bad("%q: only a main_hand item can be a weapon", df.ID)
 		case !ok:
-			bad("%q: unknown weapon style %q (crush, stab, slash or ranged)", df.ID, w.Style)
+			bad("%q: unknown weapon style %q (crush, stab, slash, ranged or voodoo)", df.ID, w.Style)
 		case w.AttackSpeedMs < MinAttackSpeedMs || w.AttackSpeedMs > MaxAttackSpeedMs:
 			bad("%q: attack_speed_ms must be %d..%d, got %d", df.ID, MinAttackSpeedMs, MaxAttackSpeedMs, w.AttackSpeedMs)
-		case style.Class() == Ranged && !(w.RangeM >= MinRangeM && w.RangeM <= MaxRangeM):
-			bad("%q: a ranged weapon's range_m must be %d..%d, got %v", df.ID, MinRangeM, MaxRangeM, w.RangeM)
-		case style.Class() == Ranged && (w.AmmoTier < 1 || w.AmmoTier > MaxAmmoTier):
-			bad("%q: a ranged weapon's ammo_tier must be 1..%d, got %d", df.ID, MaxAmmoTier, w.AmmoTier)
-		case style.Class() != Ranged && (w.RangeM != 0 || w.AmmoTier != 0):
-			bad("%q: only a ranged weapon has range_m and ammo_tier", df.ID)
+		case style.Class() != Melee && !(w.RangeM >= MinRangeM && w.RangeM <= MaxRangeM):
+			bad("%q: a ranged or voodoo weapon's range_m must be %d..%d, got %v", df.ID, MinRangeM, MaxRangeM, w.RangeM)
+		case style.Class() != Melee && (w.AmmoTier < 1 || w.AmmoTier > MaxAmmoTier):
+			bad("%q: a ranged or voodoo weapon's ammo_tier must be 1..%d, got %d", df.ID, MaxAmmoTier, w.AmmoTier)
+		case style.Class() == Melee && (w.RangeM != 0 || w.AmmoTier != 0):
+			bad("%q: only a ranged or voodoo weapon has range_m and ammo_tier", df.ID)
 		}
 		e.Weapon = &Weapon{Style: style, AttackSpeedMs: w.AttackSpeedMs, Special: w.Special, RangeM: w.RangeM, AmmoTier: w.AmmoTier}
 	}

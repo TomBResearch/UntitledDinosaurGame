@@ -20,7 +20,13 @@ import (
 //     from the tick they dash for InvulnerableTicks. Like a click, it stops attacking, gathering and
 //     making.
 //   - Key 2, the utility for the weapon's class. Melee: leap at a creature within range, landing
-//     LandM from it in a straight line and attacking it.
+//     LandM from it in a straight line and attacking it. Ranged (knockback) and voodoo (bind): an
+//     attack at once on a creature within the weapon's range and in sight, in place of their next
+//     one (their attack timer restarts from it), using one ammo; then, hit or miss, the knockback
+//     pushes the creature DistanceM straight away from them (stopped by walls), and the bind roots
+//     it for DurationTicks (rootUntil: it can't walk, but still attacks whoever is in reach). A new
+//     bind restarts the root. Neither changes leashing: a creature knocked past its leash gives up,
+//     and a bound one isn't moving.
 //   - Key 3, brace: the damage they take is cut to DamageTakenPct for DurationTicks.
 //   - Key 4, the weapon's special: armed on the creature they're attacking, it strikes as soon as
 //     they're in range (at once if they already are), in place of their next swing: their swing timer
@@ -104,6 +110,8 @@ func (r *Region) abilityIntent(e *entity, m *proto.UseAbility) {
 	case ability.Bleed:
 		r.armSpecial(e)
 		return // its cooldown starts when it strikes
+	case ability.Knockback, ability.Bind:
+		used = r.strikeNow(e, a, EntityID(m.Target))
 	}
 	if !used {
 		return
@@ -180,6 +188,88 @@ func (r *Region) leap(e *entity, a *ability.Ability, id EntityID) bool {
 	e.repathAt = navmesh.Vec3{X: math.Inf(1)} // once it lands, follow the target at once
 	r.abilityUsed(e, a, e.lungeUntil)
 	return true
+}
+
+// strikeNow is key 2 for a ranged or voodoo weapon: an attack at once on a creature (id, or the one
+// e is attacking) within the weapon's range and in sight, in place of e's next attack, then a's
+// effect on it, hit or miss. It becomes e's target.
+func (r *Region) strikeNow(e *entity, a *ability.Ability, id EntityID) bool {
+	if id == 0 {
+		id = e.target
+	}
+	t := r.get(id)
+	if t == nil || t.creature == nil || t.dead {
+		r.abilityNote(e, proto.AbilityNoteNoTarget)
+		return false
+	}
+	reach, _ := r.reach(e)
+	switch {
+	case r.tick < e.lungeUntil || r.tick < e.eatUntil:
+		r.abilityNote(e, proto.AbilityNoteBusy)
+		return false
+	case e.pos.DistSq(t.pos) > reach*reach:
+		r.abilityNote(e, proto.AbilityNoteTooFar)
+		return false
+	case !r.lineOfSight(e, t):
+		r.abilityNote(e, proto.AbilityNoteBlocked)
+		return false
+	case !r.ammoReady(e):
+		return false // no ammo, or the wrong ammo: ranged_message says which
+	}
+	// Like clicking the creature: it ends whatever they were doing, and they attack it from here.
+	r.interrupt(e)
+	e.goal, e.pendingMove = goal{}, false
+	if e.target != t.id {
+		r.Stats.Attacks++
+		r.setTarget(e, t.id)
+	}
+	if e.moving {
+		r.stop(e, true)
+	}
+	if !r.swing(e, t) {
+		return false
+	}
+	r.abilityUsed(e, a, r.tick)
+	if t.dead {
+		return true
+	}
+	switch a.Kind {
+	case ability.Knockback:
+		r.knockBack(e, t, ability.Scale(a.DistanceM, e.items.Modifier(a.ID, "distance_pct")), a.MoveTicks)
+	case ability.Bind:
+		r.bind(t, ability.ScaleTicks(a.DurationTicks, e.items.Modifier(a.ID, "duration_pct")))
+	}
+	return true
+}
+
+// knockBack pushes creature t up to dist metres straight away from e, over about moveTicks, stopped
+// short by walls. Too close to a wall to move at least minLungeM, it stays where it is.
+func (r *Region) knockBack(e, t *entity, dist float64, moveTicks uint32) {
+	from := r.here(t)
+	dx, dz := from.X-e.pos.X, from.Z-e.pos.Z
+	d := math.Hypot(dx, dz)
+	if d < 1e-6 {
+		return // right on top of each other: no way to push
+	}
+	dest, ok := r.straightTo(from, navmesh.Vec3{X: from.X + dx/d*dist, Y: from.Y, Z: from.Z + dz/d*dist})
+	if !ok {
+		return
+	}
+	r.Stats.KnockedBack++
+	r.lunge(t, from, dest, moveTicks)
+	t.repathAt = navmesh.Vec3{X: math.Inf(1)} // once it lands, it comes straight back
+}
+
+// bind roots creature t for ticks from now (a new bind restarts it), stopping it where it is, and
+// tells everyone who can see it (rooted).
+func (r *Region) bind(t *entity, ticks uint32) {
+	r.Stats.Bound++
+	t.rootUntil = r.tick + ticks
+	if t.moving && r.tick >= t.lungeUntil {
+		r.stop(t, true)
+	}
+	r.mRooted = proto.Rooted{Entity: uint32(t.id), UntilTick: t.rootUntil - 1}
+	r.broadcast(t, &r.mRooted)
 }
 
 // armSpecial arms player e's special on the creature they're attacking, and strikes at once if they

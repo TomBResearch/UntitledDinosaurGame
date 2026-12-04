@@ -1,5 +1,5 @@
 {
-  "about": "Crafting recipes (docs/design/skills.md, \"Crafting in M4\"). Made at a workbench (data/stations.json) by a player with at least level in Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The gathering tools follow the tool ladder, one tier every 10 levels, each from that tier's wood and stone or bone; hide armour is the basic tier-10 armour; shell jewellery is early-game gear with tiny bonuses. What the items do (tool speeds, bonuses, the levels needed to use or wear them) is in data/items.json.",
+  "about": "Crafting recipes (docs/design/skills.md, \"Crafting in M4\"). Made at a workbench (data/stations.json) by a player with at least level in Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The gathering tools follow the tool ladder, one tier every 10 levels, each from that tier's wood and stone or bone; hide armour is the basic tier-10 armour; shell jewellery is early-game gear with tiny bonuses; charm stones are Voodoo's ammo, 20 from a Stone and a secondary (docs/design/combat.md, \"Voodoo\"). What the items do (tool speeds, bonuses, the levels needed to use or wear them) is in data/items.json.",
   "skill": "crafting",
   "action": "Craft",
   "recipes": [
@@ -38,6 +38,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "logs", "qty": 2 }],
       "outputs": [{ "item": "wooden_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "bone_charm_stone",
+      "station": "workbench",
+      "level": 1,
+      "xp": 10,
+      "action_ms": 3000,
+      "inputs": [{ "item": "stone", "qty": 1 }, { "item": "bones", "qty": 1 }],
+      "outputs": [{ "item": "bone_charm_stone", "qty": 20 }]
     },
     {
       "id": "shell_ring",
@@ -139,6 +148,15 @@
       "outputs": [{ "item": "hide_tunic", "qty": 1 }]
     },
     {
+      "id": "shell_charm_stone",
+      "station": "workbench",
+      "level": 15,
+      "xp": 25,
+      "action_ms": 3000,
+      "inputs": [{ "item": "stone", "qty": 1 }, { "item": "shells", "qty": 1 }],
+      "outputs": [{ "item": "shell_charm_stone", "qty": 20 }]
+    },
+    {
       "id": "flint_axe",
       "station": "workbench",
       "level": 20,
@@ -218,6 +236,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
       "outputs": [{ "item": "granite_fishing_spear", "qty": 1 }]
+    },
+    {
+      "id": "tooth_charm_stone",
+      "station": "workbench",
+      "level": 30,
+      "xp": 50,
+      "action_ms": 3000,
+      "inputs": [{ "item": "stone", "qty": 1 }, { "item": "small_tooth", "qty": 1 }],
+      "outputs": [{ "item": "tooth_charm_stone", "qty": 20 }]
     },
     {
       "id": "basalt_axe",

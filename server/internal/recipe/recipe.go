@@ -166,7 +166,7 @@ const (
 	// MaxIDLen: recipe ids travel in make and make_menu (string<48>).
 	MaxIDLen = 48
 	// MaxPerStation is the most recipes one station can offer: make_menu lists them.
-	MaxPerStation = 32
+	MaxPerStation = 64
 	MaxItems      = 8
 	MinActionMs   = 600
 	MaxActionMs   = 60_000

@@ -25,26 +25,32 @@ Making a weapon never fails: if you have the level and the materials, you get th
 | Wooden spear | 2 × Logs | 1 | 20 |
 | Fern slingshot | 2 × Logs | 1 | 20 |
 | 15 × Stone shot | Stone | 1 | 10 |
+| Fern staff | 3 × Logs | 1 | 30 |
 | Bone club | 2 × Bones | 5 | 30 |
 | Hardwood bone spear | 2 × Hardwood logs, Bones | 10 | 60 |
 | Hardwood slingshot | 2 × Hardwood logs | 12 | 55 |
+| Hardwood staff | 3 × Hardwood logs | 14 | 80 |
 | Hardwood bone club | Hardwood logs, Bones | 15 | 50 |
 | Flint spear | 2 × Pine logs, Flint | 20 | 85 |
 | 15 × Flint shot | Flint | 20 | 30 |
 | Pine slingshot | 2 × Pine logs | 22 | 80 |
+| Pine staff | 3 × Pine logs | 24 | 120 |
 | Stone club | Pine logs, Stone | 25 | 75 |
 | Sharp-tooth dagger | Razor-sharp tooth, Bones | 28 | 110 |
 | Granite spear | 2 × Hornbeam logs, Granite | 30 | 120 |
 | 15 × Granite shot | Granite | 30 | 50 |
 | Hornbeam slingshot | 2 × Hornbeam logs | 32 | 115 |
+| Hornbeam staff | 3 × Hornbeam logs | 34 | 170 |
 | Granite club | Hornbeam logs, Granite | 35 | 105 |
 | Basalt spear | 2 × Ginkgo logs, Basalt | 40 | 165 |
 | 15 × Basalt shot | Basalt | 40 | 75 |
 | Ginkgo slingshot | 2 × Ginkgo logs | 42 | 155 |
+| Ginkgo staff | 3 × Ginkgo logs | 44 | 230 |
 | Basalt club | Ginkgo logs, Basalt | 45 | 145 |
 | Obsidian spear | 2 × Redwood logs, Obsidian | 50 | 220 |
 | 15 × Obsidian shot | Obsidian | 50 | 105 |
 | Redwood slingshot | 2 × Redwood logs | 52 | 205 |
+| Redwood staff | 3 × Redwood logs | 54 | 300 |
 | Obsidian club | Redwood logs, Obsidian | 55 | 195 |
 <!-- /recipe-table -->
 
@@ -98,3 +104,18 @@ Slingshots are made from two logs of one wood, and shot from one rock (15 at a t
 | Basalt shot | +30 ranged strength | Ranged 40 | Ginkgo slingshot or better |
 | Obsidian shot | +38 ranged strength | Ranged 50 | Redwood slingshot |
 <!-- /shot-table -->
+
+## Staffs
+
+Staffs are made from three logs of one wood. You need a [Voodoo](voodoo.md) level to wield one, and each staff casts charm stones only up to its own tier. Charm stones are made with [Crafting](crafting.md#charm-stones). See [Voodoo](voodoo.md).
+
+<!-- staff-table: generated from data/recipes/weaponcrafting.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
+| Staff | Casts every | Range | Bonuses | Casts up to | Needs to wield |
+|---|---|---|---|---|---|
+| Fern staff | 2.4 s | 8 m | +8 voodoo accuracy, +4 voodoo strength | Bone charm stone | Nothing |
+| Hardwood staff | 2.4 s | 8 m | +14 voodoo accuracy, +8 voodoo strength | Bone charm stone | Voodoo 10 |
+| Pine staff | 2.4 s | 8 m | +20 voodoo accuracy, +13 voodoo strength | Shell charm stone | Voodoo 20 |
+| Hornbeam staff | 2.4 s | 8 m | +27 voodoo accuracy, +18 voodoo strength | Shell charm stone | Voodoo 30 |
+| Ginkgo staff | 2.4 s | 8 m | +34 voodoo accuracy, +23 voodoo strength | Tooth charm stone | Voodoo 40 |
+| Redwood staff | 2.4 s | 8 m | +43 voodoo accuracy, +29 voodoo strength | Tooth charm stone | Voodoo 50 |
+<!-- /staff-table -->

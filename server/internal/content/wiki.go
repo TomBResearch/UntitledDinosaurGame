@@ -60,8 +60,9 @@ func thousands(n int64) string {
 // WikiFiles returns every generated wiki file's new contents, by path relative to wiki/, worked out
 // from the current files in wikiDir: the XP table, each gathering skill's page (SkillPage:
 // lumberjacking.md) with its nodes and tools, each processing skill's page with its recipes (and the
-// weapons, slingshots and shot it makes, if any: weapon-crafting.md), the food table, the Ranged
-// page's slingshot and shot tables, and each creature's page (its id
+// weapons, slingshots, shot, staffs and charm stones it makes, if any: weapon-crafting.md and
+// crafting.md), the food table, the Ranged page's slingshot and shot tables, the Voodoo page's staff
+// and charm stone tables, and each creature's page (its id
 // with hyphens: small-raptor.md) with its drop table.
 func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
@@ -113,16 +114,18 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 				return nil, err
 			}
 		}
-		if t := c.SlingshotsMarkdown(skill); t != "" {
-			start, end := slingshotMarkers(skill)
-			if err := gen(c.SkillPage(skill), start, end, t); err != nil {
-				return nil, err
+		for _, class := range []item.Class{item.Ranged, item.Voodoo} {
+			if t := c.DistantWeaponsMarkdown(class, skill); t != "" {
+				start, end := tableMarkers(distant[class].weaponTable, skill)
+				if err := gen(c.SkillPage(skill), start, end, t); err != nil {
+					return nil, err
+				}
 			}
-		}
-		if t := c.ShotMarkdown(skill); t != "" {
-			start, end := shotMarkers(skill)
-			if err := gen(c.SkillPage(skill), start, end, t); err != nil {
-				return nil, err
+			if t := c.AmmoMarkdown(class, skill); t != "" {
+				start, end := tableMarkers(distant[class].ammoTable, skill)
+				if err := gen(c.SkillPage(skill), start, end, t); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if potions := c.PotionsMarkdown(skill); potions != "" {
@@ -135,14 +138,16 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 	if err := gen(WikiFoodPage, foodStart, foodEnd, c.FoodMarkdown()); err != nil {
 		return nil, err
 	}
-	if t := c.SlingshotsMarkdown(""); t != "" {
-		start, end := slingshotMarkers("")
-		if err := gen(WikiRangedPage, start, end, t); err != nil {
-			return nil, err
-		}
-		start, end = shotMarkers("")
-		if err := gen(WikiRangedPage, start, end, c.ShotMarkdown("")); err != nil {
-			return nil, err
+	for _, class := range []item.Class{item.Ranged, item.Voodoo} {
+		if t := c.DistantWeaponsMarkdown(class, ""); t != "" {
+			start, end := tableMarkers(distant[class].weaponTable, "")
+			if err := gen(classPages[class], start, end, t); err != nil {
+				return nil, err
+			}
+			start, end = tableMarkers(distant[class].ammoTable, "")
+			if err := gen(classPages[class], start, end, c.AmmoMarkdown(class, "")); err != nil {
+				return nil, err
+			}
 		}
 	}
 	for _, cr := range c.Creatures.All() {
@@ -303,7 +308,7 @@ func (c *Content) WeaponsMarkdown(skill string) string {
 		}
 		for _, out := range r.Outputs {
 			d := out.Def
-			if seen[d] || d.Equip == nil || d.Equip.Weapon == nil || d.Equip.Weapon.Ranged() {
+			if seen[d] || d.Equip == nil || d.Equip.Weapon == nil || d.Equip.Weapon.FiresAmmo() {
 				continue
 			}
 			seen[d] = true
@@ -366,48 +371,60 @@ func (c *Content) ToolsMarkdown(skill string) string {
 	return b.String()
 }
 
-// Ranged weapons and ammo have two tables each: on the page of the skill that makes them
-// (weapon-crafting.md, from its recipes) and on the Ranged page (every one in data/items.json).
+// Ranged and voodoo weapons and their ammo have two tables each: on the page of the skill that makes
+// them (slingshots, shot and staffs on weapon-crafting.md, charm stones on crafting.md, from their
+// recipes) and on the class's own page (ranged.md, voodoo.md: every one in data/items.json).
 
-func slingshotMarkers(skill string) (start, end string) {
-	if skill == "" {
-		return "<!-- slingshot-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->", "<!-- /slingshot-table -->"
-	}
-	return "<!-- slingshot-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
-		"<!-- /slingshot-table -->"
+// distantWords are how a class's tables word things.
+type distantWords struct {
+	weaponTable, ammoTable string // the marker names
+	weapon, ammo           string // the first columns' headings
+	every, upTo            string // "Fires every", "Fires up to"
+	needs, from, any       string // "Needs to fire", "Fired from", "Any slingshot"
 }
 
-func shotMarkers(skill string) (start, end string) {
-	if skill == "" {
-		return "<!-- shot-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->", "<!-- /shot-table -->"
-	}
-	return "<!-- shot-table: generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
-		"<!-- /shot-table -->"
+var distant = map[item.Class]distantWords{
+	item.Ranged: {"slingshot-table", "shot-table", "Slingshot", "Shot", "Fires every", "Fires up to", "Needs to fire", "Fired from", "Any slingshot"},
+	item.Voodoo: {"staff-table", "charm-table", "Staff", "Charm stone", "Casts every", "Casts up to", "Needs to cast", "Cast from", "Any staff"},
 }
 
-// WikiRangedPage is the Ranged skill's wiki page, with every slingshot and shot.
-const WikiRangedPage = "ranged.md"
+func tableMarkers(table, skill string) (start, end string) {
+	if skill == "" {
+		return "<!-- " + table + ": generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->", "<!-- /" + table + " -->"
+	}
+	return "<!-- " + table + ": generated from data/recipes/" + skill + ".json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->",
+		"<!-- /" + table + " -->"
+}
 
-// rangedSource is the items a ranged table lists: those a processing skill makes (in recipe order),
-// or every item (file order) for skill "".
-func (c *Content) rangedSource(skill string) []*item.Def {
+// Each class's own wiki page, with every one of its weapons and ammo.
+const (
+	WikiRangedPage = "ranged.md"
+	WikiVoodooPage = "voodoo.md"
+)
+
+var classPages = map[item.Class]string{item.Ranged: WikiRangedPage, item.Voodoo: WikiVoodooPage}
+
+// distantSource is the items a ranged or voodoo table lists: those a processing skill makes (in recipe
+// order), or every item (file order) for skill "".
+func (c *Content) distantSource(skill string) []*item.Def {
 	if skill == "" {
 		return c.Items.All()
 	}
 	return c.madeBy(skill)
 }
 
-// SlingshotsMarkdown is the table of ranged weapons (skill "" for all of them, or those a processing
-// skill makes): how often each fires, how far, its bonuses, the best ammo it fires and the levels
-// needed to wield it. It's "" if there are none.
-func (c *Content) SlingshotsMarkdown(skill string) string {
+// DistantWeaponsMarkdown is the table of ranged or voodoo weapons (skill "" for all of them, or those a
+// processing skill makes): how often each attacks, how far, its bonuses, the best ammo it uses and the
+// levels needed to wield it. It's "" if there are none.
+func (c *Content) DistantWeaponsMarkdown(class item.Class, skill string) string {
+	words := distant[class]
 	var b strings.Builder
-	for _, d := range c.rangedSource(skill) {
-		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.Ranged() {
+	for _, d := range c.distantSource(skill) {
+		if d.Equip == nil || d.Equip.Weapon == nil || d.Equip.Weapon.Style.Class() != class {
 			continue
 		}
 		if b.Len() == 0 {
-			b.WriteString("| Slingshot | Fires every | Range | Bonuses | Fires up to | Needs to wield |\n|---|---|---|---|---|---|\n")
+			fmt.Fprintf(&b, "| %s | %s | Range | Bonuses | %s | Needs to wield |\n|---|---|---|---|---|---|\n", words.weapon, words.every, words.upTo)
 		}
 		w := d.Equip.Weapon
 		best := "–"
@@ -420,33 +437,34 @@ func (c *Content) SlingshotsMarkdown(skill string) string {
 	return b.String()
 }
 
-// ShotMarkdown is the table of ammo (skill "" for all of it, or what a processing skill makes): its
-// bonuses, the levels needed to fire it and the slingshots that can. It's "" if there's none.
-func (c *Content) ShotMarkdown(skill string) string {
+// AmmoMarkdown is the table of a class's ammo (skill "" for all of it, or what a processing skill
+// makes): its bonuses, the levels needed to use it and the weapons that can. It's "" if there's none.
+func (c *Content) AmmoMarkdown(class item.Class, skill string) string {
+	words := distant[class]
 	var b strings.Builder
-	for _, d := range c.rangedSource(skill) {
-		if d.Ammo == nil {
+	for _, d := range c.distantSource(skill) {
+		if d.Ammo == nil || d.Ammo.Class != class {
 			continue
 		}
 		if b.Len() == 0 {
-			b.WriteString("| Shot | Bonuses | Needs to fire | Fired from |\n|---|---|---|---|\n")
+			fmt.Fprintf(&b, "| %s | Bonuses | %s | %s |\n|---|---|---|---|\n", words.ammo, words.needs, words.from)
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", d.Name, bonusWords(&d.Equip.Bonuses), c.requirementWords(d.Equip.Requirements), c.firedFrom(d))
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", d.Name, bonusWords(&d.Equip.Bonuses), c.requirementWords(d.Equip.Requirements), c.usedBy(d))
 	}
 	return b.String()
 }
 
-// firedFrom says which ranged weapons fire some ammo: "Any slingshot", "Pine slingshot or better"
-// (the weakest that can, by ammo tier: every stronger one can too), "Redwood slingshot" (the only
-// one), or "Nothing yet".
-func (c *Content) firedFrom(ammo *item.Def) string {
+// usedBy says which weapons use some ammo: "Any slingshot", "Pine slingshot or better" (the weakest
+// that can, by ammo tier: every stronger one can too), "Redwood slingshot" (the only one), or
+// "Nothing yet".
+func (c *Content) usedBy(ammo *item.Def) string {
 	var weakest *item.Def
 	all, count := true, 0
 	for _, d := range c.Items.All() {
-		if d.Equip == nil || d.Equip.Weapon == nil || !d.Equip.Weapon.Ranged() {
+		if d.Equip == nil || d.Equip.Weapon == nil || d.Equip.Weapon.Style.Class() != ammo.Ammo.Class {
 			continue
 		}
-		if d.Equip.Weapon.AmmoTier < ammo.Ammo.Tier {
+		if !d.Equip.Weapon.Uses(ammo.Ammo) {
 			all = false
 			continue
 		}
@@ -459,7 +477,7 @@ func (c *Content) firedFrom(ammo *item.Def) string {
 	case count == 0:
 		return "Nothing yet"
 	case all:
-		return "Any slingshot"
+		return distant[ammo.Ammo.Class].any
 	case count == 1:
 		return weakest.Name
 	}

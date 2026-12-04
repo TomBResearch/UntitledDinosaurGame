@@ -25,8 +25,12 @@ func TestRepoAbilities(t *testing.T) {
 	if l == nil || l.ID != "leap" || l.Key != 2 || l.CooldownTicks != ticks(12000) || l.RangeM != 6 || l.LandM >= c.Combat.MeleeRange {
 		t.Errorf("leap %+v", l)
 	}
-	if ab.Utility[item.Ranged] != nil || ab.Utility[item.Voodoo] != nil {
-		t.Error("the ranged knockback and Voodoo root come in wave 2")
+	// Key 2 for ranged and Voodoo (the owner, 2026-12-03): a 3 m knockback shot, and a 2 s bind.
+	if k := ab.Utility[item.Ranged]; k == nil || k.ID != "knockback" || k.Kind != ability.Knockback || k.CooldownTicks != ticks(12000) || k.DistanceM != 3 {
+		t.Errorf("knockback %+v", k)
+	}
+	if v := ab.Utility[item.Voodoo]; v == nil || v.ID != "bind" || v.Kind != ability.Bind || v.CooldownTicks != ticks(12000) || v.DurationTicks != ticks(2000) {
+		t.Errorf("bind %+v", v)
 	}
 	if b := ab.Brace; b.ID != "brace" || b.Key != 3 || b.CooldownTicks != ticks(20000) || b.DamageTakenPct != 50 || b.DurationTicks != ticks(2000) {
 		t.Errorf("brace %+v", b)
