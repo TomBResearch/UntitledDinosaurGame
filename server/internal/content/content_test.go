@@ -156,7 +156,7 @@ func copyData(t *testing.T) string {
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
 		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json", "nodes/herbology.json",
 		"recipes/cooking.json", "recipes/herbology.json", "combat.json", "abilities.json", "creatures/small_raptor.json",
-		"drops/small_raptor.json"} {
+		"drops/small_raptor.json", "creatures/raptor_matriarch.json", "drops/raptor_matriarch.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
 	return dir
@@ -518,6 +518,21 @@ func TestRejectsBadCombatData(t *testing.T) {
 		"bonus too big":  {"items.json", `"accuracy": { "melee": 8 }`, `"accuracy": { "melee": 9999 }`, "a bonus must be"},
 		"top-up version": {"items.json", `{ "version": 1,`, `{ "version": 2,`, "versions count up from 1"},
 		"top-up unknown": {"items.json", `[{ "item": "bone_club", "qty": 1 }]`, `[{ "item": "nothing", "qty": 1 }]`, "unknown item"},
+		// Bosses (the boss block of a creature file).
+		"boss aggro past leash": {"creatures/raptor_matriarch.json", `"aggressive_m": 8`, `"aggressive_m": 18`, "aggressive_m"},
+		"boss short warning":    {"creatures/raptor_matriarch.json", `"warn_ms": 1000`, `"warn_ms": 500`, `boss attack "pounce" shows for 500 ms, under ground_shapes.min_warn_ms`},
+		"boss shape kind":       {"creatures/raptor_matriarch.json", `"kind": "circle"`, `"kind": "square"`, `unknown shape.kind "square"`},
+		"boss ring sizes":       {"creatures/raptor_matriarch.json", `"inner_m": 1.0`, `"inner_m": 9.0`, "the shape's sizes don't fit its kind"},
+		"boss at":               {"creatures/raptor_matriarch.json", `"at": "self"`, `"at": "behind"`, "at must be target or self"},
+		"boss self leap":        {"creatures/raptor_matriarch.json", `"at": "target",`, `"at": "self",`, "only an attack at the target can leap"},
+		"boss damage":           {"creatures/raptor_matriarch.json", `"damage": 30`, `"damage": 0`, "damage must be"},
+		"boss every":            {"creatures/raptor_matriarch.json", `"every_ms": 15000`, `"every_ms": 1000`, "every_ms must be longer than warn_ms"},
+		"boss repeat gap":       {"creatures/raptor_matriarch.json", `"gap_ms": 1200`, `"gap_ms": 20000`, "repeat.gap_ms"},
+		"boss duplicate attack": {"creatures/raptor_matriarch.json", `"id": "tail_sweep"`, `"id": "pounce"`, `bad or duplicate id "pounce"`},
+		"boss call creature":    {"creatures/raptor_matriarch.json", `"creature": "small_raptor"`, `"creature": "t_rex"`, `boss.call.creature: unknown creature "t_rex"`},
+		"boss calls a boss":     {"creatures/raptor_matriarch.json", `"creature": "small_raptor"`, `"creature": "raptor_matriarch"`, "is a boss itself"},
+		"boss call count":       {"creatures/raptor_matriarch.json", `"count": 2`, `"count": 0`, "boss.call.count"},
+		"boss unknown field":    {"creatures/raptor_matriarch.json", `"leap": true,`, `"leap": true, "stun": true,`, "unknown field"},
 		// Abilities (data/abilities.json) and the items that name them.
 		"ability cooldown": {"abilities.json", `"cooldown_ms": 8000`, `"cooldown_ms": 10`, `"dash": cooldown_ms must be`},
 		"ability key":      {"abilities.json", `"key": 3,`, `"key": 1,`, `a brace goes on key 3, not 1`},

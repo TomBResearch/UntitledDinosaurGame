@@ -10,6 +10,8 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **The Raptor matriarch**, the first **mini-boss**, has made her lair on top of the plateau in the north-west (up the ramp on its east side). She's level 80, and she attacks anyone who comes close. Her **pounce** and **tail sweep** show as red shapes on the ground before they land: dash or walk out of them. At half health she pounces twice in a row and calls two small raptors to help. She drops bones and shells every time, and rarely a **Raptor's eye**. See [Raptor matriarch](raptor-matriarch.md).
+  - **A new camp fire at the top of the ramp** is the nearest place to wake up if you fall in her lair, or anywhere near the plateau and the cave below it.
 - **Abilities** are here, on keys **1–4** and a new ability bar at the bottom of the screen (click or tap a button to use it). See [Abilities](abilities.md).
   - **Dash** (1, every 8 s): dash up to 4 m towards the mouse. Nothing can hurt you while you dash.
   - **Leap** (2, every 12 s): with a melee weapon or bare hands, leap at a creature up to 6 m away and start fighting it.

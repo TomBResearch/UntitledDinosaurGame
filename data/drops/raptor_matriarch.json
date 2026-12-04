@@ -1,0 +1,17 @@
+{
+  "id": "raptor_matriarch",
+  "always": [
+    { "item": "bones", "qty": 3 },
+    { "item": "shells", "qty": [25, 50] }
+  ],
+  "rolls": 1,
+  "out_of": 100,
+  "table": [
+    { "item": "shells", "qty": [40, 80], "weight": 40 },
+    { "item": "small_tooth", "qty": [2, 4], "weight": 30 },
+    { "item": "flint", "qty": 3, "weight": 15 },
+    { "item": "razor_sharp_tooth", "qty": 1, "weight": 10 },
+    { "nothing": true, "weight": 4 },
+    { "item": "raptors_eye", "qty": 1, "weight": 1 }
+  ]
+}

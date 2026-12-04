@@ -10,9 +10,11 @@ import (
 )
 
 // Creatures (docs/design/combat.md, "Creatures and boss mechanics"). Each is an entity of kind
-// creature made from a spawn marker in the region file. A passive creature (all of them so far)
-// wanders near its spawn point until someone attacks it, then fights back: it chases its attacker,
-// but once it's further than its leash from its spawn point it gives up, walks home and heals fully.
+// creature made from a spawn marker in the region file. A passive creature wanders near its spawn
+// point until someone attacks it, then fights back; an aggressive one also attacks any player who
+// comes within its aggressive range. Either way it chases its target, but once it's further than its
+// leash from its spawn point it gives up, walks home and heals fully. Bosses and the creatures they
+// call are in boss.go.
 // A dead creature's body lies there for CorpseTicks, then it's gone, and it comes back at its spawn
 // point RespawnTicks after it died.
 
@@ -23,6 +25,10 @@ type creatureState struct {
 	// returning: it gave up a fight and is walking home, to heal when it gets there.
 	returning  bool
 	nextWander uint32
+	// boss is a boss's fight state (nil for others). leader is the boss that called this creature
+	// (0: it came from its spawn site, and isn't a called one).
+	boss   *bossState
+	leader EntityID
 	// damage is how much each player (by key) has done to it since it last healed, for its drop.
 	damage []damageBy
 }
@@ -116,6 +122,9 @@ func (r *Region) spawnCreatures() {
 		e.name = s.def.Name
 		e.combatLevel = s.def.Level
 		e.creature = &creatureState{def: s.def, site: d.site, nextWander: r.tick + r.wanderWait(s.def)}
+		if s.def.Boss != nil {
+			e.creature.boss = newBossState(s.def.Boss)
+		}
 		e.pos = r.wanderPoint(s)
 		e.hp, e.maxHP = s.def.MaxHP, s.def.MaxHP
 		e.speed = s.def.WalkSpeed
@@ -123,16 +132,25 @@ func (r *Region) spawnCreatures() {
 		r.Stats.CreaturesSpawned++
 	}
 	r.dueCreatures = kept
+	r.spawnSummons()
 }
 
 // think is a creature's AI for this tick (before it pursues any target).
 func (r *Region) think(e *entity) {
 	c := e.creature
+	if c.leader != 0 {
+		r.summonThink(e)
+		return
+	}
 	s := &r.sites[c.site]
 	if e.target != 0 {
 		if e.pos.DistSq(s.home) > c.def.Leash*c.def.Leash {
 			r.Stats.Leashed++
 			r.loseTarget(e)
+			return
+		}
+		if c.boss != nil {
+			r.bossThink(e)
 		}
 		return
 	}
@@ -142,6 +160,9 @@ func (r *Region) think(e *entity) {
 			c.returning = false
 			c.damage = c.damage[:0]
 			e.bleedHits = 0
+			if c.boss != nil {
+				c.boss.called = false // a new fight, from the start
+			}
 			c.nextWander = r.tick + r.wanderWait(c.def)
 			if e.hp < e.maxHP {
 				e.hp = e.maxHP
@@ -150,6 +171,13 @@ func (r *Region) think(e *entity) {
 			}
 		}
 		return
+	}
+	if c.def.Aggro > 0 {
+		if p := r.aggro(e); p != nil {
+			r.Stats.Aggro++
+			r.engage(e, p.id)
+			return
+		}
 	}
 	if !e.moving && r.tick >= c.nextWander {
 		c.nextWander = r.tick + r.wanderWait(c.def)
@@ -165,6 +193,9 @@ func (r *Region) goHome(e *entity) {
 		return
 	}
 	c.returning = true
+	if c.boss != nil {
+		c.boss.engaged, c.boss.repeatLeft = false, 0 // its timers start again next fight
+	}
 	e.speed = c.def.WalkSpeed
 	r.walkTo(e, r.sites[c.site].home)
 }
@@ -192,6 +223,10 @@ func (r *Region) wanderPoint(s *site) navmesh.Vec3 {
 // removeCorpse takes a dead creature's body out of the world, and schedules it to come back.
 func (r *Region) removeCorpse(e *entity) {
 	c := e.creature
+	if c.leader != 0 {
+		r.remove(e.id) // a called creature never comes back on its own
+		return
+	}
 	r.dueCreatures = append(r.dueCreatures, due{site: c.site, at: e.deadUntil - r.cfg.Combat.CorpseTicks + r.sites[c.site].respawn})
 	r.remove(e.id)
 }

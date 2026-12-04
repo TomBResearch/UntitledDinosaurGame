@@ -4,7 +4,8 @@
   ],
   "creature_spawns": [
     {"count":3,"creature_id":"small_raptor","pos":[-18.000,2.300,40.000],"respawn_s":0.000,"wander_radius":0.000},
-    {"count":4,"creature_id":"protoceratops","pos":[-16.000,1.270,-22.000],"respawn_s":0.000,"wander_radius":0.000}
+    {"count":4,"creature_id":"protoceratops","pos":[-16.000,1.270,-22.000],"respawn_s":0.000,"wander_radius":0.000},
+    {"count":1,"creature_id":"raptor_matriarch","pos":[-68.000,12.000,-72.000],"respawn_s":0.000,"wander_radius":0.000}
   ],
   "entry_points": [],
   "exits": [],
@@ -2906,14 +2907,16 @@
   "respawn_points": [
     {"pos":[-2.000,1.188,24.000]},
     {"pos":[-2.500,1.250,20.000]},
-    {"pos":[18.000,0.750,22.000]}
+    {"pos":[18.000,0.750,22.000]},
+    {"pos":[-43.500,12.000,-57.000]}
   ],
-  "source_hash": "9e6db6d684f7df9f047fcd15d7f77cb7f8efa987ac9f305fd0d4340678ff5938",
+  "source_hash": "a654f498e1a1844c7cbba04b820ef4f5275d9ec72155f359fdfceec3a7413728",
   "stations": [
     {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
     {"pos":[20.000,0.688,22.500],"station":"camp_fire"},
     {"pos":[3.000,1.156,22.000],"station":"knapping_stone"},
     {"pos":[-5.000,1.427,23.000],"station":"brewing_pot"},
-    {"pos":[6.500,1.016,23.000],"station":"workbench"}
+    {"pos":[6.500,1.016,23.000],"station":"workbench"},
+    {"pos":[-42.000,12.000,-58.000],"station":"camp_fire"}
   ]
 }

@@ -99,6 +99,7 @@ func samples() []sample {
 				Angle: 360, Length: 65535, Width: 200, LandTick: 1252}}},
 		{"ranged", []Message{&Projectile{Source: 3, Target: 70000, ItemID: "stone_shot"},
 			&RangedMessage{Note: RangedNoteAmmoTooStrong, ItemID: "obsidian_shot"}}},
+		{"creature_call", []Message{&CreatureCall{Entity: 70001}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},

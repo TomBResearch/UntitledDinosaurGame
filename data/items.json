@@ -150,6 +150,14 @@
       "options": ["use", "drop", "examine"]
     },
     {
+      "id": "raptors_eye",
+      "name": "Raptor's eye",
+      "examine": "The Raptor matriarch's eye. It still seems to be watching you.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
       "id": "protoceratops_hide",
       "name": "Protoceratops hide",
       "examine": "A thick, leathery hide with a bony frill edge. A Workbench could make something of this.",

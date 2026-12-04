@@ -320,6 +320,19 @@ func Load(dir string) (*Content, error) {
 		var abilityProblems []error
 		c.Abilities, abilityProblems = ability.NewCatalog(abilitiesFile, c.Items, p.Server.TickHz, c.Combat.MeleeRange)
 		problems = append(problems, abilityProblems...)
+		if c.Abilities != nil {
+			// Every boss attack shows for at least the shortest warning (ground_shapes.min_warn_ms).
+			for _, cr := range c.Creatures.All() {
+				if cr.Boss == nil {
+					continue
+				}
+				for _, a := range cr.Boss.Attacks {
+					if a.WarnTicks < c.Abilities.MinWarnTicks {
+						problems = append(problems, fmt.Errorf("creatures/%s.json: boss attack %q shows for %d ms, under ground_shapes.min_warn_ms", cr.ID, a.ID, a.WarnMs))
+					}
+				}
+			}
+		}
 		used := map[*drops.Table]bool{}
 		for _, cr := range c.Creatures.All() {
 			used[cr.Drops] = true

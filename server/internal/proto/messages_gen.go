@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x8cc726cd
+const ProtocolHash uint32 = 0x5b9bae3a
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -92,6 +92,7 @@ const (
 	MsgGroundShape          MsgID = 143
 	MsgProjectile           MsgID = 150
 	MsgRangedMessage        MsgID = 151
+	MsgCreatureCall         MsgID = 170
 )
 
 // String returns the message's schema name.
@@ -233,6 +234,8 @@ func (id MsgID) String() string {
 		return "projectile"
 	case MsgRangedMessage:
 		return "ranged_message"
+	case MsgCreatureCall:
+		return "creature_call"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -376,6 +379,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 59, true
 	case MsgRangedMessage:
 		return FromServer, 50, true
+	case MsgCreatureCall:
+		return FromServer, 5, true
 	}
 	return 0, 0, false
 }
@@ -518,6 +523,8 @@ func newMessage(id MsgID) Message {
 		return &Projectile{}
 	case MsgRangedMessage:
 		return &RangedMessage{}
+	case MsgCreatureCall:
+		return &CreatureCall{}
 	}
 	return nil
 }
@@ -2588,6 +2595,23 @@ func (m *RangedMessage) decode(d *decoder) {
 
 // MessageID returns MsgRangedMessage.
 func (*RangedMessage) MessageID() MsgID { return MsgRangedMessage }
+
+// A boss called for help (docs/design/combat.md): the client says so in the chat box. Sent to everyone
+// who can see it. The creatures it called appear just after (entity_enter).
+type CreatureCall struct {
+	Entity uint32
+}
+
+func (m *CreatureCall) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *CreatureCall) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgCreatureCall.
+func (*CreatureCall) MessageID() MsgID { return MsgCreatureCall }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {
