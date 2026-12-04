@@ -72,12 +72,27 @@ func TestCraftingFollowsTheLadder(t *testing.T) {
 		}
 	}
 	tools := map[string][]*item.Def{} // by skill, in recipe order
-	made := 0
+	made, charms := 0, 0
 	for _, rc := range c.Recipes.All() {
 		if rc.SkillID != "crafting" {
 			continue
 		}
 		made++
+		if out := rc.Outputs[0].Def; out.Ammo != nil {
+			// Charm stones (M5, the owner): 20 from one Stone and one secondary, made at the level it
+			// takes Voodoo to cast them.
+			if out.Ammo.Class != item.Voodoo || rc.Outputs[0].Qty != 20 || len(rc.Inputs) != 2 || rc.Inputs[0].Def.ID != "stone" ||
+				rc.Inputs[0].Qty != 1 || rc.Inputs[1].Qty != 1 {
+				t.Errorf("%s: want 20 charm stones from one Stone and one secondary", rc.ID)
+			}
+			for _, req := range out.Equip.Requirements {
+				if req.Skill != "voodoo" || req.Level != rc.Level {
+					t.Errorf("%s needs %s %d to cast, made at level %d", out.ID, req.Skill, req.Level, rc.Level)
+				}
+			}
+			charms++
+			continue
+		}
 		if rc.Station.ID != "workbench" || rc.CanFail || rc.ActionMs != 3000 || len(rc.Outputs) != 1 || rc.Outputs[0].Qty != 1 {
 			t.Errorf("%s: at %s, can fail %v, %d ms: want the workbench, never failing, 3 s, one item", rc.ID, rc.Station.ID, rc.CanFail, rc.ActionMs)
 		}
@@ -112,8 +127,8 @@ func TestCraftingFollowsTheLadder(t *testing.T) {
 			t.Errorf("%s makes %s, which is neither a tool nor something to wear", rc.ID, out.ID)
 		}
 	}
-	if made != 32 {
-		t.Errorf("%d Crafting recipes, want 24 tools, 5 hide armour pieces and 3 jewellery", made)
+	if made != 35 || charms != 3 {
+		t.Errorf("%d Crafting recipes (%d charm stones), want 24 tools, 5 hide armour pieces, 3 jewellery and 3 charm stones", made, charms)
 	}
 	for _, skill := range []string{"lumberjacking", "excavating", "digging", "angling"} {
 		if len(tools[skill]) != len(toolLadder) {

@@ -143,6 +143,13 @@ func (r *Region) think(e *entity) {
 		return
 	}
 	s := &r.sites[c.site]
+	if e.moving && r.tick < e.lungeUntil {
+		return // knocked back (ability.go): it lands first
+	}
+	rooted := r.tick < e.rootUntil
+	if rooted && e.moving {
+		r.stop(e, true) // bound (ability.go): it stays put, wherever it was going
+	}
 	if e.target != 0 {
 		if e.pos.DistSq(s.home) > c.def.Leash*c.def.Leash {
 			r.Stats.Leashed++
@@ -154,8 +161,17 @@ func (r *Region) think(e *entity) {
 		}
 		return
 	}
+	if rooted {
+		return
+	}
 	if c.returning {
 		if !e.moving {
+			if e.pos.DistSq(s.home) > homeSlackM*homeSlackM {
+				// Stopped short (bound on the way): set off home again.
+				if r.walkTo(e, s.home); e.moving {
+					return
+				}
+			}
 			// Home: heal fully, and forget who hurt it.
 			c.returning = false
 			c.damage = c.damage[:0]
@@ -197,8 +213,15 @@ func (r *Region) goHome(e *entity) {
 		c.boss.engaged, c.boss.repeatLeft = false, 0 // its timers start again next fight
 	}
 	e.speed = c.def.WalkSpeed
+	if r.tick < e.rootUntil {
+		return // bound: it sets off when it's free (think)
+	}
 	r.walkTo(e, r.sites[c.site].home)
 }
+
+// homeSlackM is how close to its spawn point a creature that gave up a fight must be to count as
+// home.
+const homeSlackM = 0.5
 
 // wanderWait is how long a creature waits before its next wander, picked evenly.
 func (r *Region) wanderWait(d *combat.Creature) uint32 {

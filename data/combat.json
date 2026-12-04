@@ -1,5 +1,5 @@
 {
-  "about": "Combat rules (docs/design/combat.md). Server only and private (ADR 0008): the client never gets this file, and the wiki explains combat without the formulas. An attack roll is (level + accuracy.level_offset) x (accuracy bonus + accuracy.bonus_offset), a defence roll the same with Defence and the defence bonus for the attack's class, and the hit chance compares them. A hit does 0 to max hit: (level + max_hit.level_offset) x (strength bonus + max_hit.bonus_offset) / max_hit.divisor, rounded. Each point of damage a player deals gives xp.per_damage XP to the weapon's skill, Strength for melee and Ranged for ranged (Attack stance) or Defence (Defend stance), and xp.hitpoints_share of that on top to Hitpoints. A ranged weapon (data/items.json weapon.range_m) attacks from up to its range with line of sight, using one worn ammo per attack; ranged.recover_pct in 100 shots land under the target for the shooter to pick up, joining their pile of that ammo within ranged.pile_m. Max HP is Hitpoints level x hitpoints.hp_per_level. Out of combat (regen.after_combat_ms since a player last attacked or was attacked), a hurt player gets regen.hp back every regen.every_ms.",
+  "about": "Combat rules (docs/design/combat.md). Server only and private (ADR 0008): the client never gets this file, and the wiki explains combat without the formulas. An attack roll is (level + accuracy.level_offset) x (accuracy bonus + accuracy.bonus_offset), a defence roll the same with Defence and the defence bonus for the attack's class, and the hit chance compares them. A hit does 0 to max hit: (level + max_hit.level_offset) x (strength bonus + max_hit.bonus_offset) / max_hit.divisor, rounded. Each point of damage a player deals gives xp.per_damage XP to the weapon's skill, Strength for melee, Ranged for ranged and Voodoo for voodoo (Attack stance) or Defence (Defend stance), and xp.hitpoints_share of that on top to Hitpoints. A ranged weapon (data/items.json weapon.range_m) attacks from up to its range with line of sight, using one worn ammo per attack; ranged.recover_pct in 100 shots land under the target for the shooter to pick up, joining their pile of that ammo within ranged.pile_m. A voodoo weapon (a staff) works the same way with charm stones, Voodoo and voodoo.recover_pct (none: every charm stone cast is used up). Max HP is Hitpoints level x hitpoints.hp_per_level. Out of combat (regen.after_combat_ms since a player last attacked or was attacked), a hurt player gets regen.hp back every regen.every_ms.",
   "hitpoints": {
     "start_level": 10,
     "hp_per_level": 10
@@ -8,6 +8,9 @@
   "ranged": {
     "recover_pct": 40,
     "pile_m": 1.0
+  },
+  "voodoo": {
+    "recover_pct": 0
   },
   "unarmed": {
     "style": "crush",

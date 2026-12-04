@@ -199,16 +199,21 @@ static func combat_text(note: Proto.CombatNote) -> String:
 	return "You can't attack that."
 
 
-## Why your ranged attack didn't start or stopped: "You have no shot left." or "Flint shot is too
-## good for your Fern slingshot to fire." (weapon_id is what you're wielding).
+## Why your ranged or voodoo attack didn't start or stopped: "You have no shot left.", "Flint shot is
+## too good for your Fern slingshot to fire.", "Your Fern staff can't cast Stone shot." and the like
+## (weapon_id is what you're wielding: a staff casts charm stones, a slingshot fires shot).
 static func ranged_text(m: Proto.RangedMessage, weapon_id: String, catalog: ItemCatalog) -> String:
+	var staff := weapon_id != "" and JsonRead.text(catalog.weapon_of(weapon_id), "style") == "voodoo"
+	var weapon := catalog.name_of(weapon_id) if weapon_id != "" else ("staff" if staff else "slingshot")
+	var verb := "cast" if staff else "fire"
 	match m.note:
 		Proto.RangedNote.NO_AMMO:
-			return "You have no shot left."
+			return "You have no charm stones left." if staff else "You have no shot left."
 		Proto.RangedNote.AMMO_TOO_STRONG:
-			var weapon := catalog.name_of(weapon_id) if weapon_id != "" else "slingshot"
-			return "%s is too good for your %s to fire." % [catalog.name_of(m.item_id), weapon]
-	return "You can't fire that."
+			return "%s is too good for your %s to %s." % [catalog.name_of(m.item_id), weapon, verb]
+		Proto.RangedNote.WRONG_AMMO:
+			return "Your %s can't %s %s." % [weapon, verb, catalog.name_of(m.item_id)]
+	return "You can't %s that." % verb
 
 
 ## A rare drop: "Rare drop: Razor-sharp tooth!", or "Rare drop: 2 × Razor-sharp tooth!".
@@ -227,6 +232,8 @@ static func ability_text(note: Proto.AbilityNote) -> String:
 			return "You're already close enough."
 		Proto.AbilityNote.BLOCKED:
 			return "Something's in the way."
+		Proto.AbilityNote.BUSY:
+			return "You can't do that just now."
 	return "You can't do that right now."
 
 

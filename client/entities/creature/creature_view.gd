@@ -43,6 +43,13 @@ var _yaw: float = 0.0
 var _target_yaw: float = 0.0
 var _lunge_s: float = -1.0
 var _fall_s: float = 0.0
+## Bound (rooted): a ring of glowing glyphs at its feet while it lasts.
+var _root: MeshInstance3D = null
+var _root_s: float = 0.0
+
+## The bind's ring (cosmetic).
+const ROOT_COLOUR := Color(0.6, 0.35, 0.95, 0.75)
+const ROOT_RADIUS_M := 0.8
 
 
 ## Sets the creature up from its entity_enter, so it can be drawn from the first frame.
@@ -182,8 +189,44 @@ static func lunge_offset(seconds: float) -> float:
 
 ## Moves the view to tick t. dt_ms is the real time since the last frame. face is where its target
 ## stands (or null), to turn towards while it isn't walking.
+## It was bound (rooted) for `seconds`: a ring of glyphs at its feet until then.
+func show_root(seconds: float) -> void:
+	if _root == null:
+		_root = MeshInstance3D.new()
+		_root.name = "Root"
+		var ring := TorusMesh.new()
+		ring.inner_radius = ROOT_RADIUS_M * 0.8
+		ring.outer_radius = ROOT_RADIUS_M
+		ring.rings = 12
+		ring.ring_segments = 4
+		_root.mesh = ring
+		_root.position.y = 0.08
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = ROOT_COLOUR
+		_root.material_override = mat
+		add_child(_root)
+	_root_s = maxf(seconds, 0.0)
+	_root.visible = _root_s > 0.0
+
+
+## Counts the bind's ring down by dt_s seconds, turning it slowly; it goes when the bind ends.
+func advance_root(dt_s: float) -> void:
+	if _root != null and _root.visible:
+		_root_s -= dt_s
+		_root.rotation.y += dt_s * 1.5
+		_root.visible = _root_s > 0.0 and not dead
+
+
+## Whether the bind's ring is showing (tests).
+func root_visible() -> bool:
+	return _root != null and _root.visible
+
+
 func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 	var dt_s := dt_ms / 1000.0
+	advance_root(dt_s)
 	blend.advance(dt_ms)
 	position = _drawn_at(t)
 	var heading := track.heading_at(t)

@@ -89,7 +89,7 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			}
 		}
 	}
-	made, slingshots, shot := 0, 0, 0
+	made, slingshots, shot, staffs := 0, 0, 0, 0
 	for _, rc := range c.Recipes.All() {
 		if rc.SkillID != "weaponcrafting" {
 			continue
@@ -123,9 +123,31 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			continue
 		}
 		skill := "strength"
-		if out.Equip.Weapon.Ranged() {
+		switch out.Equip.Weapon.Style.Class() {
+		case item.Ranged:
 			skill = "ranged"
 			slingshots++
+		case item.Voodoo:
+			// Staffs (M5, the owner): 3 logs of one wood, wielded with Voodoo 10 levels under the
+			// level they're made at (Fern: none).
+			skill = "voodoo"
+			if out.ID == "raptors_eye_staff" {
+				// The owner's (2026-12-03): the eye and 3 hornbeam logs at 36, wielded at Voodoo 36,
+				// with Blast; between the Hornbeam and Ginkgo staffs.
+				if len(rc.Inputs) != 2 || rc.Level != 36 || out.Equip.Weapon.Special != "blast" ||
+					len(out.Equip.Requirements) != 1 || out.Equip.Requirements[0] != (item.Requirement{Skill: "voodoo", Level: 36}) {
+					t.Errorf("the Raptor's eye staff: %+v, made at %d from %v", out.Equip, rc.Level, rc.Inputs)
+				}
+				continue
+			}
+			staffs++
+			if len(rc.Inputs) != 1 || rc.Inputs[0].Qty != 3 {
+				t.Errorf("%s: want 3 logs of one wood", rc.ID)
+			}
+			if reqs := out.Equip.Requirements; rc.Level > 1 && (len(reqs) != 1 || reqs[0].Level != rc.Level/10*10) {
+				t.Errorf("%s (made at %d) needs %v to wield", out.ID, rc.Level, reqs)
+			}
+			continue
 		}
 		for _, req := range out.Equip.Requirements {
 			if req.Skill != skill || req.Level > rc.Level {
@@ -133,8 +155,9 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			}
 		}
 	}
-	if made != 13+6+5 || slingshots != 6 || shot != 5 {
-		t.Errorf("%d Weapon-Crafting recipes (%d slingshots, %d shot), want the owner's 13 melee weapons, 6 slingshots and 5 shot", made, slingshots, shot)
+	if made != 13+6+5+6+1 || slingshots != 6 || shot != 5 || staffs != 6 {
+		t.Errorf("%d Weapon-Crafting recipes (%d slingshots, %d shot, %d staffs), want the owner's 13 melee weapons, 6 slingshots, 5 shot, 6 staffs and the Raptor's eye staff",
+			made, slingshots, shot, staffs)
 	}
 }
 
@@ -155,10 +178,11 @@ func TestKnappingSpearsUsesEveryInputOnTime(t *testing.T) {
 	}
 	// Clicking the stone from the spawn walks there and lists what they have the inputs for, in data
 	// order: stone shot (a stone), the bone club (2 bones), the flint spear, flint shot, the pine
-	// slingshot (2 pine logs) and the stone club (above their level: the client greys it out).
+	// slingshot (2 pine logs), the pine staff (3) and the stone club (the last two above their level:
+	// the client greys them out).
 	menu := h.knappingMenu(1, grug, 0, "")
 	if menu.Station != proto.StationKindKnappingStone || menu.Index != 0 ||
-		!slices.Equal(menu.Recipes, []string{"stone_shot", "bone_club", "flint_spear", "flint_shot", "pine_slingshot", "stone_club"}) {
+		!slices.Equal(menu.Recipes, []string{"stone_shot", "bone_club", "flint_spear", "flint_shot", "pine_slingshot", "pine_staff", "stone_club"}) {
 		t.Fatalf("menu %+v", menu)
 	}
 	if !h.r.inReach(e, h.r.stations[proto.StationKindKnappingStone][0]) || e.moving {

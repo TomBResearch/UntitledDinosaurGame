@@ -13,9 +13,11 @@ import (
 //
 // Players and creatures both have HP (hp, maxHP) and can have a target: who they're attacking. Each
 // tick, after movement, every creature thinks (creature.go) and everyone with a target pursues it:
-// walking into range (melee, or a ranged weapon's range with line of sight: ranged.go), following it
-// as it moves, and attacking whenever their next swing is due. A ranged attack uses up one ammo. A swing rolls a hit chance from the attacker's accuracy against the defender's defence for the
-// style's class, then damage from 0 to the attacker's max hit. HP 0 is death: players respawn at the
+// walking into range (melee, or a ranged or voodoo weapon's range with line of sight: ranged.go),
+// following it as it moves, and attacking whenever their next swing is due. A ranged or voodoo attack
+// uses up one ammo. A swing rolls a hit chance from the attacker's accuracy against the defender's
+// defence for the style's class, then damage from 0 to the attacker's max hit. A bound creature
+// (ability.go) can't walk, but still attacks whoever is in reach. HP 0 is death: players respawn at the
 // nearest respawn point after Rules.RespawnTicks with nothing lost, and creatures drop their loot for
 // the player who did the most damage, then their body goes and they respawn later.
 
@@ -48,7 +50,8 @@ func (r *Region) attackIntent(e *entity, m *proto.Attack) {
 		return
 	}
 	if !r.ammoReady(e) {
-		// A ranged weapon with no ammo, or ammo too good for it: say so before walking anywhere.
+		// A ranged or voodoo weapon with no ammo, the wrong ammo or ammo too good for it: say so before
+		// walking anywhere.
 		return
 	}
 	r.Stats.Attacks++
@@ -129,6 +132,9 @@ func (r *Region) pursue(e *entity) {
 		}
 		return
 	}
+	if r.tick < e.rootUntil {
+		return // bound: it waits where it is (ability.go)
+	}
 	if e.moving && (r.tick-e.lastRepath < followRepathTicks || t.pos.DistSq(e.repathAt) <= followRepathM*followRepathM) {
 		return
 	}
@@ -156,8 +162,8 @@ type attackStats struct {
 	level, accuracy, maxHit int
 	style                   item.Style
 	ticks                   uint32
-	// ranged attacks use up ammo (ranged.go).
-	ranged bool
+	// firesAmmo: ranged and voodoo attacks use up ammo (ranged.go).
+	firesAmmo bool
 }
 
 func (r *Region) attackOf(e *entity) attackStats {
@@ -172,7 +178,7 @@ func (r *Region) attackOf(e *entity) attackStats {
 	}
 	b := e.items.Bonuses()
 	class := a.style.Class()
-	a.ranged = class == item.Ranged
+	a.firesAmmo = class != item.Melee
 	a.level = r.effectiveLevel(e, r.attackSkill(class)) // a boost counts (boost.go)
 	a.accuracy = b.Accuracy[class]
 	a.maxHit = rules.MaxHit(a.level, b.Strength[class])
@@ -200,18 +206,34 @@ func (r *Region) attackSkill(class item.Class) int {
 	return rules.Strength
 }
 
-// swing is one attack by a on t, which is in range. A ranged attack first fires one ammo (loose); with
-// none to fire, a stops attacking instead.
-func (r *Region) swing(a, t *entity) {
+// swing is one attack by a on t, which is in range. A ranged or voodoo attack first fires one ammo
+// (loose); with none to fire, a stops attacking instead. It reports whether a attacked.
+func (r *Region) swing(a, t *entity) bool { return r.swingPct(a, t, 100) }
+
+// swingPct is swing doing pct% of the damage rolled (a special).
+func (r *Region) swingPct(a, t *entity, pct int) bool {
 	st := r.attackOf(a)
 	var shot item.Stack
-	if st.ranged {
+	if st.firesAmmo {
 		var ok bool
 		if shot, ok = r.loose(a, t); !ok {
-			return
+			return false
 		}
 	}
 	a.nextSwing = r.tick + st.ticks
+	r.Stats.Swings++
+	tpos := t.pos
+	r.strike(a, t, st, pct)
+	if st.firesAmmo {
+		r.landShot(a, tpos, shot)
+	}
+	return true
+}
+
+// strike rolls one attack by a on t with st, as a swing does, and deals pct% of the damage rolled
+// (rounded): a hit chance from a's accuracy against t's defence for the style's class, then damage
+// from 0 to the max hit.
+func (r *Region) strike(a, t *entity, st attackStats, pct int) {
 	defLevel, defBonus := r.defenceOf(t, st.style.Class())
 	rules := r.cfg.Combat
 	chance := combat.HitChance(rules.Roll(st.level, st.accuracy), rules.Roll(defLevel, defBonus))
@@ -219,14 +241,12 @@ func (r *Region) swing(a, t *entity) {
 	if r.rng.Float64() < chance {
 		dmg = r.rng.IntN(st.maxHit + 1)
 	}
-	r.Stats.Swings++
+	if pct != 100 {
+		dmg = (dmg*pct + 50) / 100
+	}
 	r.inCombat(a)
 	r.inCombat(t)
-	tpos := t.pos
 	r.damage(t, a, dmg)
-	if st.ranged {
-		r.landShot(a, tpos, shot)
-	}
 }
 
 // inCombat notes that e just attacked or was attacked: a player's HP regeneration waits until
@@ -356,7 +376,7 @@ func (r *Region) die(e *entity) {
 		r.stop(e, true)
 	}
 	e.target = 0 // died says it all
-	e.bleedHits, e.specialArmed = 0, false
+	e.bleedHits, e.specialArmed, e.rootUntil = 0, false, 0
 	r.mDied = proto.Died{Entity: uint32(e.id)}
 	r.broadcast(e, &r.mDied)
 	for i := range r.ents {

@@ -1,5 +1,5 @@
 {
-  "about": "Weapon-Crafting recipes (docs/design/skills.md, \"Weapon-Crafting in M4\", and \"Ranged\" in docs/design/combat.md for slingshots and shot). Made at a knapping stone (data/stations.json) by a player with at least level in Weapon-Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The weapons' and shot's stats and the levels needed to wield or fire them are in data/items.json.",
+  "about": "Weapon-Crafting recipes (docs/design/skills.md, \"Weapon-Crafting in M4\", and \"Ranged\" and \"Voodoo\" in docs/design/combat.md for slingshots, shot and staffs). Made at a knapping stone (data/stations.json) by a player with at least level in Weapon-Crafting. Each action takes action_ms, uses up every input and gives the outputs and xp. None of them can fail (no fail block). The weapons' and shot's stats and the levels needed to wield, fire or cast with them are in data/items.json.",
   "skill": "weaponcrafting",
   "action": "Make",
   "recipes": [
@@ -31,6 +31,15 @@
       "outputs": [{ "item": "stone_shot", "qty": 15 }]
     },
     {
+      "id": "fern_staff",
+      "station": "knapping_stone",
+      "level": 1,
+      "xp": 30,
+      "action_ms": 3000,
+      "inputs": [{ "item": "logs", "qty": 3 }],
+      "outputs": [{ "item": "fern_staff", "qty": 1 }]
+    },
+    {
       "id": "bone_club",
       "station": "knapping_stone",
       "level": 5,
@@ -56,6 +65,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "hardwood_logs", "qty": 2 }],
       "outputs": [{ "item": "hardwood_slingshot", "qty": 1 }]
+    },
+    {
+      "id": "hardwood_staff",
+      "station": "knapping_stone",
+      "level": 14,
+      "xp": 80,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hardwood_logs", "qty": 3 }],
+      "outputs": [{ "item": "hardwood_staff", "qty": 1 }]
     },
     {
       "id": "hardwood_bone_club",
@@ -92,6 +110,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "pine_logs", "qty": 2 }],
       "outputs": [{ "item": "pine_slingshot", "qty": 1 }]
+    },
+    {
+      "id": "pine_staff",
+      "station": "knapping_stone",
+      "level": 24,
+      "xp": 120,
+      "action_ms": 3000,
+      "inputs": [{ "item": "pine_logs", "qty": 3 }],
+      "outputs": [{ "item": "pine_staff", "qty": 1 }]
     },
     {
       "id": "stone_club",
@@ -139,6 +166,15 @@
       "outputs": [{ "item": "hornbeam_slingshot", "qty": 1 }]
     },
     {
+      "id": "hornbeam_staff",
+      "station": "knapping_stone",
+      "level": 34,
+      "xp": 170,
+      "action_ms": 3000,
+      "inputs": [{ "item": "hornbeam_logs", "qty": 3 }],
+      "outputs": [{ "item": "hornbeam_staff", "qty": 1 }]
+    },
+    {
       "id": "granite_club",
       "station": "knapping_stone",
       "level": 35,
@@ -146,6 +182,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "hornbeam_logs", "qty": 1 }, { "item": "granite", "qty": 1 }],
       "outputs": [{ "item": "granite_club", "qty": 1 }]
+    },
+    {
+      "id": "raptors_eye_staff",
+      "station": "knapping_stone",
+      "level": 36,
+      "xp": 185,
+      "action_ms": 3000,
+      "inputs": [{ "item": "raptors_eye", "qty": 1 }, { "item": "hornbeam_logs", "qty": 3 }],
+      "outputs": [{ "item": "raptors_eye_staff", "qty": 1 }]
     },
     {
       "id": "basalt_spear",
@@ -173,6 +218,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "ginkgo_logs", "qty": 2 }],
       "outputs": [{ "item": "ginkgo_slingshot", "qty": 1 }]
+    },
+    {
+      "id": "ginkgo_staff",
+      "station": "knapping_stone",
+      "level": 44,
+      "xp": 230,
+      "action_ms": 3000,
+      "inputs": [{ "item": "ginkgo_logs", "qty": 3 }],
+      "outputs": [{ "item": "ginkgo_staff", "qty": 1 }]
     },
     {
       "id": "basalt_club",
@@ -209,6 +263,15 @@
       "action_ms": 3000,
       "inputs": [{ "item": "redwood_logs", "qty": 2 }],
       "outputs": [{ "item": "redwood_slingshot", "qty": 1 }]
+    },
+    {
+      "id": "redwood_staff",
+      "station": "knapping_stone",
+      "level": 54,
+      "xp": 300,
+      "action_ms": 3000,
+      "inputs": [{ "item": "redwood_logs", "qty": 3 }],
+      "outputs": [{ "item": "redwood_staff", "qty": 1 }]
     },
     {
       "id": "obsidian_club",

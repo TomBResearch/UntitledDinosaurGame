@@ -34,6 +34,11 @@ type File struct {
 		RecoverPct int     `json:"recover_pct"`
 		PileM      float64 `json:"pile_m"`
 	} `json:"ranged"`
+	// Voodoo: what happens to cast charm stones (docs/design/combat.md, "Voodoo"): RecoverPct in 100
+	// land under the target, as for Ranged.
+	Voodoo struct {
+		RecoverPct int `json:"recover_pct"`
+	} `json:"voodoo"`
 	// Unarmed is how bare hands (or a main-hand item that isn't a weapon) attack.
 	Unarmed struct {
 		Style         string `json:"style"`
@@ -77,9 +82,9 @@ type File struct {
 type Rules struct {
 	StartLevel, HPPerLevel int
 	MeleeRange             float64
-	// RecoverPct is the chance in 100 that a fired shot can be picked up; PileM is how close (XZ) it
-	// lands to a pile of the same ammo to join it.
-	RecoverPct         int
+	// RecoverPct is the chance in 100, by the ammo's class, that a fired shot or cast charm stone can
+	// be picked up; PileM is how close (XZ) it lands to a pile of the same ammo to join it.
+	RecoverPct         [item.NumClasses]int
 	PileM              float64
 	UnarmedStyle       item.Style
 	UnarmedTicks       uint32
@@ -114,8 +119,9 @@ func NewRules(f File, sk *skills.Catalog, tickHz, maxLevel int) (*Rules, []error
 	r := &Rules{
 		StartLevel: f.Hitpoints.StartLevel, HPPerLevel: f.Hitpoints.HPPerLevel,
 		MeleeRange: f.MeleeRangeM,
-		RecoverPct: f.Ranged.RecoverPct, PileM: f.Ranged.PileM,
-		accLevel: f.Accuracy.LevelOffset, accBonus: f.Accuracy.BonusOffset,
+		RecoverPct: [item.NumClasses]int{item.Ranged: f.Ranged.RecoverPct, item.Voodoo: f.Voodoo.RecoverPct},
+		PileM:      f.Ranged.PileM,
+		accLevel:   f.Accuracy.LevelOffset, accBonus: f.Accuracy.BonusOffset,
 		hitLevel: f.MaxHit.LevelOffset, hitBonus: f.MaxHit.BonusOffset, hitDivisor: f.MaxHit.Divisor,
 		XPPerDamage: int64(f.XP.PerDamage),
 		hpNum:       int64(f.XP.HitpointsShare[0]), hpDen: int64(f.XP.HitpointsShare[1]),
@@ -131,8 +137,10 @@ func NewRules(f File, sk *skills.Catalog, tickHz, maxLevel int) (*Rules, []error
 	if !(r.MeleeRange >= 0.5 && r.MeleeRange <= 5) {
 		bad("melee_range_m must be 0.5..5, got %v", r.MeleeRange)
 	}
-	if r.RecoverPct < 0 || r.RecoverPct > 100 {
-		bad("ranged.recover_pct must be 0..100, got %d", r.RecoverPct)
+	for _, cl := range []item.Class{item.Ranged, item.Voodoo} {
+		if pct := r.RecoverPct[cl]; pct < 0 || pct > 100 {
+			bad("%s.recover_pct must be 0..100, got %d", cl, pct)
+		}
 	}
 	if !(r.PileM >= 0 && r.PileM <= 5) {
 		bad("ranged.pile_m must be 0..5, got %v", r.PileM)

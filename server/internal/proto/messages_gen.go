@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x5b9bae3a
+const ProtocolHash uint32 = 0xb577a9d7
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -92,6 +92,8 @@ const (
 	MsgGroundShape          MsgID = 143
 	MsgProjectile           MsgID = 150
 	MsgRangedMessage        MsgID = 151
+	MsgRooted               MsgID = 160
+	MsgBlast                MsgID = 161
 	MsgCreatureCall         MsgID = 170
 )
 
@@ -234,6 +236,10 @@ func (id MsgID) String() string {
 		return "projectile"
 	case MsgRangedMessage:
 		return "ranged_message"
+	case MsgRooted:
+		return "rooted"
+	case MsgBlast:
+		return "blast"
 	case MsgCreatureCall:
 		return "creature_call"
 	}
@@ -328,7 +334,7 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgGatherMessage:
 		return FromServer, 117, true
 	case MsgMakeMenu:
-		return FromServer, 1571, true
+		return FromServer, 3139, true
 	case MsgMakeStarted:
 		return FromServer, 56, true
 	case MsgMakeStopped:
@@ -379,6 +385,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 59, true
 	case MsgRangedMessage:
 		return FromServer, 50, true
+	case MsgRooted:
+		return FromServer, 10, true
+	case MsgBlast:
+		return FromServer, 12, true
 	case MsgCreatureCall:
 		return FromServer, 5, true
 	}
@@ -523,6 +533,10 @@ func newMessage(id MsgID) Message {
 		return &Projectile{}
 	case MsgRangedMessage:
 		return &RangedMessage{}
+	case MsgRooted:
+		return &Rooted{}
+	case MsgBlast:
+		return &Blast{}
 	case MsgCreatureCall:
 		return &CreatureCall{}
 	}
@@ -788,11 +802,14 @@ const (
 	AbilityNoteTooFar AbilityNote = 3
 	// You're already close enough to hit it.
 	AbilityNoteTooClose AbilityNote = 4
-	// Something is in the way: a dash or leap that couldn't go anywhere.
+	// Something is in the way: a dash or leap that couldn't go anywhere, or no line of sight for a
+	// knockback shot or bind.
 	AbilityNoteBlocked AbilityNote = 5
+	// Not just now: you're mid-dash or mid-leap, or still eating.
+	AbilityNoteBusy AbilityNote = 6
 )
 
-const abilityNoteCount = 6
+const abilityNoteCount = 7
 
 // What shape an attack shown on the ground has (docs/design/combat.md, "Creatures and boss mechanics").
 type ShapeKind uint8
@@ -811,19 +828,22 @@ const (
 
 const shapeKindCount = 4
 
-// Why your ranged attack didn't start or stopped, sent only to you (ranged_message).
+// Why your ranged or voodoo attack didn't start or stopped, sent only to you (ranged_message).
 type RangedNote uint8
 
 // RangedNote values.
 const (
-	// You have no ammo in your ammo slot.
+	// You have no ammo in your ammo slot (no shot for a slingshot, no charm stones for a staff).
 	RangedNoteNoAmmo RangedNote = 0
-	// The ammo in your ammo slot (`item_id`) is too good for your ranged weapon: it fires only ammo up
-	// to its own tier (its examine text says which).
+	// The ammo in your ammo slot (`item_id`) is too good for your weapon: it uses only ammo up to its
+	// own tier (its examine text says which).
 	RangedNoteAmmoTooStrong RangedNote = 1
+	// The ammo in your ammo slot (`item_id`) is for the other kind of weapon: shot with a staff, or
+	// charm stones with a slingshot.
+	RangedNoteWrongAmmo RangedNote = 2
 )
 
-const rangedNoteCount = 2
+const rangedNoteCount = 3
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -1354,10 +1374,11 @@ func (*SetAutoRetaliate) MessageID() MsgID { return MsgSetAutoRetaliate }
 // and everything else, and answers with abilities (and ability_used for everyone in view), or
 // ability_message if nothing happened. Rate limited with move_to.
 type UseAbility struct {
-	// 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target). 3:
-	// brace. 4: your weapon's special, at the creature you're attacking (pressed again: not now).
+	// 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target;
+	// ranged: knockback shot at it; voodoo: bind it). 3: brace. 4: your weapon's special, at the
+	// creature you're attacking (pressed again: not now).
 	Key uint8
-	// Key 2: the creature to leap at, or 0 for the one you're attacking.
+	// Key 2: the creature to leap at, knock back or bind, or 0 for the one you're attacking.
 	Target uint32
 	// Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
 	Position Pos
@@ -2010,7 +2031,7 @@ type MakeMenu struct {
 func (m *MakeMenu) encode(e *encoder) {
 	e.enum(uint8(m.Station), stationKindCount)
 	e.u8(m.Index)
-	if e.listLen(len(m.Recipes), 32) {
+	if e.listLen(len(m.Recipes), 64) {
 		for i := range m.Recipes {
 			e.str(m.Recipes[i], 48)
 		}
@@ -2020,7 +2041,7 @@ func (m *MakeMenu) encode(e *encoder) {
 func (m *MakeMenu) decode(d *decoder) {
 	m.Station = StationKind(d.enum(stationKindCount))
 	m.Index = d.u8()
-	if n := d.listLen(32); n > 0 {
+	if n := d.listLen(64); n > 0 {
 		m.Recipes = make([]string, n)
 		for i := range m.Recipes {
 			m.Recipes[i] = d.str(48)
@@ -2552,8 +2573,9 @@ func (m *GroundShape) decode(d *decoder) {
 // MessageID returns MsgGroundShape.
 func (*GroundShape) MessageID() MsgID { return MsgGroundShape }
 
-// Someone in view fired a ranged weapon at someone (the client draws the shot flying). Sent to
-// everyone who can see the attacker, just before the hit on the target. Each one used up one ammo.
+// Someone in view fired a ranged weapon or cast with a voodoo weapon at someone (the client draws the
+// shot or charm stone flying). Sent to everyone who can see the attacker, just before the hit on the
+// target. Each one used up one ammo.
 type Projectile struct {
 	Source uint32
 	Target uint32
@@ -2576,10 +2598,10 @@ func (m *Projectile) decode(d *decoder) {
 // MessageID returns MsgProjectile.
 func (*Projectile) MessageID() MsgID { return MsgProjectile }
 
-// Why your ranged attack didn't start or stopped. Sent only to you.
+// Why your ranged or voodoo attack didn't start or stopped. Sent only to you.
 type RangedMessage struct {
 	Note RangedNote
-	// For ammo_too_strong: the ammo worn. Empty otherwise.
+	// For ammo_too_strong and wrong_ammo: the ammo worn. Empty otherwise.
 	ItemID string
 }
 
@@ -2595,6 +2617,51 @@ func (m *RangedMessage) decode(d *decoder) {
 
 // MessageID returns MsgRangedMessage.
 func (*RangedMessage) MessageID() MsgID { return MsgRangedMessage }
+
+// A creature in view was bound (key 2 with a voodoo weapon, docs/design/combat.md): it can't move
+// until until_tick (its last rooted tick), though it can still attack. A new bind restarts it. Sent to
+// everyone who can see the creature.
+type Rooted struct {
+	Entity    uint32
+	UntilTick uint32
+}
+
+func (m *Rooted) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u32(m.UntilTick)
+}
+
+func (m *Rooted) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.UntilTick = d.u32()
+}
+
+// MessageID returns MsgRooted.
+func (*Rooted) MessageID() MsgID { return MsgRooted }
+
+// Someone in view used Blast (a weapon special, docs/design/combat.md) on target: the client draws a
+// burst radius centimetres across round it. The hits follow, one for the target and one for each
+// creature caught in it. Sent to everyone who can see the target.
+type Blast struct {
+	Source uint32
+	Target uint32
+	Radius uint16
+}
+
+func (m *Blast) encode(e *encoder) {
+	e.u32(m.Source)
+	e.u32(m.Target)
+	e.u16(m.Radius)
+}
+
+func (m *Blast) decode(d *decoder) {
+	m.Source = d.u32()
+	m.Target = d.u32()
+	m.Radius = d.u16()
+}
+
+// MessageID returns MsgBlast.
+func (*Blast) MessageID() MsgID { return MsgBlast }
 
 // A boss called for help (docs/design/combat.md): the client says so in the chat box. Sent to everyone
 // who can see it. The creatures it called appear just after (entity_enter).

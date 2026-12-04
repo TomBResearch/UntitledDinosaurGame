@@ -32,7 +32,7 @@ Built in M5's Ranged task. The owner approved the proposal on 2026-12-03 with on
 - **Each slingshot fires shot only up to its own tier** (the owner's change): Fern and Hardwood fire stone shot; Pine fires flint and below; Hornbeam granite and below; Ginkgo basalt and below; Redwood anything. Shot that's too good stops the attack with a message naming both ("Flint shot is too good for your Fern slingshot to fire."). The examine text and the wiki say what each slingshot fires up to.
 - **Rolls:** the slingshot gives ranged accuracy; the shot gives ranged strength; the Ranged level rolls accuracy and the max hit. The formulas are melee's, with the ranged bonuses and the ranged defence of the target.
 - **XP:** 4 per damage to **Ranged** in the Attack stance (Defence in Defend), and a third of that to Hitpoints, as in melee.
-- **No special attack:** slingshots have none (owner, 2026-12-03; only the Sharp-tooth dagger has a weapon special). Key 2's ranged utility, the knockback shot, comes with M5's Voodoo task.
+- **No special attack:** slingshots have none (owner, 2026-12-03; only weapons made from a rare drop have a weapon special). Key 2's ranged utility is the **knockback shot**, built with M5's Voodoo task ([below](#abilities-keys-14)).
 - **Starting kit:** every character gets a **Fern slingshot and 50 stone shot**, as starting-kit top-up 3 for characters made earlier.
 
 | Slingshot | Weapon-Crafting | XP | From | Ranged to wield | Ranged accuracy | Fires up to |
@@ -53,6 +53,35 @@ Built in M5's Ranged task. The owner approved the proposal on 2026-12-03 with on
 | Obsidian | 50 | 105 | 50 | +38 |
 
 Shot does about 80–90% of the same tier's club damage, because you get hits in from range: at level 1 stone shot's max hit is 10 (the Bone club's), and at level 50 obsidian shot's is 92 (the Obsidian club's 101). Creatures are still melee: a raptor runs at you as soon as you hit it.
+
+## Voodoo (owner, 2026-12-03)
+
+Built in M5's Voodoo task, as proposed and approved by the owner on 2026-12-03, with the Raptor's eye staff added the same day. The numbers are first guesses, tuned in `data/items.json`, `data/recipes/weaponcrafting.json`, `data/recipes/crafting.json` and `data/combat.json`.
+- **Voodoo reuses Ranged's attack:** the same range and navmesh line of sight, one ammo used per attack, the same accuracy and max-hit formulas with the voodoo bonuses and the target's voodoo defence, and the same XP (4 per damage to **Voodoo** in the Attack stance, Defence in Defend, a third on top to Hitpoints).
+- **Staffs** are two-handed, cast every **2.4 s** and reach **8 m**. Each is made from 3 logs at the Knapping stone and has no special, except the Raptor's eye staff.
+- **Charm stones** go in the ammo slot. **One is used per cast**, hit or miss, and **none are recovered** (`voodoo.recover_pct` 0). They're made at the Workbench with Crafting: 1 Stone and 1 secondary make 20.
+- **Ammo has a class.** Shot is ranged ammo and charm stones are voodoo ammo (`ammo.class` in `items.json`); a staff won't cast shot and a slingshot won't fire charm stones ("Your Fern staff can't cast Stone shot.").
+- **Each staff casts charm stones only up to its tier:** Fern and Hardwood cast bone; Pine, Hornbeam and the Raptor's eye staff cast shell and below; Ginkgo and Redwood cast any.
+- **Starting kit:** every character gets a **Fern staff and 50 bone charm stones**, as starting-kit top-up 4 for characters made earlier.
+- At level 1 with a Fern staff and bone charm stones the max hit is 10, as with stone shot; at level 50 with a Redwood staff and tooth charm stones it's 92, as with obsidian shot. A staff hits about as hard as a slingshot of the same tier, with 2 m less reach, and its charm stones are never recovered; Bind is its edge.
+
+| Staff | Weapon-Crafting | XP | From | Voodoo to wield | Voodoo accuracy | Voodoo strength | Casts up to |
+|---|---|---|---|---|---|---|---|
+| Fern | 1 | 30 | 3 Logs | – | +8 | +4 | Bone |
+| Hardwood | 14 | 80 | 3 Hardwood logs | 10 | +14 | +8 | Bone |
+| Pine | 24 | 120 | 3 Pine logs | 20 | +20 | +13 | Shell |
+| Hornbeam | 34 | 170 | 3 Hornbeam logs | 30 | +27 | +18 | Shell |
+| Raptor's eye | 36 | 185 | 1 Raptor's eye, 3 Hornbeam logs | 36 | +31 | +21 | Shell |
+| Ginkgo | 44 | 230 | 3 Ginkgo logs | 40 | +34 | +23 | Tooth |
+| Redwood | 54 | 300 | 3 Redwood logs | 50 | +43 | +29 | Tooth |
+
+| Charm stone (20 from 1 Stone and 1 secondary) | Secondary | Crafting | XP | Voodoo to cast | Voodoo strength |
+|---|---|---|---|---|---|
+| Bone | Bones | 1 | 10 | – | +2 |
+| Shell | Shells | 15 | 25 | 15 | +5 |
+| Tooth | Small tooth | 30 | 50 | 30 | +9 |
+
+- **The Raptor's eye staff** (owner, 2026-12-03) is made at Weapon-Crafting 36 from a **Raptor's eye** (`raptors_eye`, the Raptor matriarch's 1-in-100 rare drop, [below](#the-raptor-matriarch-owner-2026-12-03)) and 3 hornbeam logs, and never fails. Its bonuses sit about halfway between the Hornbeam and Ginkgo staffs. Its key 4 special is **Blast** ([below](#abilities-keys-14)). The owner asked to cast up to shell; tooth (Voodoo 30) would also fit a staff that needs Voodoo 36, and is a one-number change (`ammo_tier` 3).
 
 ## Healing
 
@@ -117,14 +146,18 @@ Built in M5 (owner's answers, 2026-12-03). The numbers are in `data/abilities.js
 | Key | Ability | Cooldown | What it does |
 |---|---|---|---|
 | 1 | **Dash** (everyone) | 8 s | Move up to 4 m in a straight line towards the ground point under the mouse, over 0.3 s, stopping short of walls. You can't be hit for those 0.3 s. It stops attacking, like a click on the ground. On touch: tap the bar button, then tap the ground. |
-| 2 | **Utility**, set by your weapon's class | 12 s | **Melee** (bare hands count): **Leap**, a gap-closer only. Jump at a creature 1.5–6 m away (the one under the mouse, or the one you're attacking) and land 1 m from it, attacking it. **Ranged:** a knockback (later, added by the Voodoo task in wave 2; until then key 2 is greyed out with a slingshot). **Voodoo:** a short root (later, with Voodoo). |
+| 2 | **Utility**, set by your weapon's class | 12 s | **Melee** (bare hands count): **Leap**, a gap-closer only. Jump at a creature 1.5–6 m away (the one under the mouse, or the one you're attacking) and land 1 m from it, attacking it. **Ranged:** the **Knockback shot**, pushing the creature 3 m back. **Voodoo:** **Bind**, rooting it for 2 s. |
 | 3 | **Brace** (everyone) | 20 s | Take half damage for 2 s. |
-| 4 | **Weapon special**, set by the main-hand weapon | per special | Only the Sharp-tooth dagger has one: **Bleed** (15 s). Craftable weapons (spears, clubs, and later slingshots and staffs) have none, so key 4 is greyed out with them. Ranged and Voodoo specials come later. |
+| 4 | **Weapon special**, set by the main-hand weapon | per special | Only weapons made from a rare drop have one: the Sharp-tooth dagger's **Bleed** (15 s) and the Raptor's eye staff's **Blast** (15 s). Ordinary craftable weapons (spears, clubs, slingshots and staffs) have none, so key 4 is greyed out with them. |
 
 - **No shared cooldown.** Each key has its own, kept by key, so swapping weapons doesn't reset key 4. Cooldowns aren't saved across logins.
 - **Bleed:** pressing 4 arms it on the creature you're attacking. It strikes at once if you're in range (or as soon as you are), in place of your next swing, so your swing timer restarts from it. Whether that strike hits or misses, the creature bleeds 3 times, once a second, each for a quarter of your max hit (at least 1). Pressing 4 again, or changing target, disarms it.
-- **Auto-attack timing** is unchanged by abilities, except the special.
-- **Gear modifiers:** worn items can change an ability (`equip.modifiers` in `items.json`): its cooldown, a dash's or leap's distance, a brace's length, or a bleed's damage, each by a percentage. The engine supports them and tests prove them with test data, but no item has one yet: the "Raptor-hide sandals" and "Vine bracers" examples are dropped.
+- **Knockback shot** (owner, 2026-12-03): an immediate shot at the creature under the mouse or the one you're attacking, in place of your next one (your attack timer restarts from it), using one shot. It needs the target in range and in sight. Hit or miss, the creature is pushed **3 m** straight away from you over 0.2 s, stopping short of the navmesh edge.
+- **Bind** (owner, 2026-12-03): an immediate cast the same way, using one charm stone. Hit or miss, the creature is **rooted for 2 s**: it can't move, but it still attacks anyone in its reach. A new bind restarts the 2 s. The client shows a ring at its feet.
+- **Knockback, bind and the leash:** normal leash rules apply. A creature knocked or held past its leash gives up and walks home as usual; a bound creature waits until the root ends before walking home. **No creature is immune**, the Raptor matriarch included (the owner's change to the proposal). `data/abilities.json` has no immunity list; one can be added if a later boss needs it.
+- **Blast** (owner, 2026-12-03; the Raptor's eye staff's special): pressing 4 arms it like Bleed. It casts at once when the target is in range and in sight, in place of your next cast, using one charm stone. The target takes **125%** of a normal cast's damage, and **every other attackable creature within 2 m** of the target takes **50%**. Each hit rolls accuracy and damage on its own, like a normal cast; each one hit is in combat with you. 15 s cooldown. The client shows a burst ring out to the radius.
+- **Auto-attack timing** is unchanged by abilities, except key 2's knockback shot and bind and the specials.
+- **Gear modifiers:** worn items can change an ability (`equip.modifiers` in `items.json`): its cooldown, a dash's, leap's or knockback's distance, a brace's or bind's length, a bleed's or blast's damage, or a blast's radius, each by a percentage. The engine supports them and tests prove them with test data, but no item has one yet: the "Raptor-hide sandals" and "Vine bracers" examples are dropped.
 - **Dropped:** the club's stun (owner, 2026-12-03).
 - All ability timing is checked and applied by the server ([ADR 0002](../decisions/0002-free-movement-server-paths.md)). The client sends only "use key N", with the creature or ground point under the mouse.
 

@@ -64,13 +64,16 @@ func _game() -> Array:
 
 func test_the_catalog_has_names_and_descriptions() -> void:
 	var c := AbilityCatalog.shared()
-	for id: String in ["dash", "leap", "brace", "bleed"]:
+	for id: String in ["dash", "leap", "brace", "bleed", "knockback", "bind", "blast"]:
 		assert_true(c.has(id), id)
 		assert_ne(c.description_of(id), "", id)
 	assert_eq(c.name_of("dash"), "Dash")
 	assert_eq(c.name_of("brace"), "Brace")
 	assert_eq(c.name_of("bleed"), "Bleed")
-	assert_eq(c.name_of("knockback"), "knockback", "an unknown one shows its id")
+	assert_eq(c.name_of("knockback"), "Knockback shot")
+	assert_eq(c.name_of("bind"), "Bind")
+	assert_eq(c.name_of("blast"), "Blast")
+	assert_eq(c.name_of("frenzy"), "frenzy", "an unknown one shows its id")
 
 
 func test_the_bar_shows_the_keys_and_their_cooldowns() -> void:

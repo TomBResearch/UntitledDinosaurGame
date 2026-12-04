@@ -620,9 +620,9 @@ func TestGearModifiers(t *testing.T) {
 	}
 }
 
-// Abilities with a slingshot (wave 1 has no ranged key 2 or special): keys 2 and 4 are empty and
-// refused, with no leap; Brace doesn't interrupt firing; and after a Dash (which stops attacking,
-// like a click) attacking again fires again.
+// Abilities with a slingshot: key 2 is the knockback shot (voodoo_test.go), and key 4 is empty and
+// refused (slingshots have no special); Brace doesn't interrupt firing; and after a Dash (which stops
+// attacking, like a click) attacking again fires again.
 func TestAbilitiesWithASlingshot(t *testing.T) {
 	c, _ := testData(t)
 	h := newCreaturesHarness(t)
@@ -630,22 +630,15 @@ func TestAbilitiesWithASlingshot(t *testing.T) {
 	cl := h.joinFighter(1, c, nil)
 	h.readySlingshot(1)
 	me := func() *entity { return h.entity(1) }
-	if k := keysOf(t, cl.take()); k[0].Ability != "dash" || k[1].Ability != "" || k[2].Ability != "brace" || k[3].Ability != "" {
+	if k := keysOf(t, cl.take()); k[0].Ability != "dash" || k[1].Ability != "knockback" || k[2].Ability != "brace" || k[3].Ability != "" {
 		t.Fatalf("with a slingshot: %+v", k)
 	}
 	rid := h.besideAt(1, "small_raptor", 8)
 	raptor := func() *entity { return h.r.get(rid) }
 	raptor().creature.nextWander = math.MaxUint32
-	from := me().pos
 	cl.take()
 
-	// Key 2 at the raptor: no leap with a ranged weapon. Key 4: no special.
-	h.useAbility(1, 2, rid, navmesh.Vec3{})
-	h.r.Step()
-	noteOf(t, cl.take(), proto.AbilityNoteNone)
-	if me().moving || me().pos != from || me().target != 0 {
-		t.Fatalf("key 2 with a slingshot moved or targeted: at %v, target %d", me().pos, me().target)
-	}
+	// Key 4: no special.
 	h.useAbility(1, 4, 0, navmesh.Vec3{})
 	h.r.Step()
 	noteOf(t, cl.take(), proto.AbilityNoteNone)

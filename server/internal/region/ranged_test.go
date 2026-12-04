@@ -22,7 +22,7 @@ func (h *harness) readySlingshot(s SessionID) {
 	h.itemAction(s, proto.ItemContainerInventory, 6, "stone_shot", proto.ItemOptionEquip)
 	h.r.Step()
 	e := h.entity(s)
-	if w := e.items.Weapon(); w == nil || !w.Ranged() || e.items.Equipped(item.Ammo).Qty != 50 {
+	if w := e.items.Weapon(); w == nil || !w.FiresAmmo() || e.items.Equipped(item.Ammo).Qty != 50 {
 		h.t.Fatalf("wielding %v with %v", w, e.items.Equipped(item.Ammo))
 	}
 }
@@ -42,7 +42,7 @@ func (h *harness) besideAt(s SessionID, typeID string, d float64) EntityID {
 			if c.moving {
 				continue
 			}
-			for _, off := range [][2]float64{{d, 0}, {-d, 0}, {0, d}, {0, -d}} {
+			for _, off := range besideOffsets(d) {
 				p := h.ground(c.pos.X+off[0], c.pos.Z+off[1])
 				if math.Abs(p.Dist(c.pos)-d) < 0.5 && h.sees(p, c.pos) {
 					h.place(s, p)
@@ -54,6 +54,20 @@ func (h *harness) besideAt(s SessionID, typeID string, d float64) EntityID {
 	}
 	h.t.Fatalf("nowhere %v m from a still %s", d, typeID)
 	return 0
+}
+
+// besideOffsets are the places d metres from a creature that besideAt tries: east, west, south and
+// north first, then twelve more round it.
+func besideOffsets(d float64) [][2]float64 {
+	offs := [][2]float64{{d, 0}, {-d, 0}, {0, d}, {0, -d}}
+	for i := range 16 {
+		if i%4 == 0 {
+			continue // the four above
+		}
+		a := float64(i) * math.Pi / 8
+		offs = append(offs, [2]float64{d * math.Cos(a), d * math.Sin(a)})
+	}
+	return offs
 }
 
 // The M5 acceptance for Ranged: kill a raptor with the starting slingshot from 8 m without walking,
@@ -215,7 +229,7 @@ func TestRecoveredShotGoesInOnePile(t *testing.T) {
 
 func withRecovery(r *combat.Rules, pct int) *combat.Rules {
 	n := *r
-	n.RecoverPct = pct
+	n.RecoverPct[item.Ranged] = pct
 	return &n
 }
 

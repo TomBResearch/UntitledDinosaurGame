@@ -1,7 +1,7 @@
 ---
 title: Raptor matriarch
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Raptor matriarch
@@ -44,7 +44,7 @@ She comes back 2 minutes after she's killed.
 
 ## Drops
 
-Every Raptor matriarch drops bones and a pile of shells. Most also drop one more thing from the table below. The **Raptor's eye** is rare: the chat box tells you when you get one. Keep it: it's the heart of a Voodoo staff to come.
+Every Raptor matriarch drops bones and a pile of shells. Most also drop one more thing from the table below. The **Raptor's eye** is rare: the chat box tells you when you get one. Keep it: with three hornbeam logs it makes the [Raptor's eye staff](voodoo.md#staffs) at a knapping stone.
 
 <!-- drop-table: generated from data/drops/raptor_matriarch.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Item | Quantity | Rarity |

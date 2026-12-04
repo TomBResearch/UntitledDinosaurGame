@@ -79,6 +79,9 @@ func (r *Region) bossThink(e *entity) {
 			return // the next of a repeat waits for nothing else
 		}
 		a := &d.Attacks[b.repeatAttack]
+		if a.Leap && !r.bossMayLeap(e) {
+			return // bound: the next pounce waits until it's free
+		}
 		if r.bossCast(e, t, a) {
 			b.repeatLeft--
 			b.repeatAt = r.tick + a.RepeatGapTicks
@@ -143,11 +146,11 @@ func (r *Region) bossCast(e, t *entity, a *combat.BossAttack) bool {
 	return true
 }
 
-// bossMayLeap reports whether boss e can leap now. Always, for now: the Voodoo root (M5) holds a
-// rooted creature here, so a due pounce waits until the root ends (owner, 2026-12-03). Bites and
-// shapes round itself still go ahead while rooted.
-func (r *Region) bossMayLeap(*entity) bool {
-	return true
+// bossMayLeap reports whether boss e can leap now: not while it's bound (Bind, ability.go), so a
+// due pounce, or the next of a repeat, waits until the root ends (owner, 2026-12-03). Bites and
+// shapes round itself still go ahead while it's rooted.
+func (r *Region) bossMayLeap(e *entity) bool {
+	return r.tick >= e.rootUntil
 }
 
 // callForHelp shouts (creature_call, to everyone who can see e) and queues call.Count creatures to

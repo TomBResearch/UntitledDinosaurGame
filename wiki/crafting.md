@@ -1,7 +1,7 @@
 ---
 title: Crafting
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Crafting
@@ -26,6 +26,7 @@ Crafting never fails: if you have the level and the materials, you get the item.
 | Stone pick | Logs, Stone | 1 | 15 |
 | Stone shovel | Logs, Stone | 1 | 15 |
 | Wooden fishing spear | 2 × Logs | 1 | 15 |
+| 20 × Bone charm stone | Stone, Bones | 1 | 10 |
 | Shell ring | 15 × Shells | 5 | 20 |
 | Hide boots | Protoceratops hide | 8 | 25 |
 | Hide gloves | Protoceratops hide | 9 | 25 |
@@ -37,6 +38,7 @@ Crafting never fails: if you have the level and the materials, you get the item.
 | Shell necklace | 30 × Shells | 12 | 40 |
 | Hide leggings | 2 × Protoceratops hide | 12 | 55 |
 | Hide tunic | 3 × Protoceratops hide | 14 | 80 |
+| 20 × Shell charm stone | Stone, Shells | 15 | 25 |
 | Flint axe | Pine logs, Flint | 20 | 65 |
 | Flint pick | Pine logs, Flint | 20 | 65 |
 | Flint shovel | Pine logs, Flint | 20 | 65 |
@@ -46,6 +48,7 @@ Crafting never fails: if you have the level and the materials, you get the item.
 | Granite pick | Hornbeam logs, Granite | 30 | 95 |
 | Granite shovel | Hornbeam logs, Granite | 30 | 95 |
 | Granite fishing spear | Hornbeam logs, Granite | 30 | 95 |
+| 20 × Tooth charm stone | Stone, Small tooth | 30 | 50 |
 | Basalt axe | Ginkgo logs, Basalt | 40 | 130 |
 | Basalt pick | Ginkgo logs, Basalt | 40 | 130 |
 | Basalt shovel | Ginkgo logs, Basalt | 40 | 130 |
@@ -113,3 +116,15 @@ Click an item in your inventory to wear it. See [Combat](combat.md) for what the
 <!-- /gear-table -->
 
 Better armour and jewellery will come later.
+
+## Charm stones
+
+**Charm stones** are what [Voodoo](voodoo.md) casts: one is used up with every cast. Each is made from one Stone and one secondary (Bones, Shells or a Small tooth), and makes **20** charm stones at a time. Put them in your ammo slot to cast them from a staff. You need the Voodoo level shown to use one, and each staff casts charm stones only up to its own tier.
+
+<!-- charm-table: generated from data/recipes/crafting.json and data/items.json by dataval -emit-wiki. Don't edit by hand. -->
+| Charm stone | Bonuses | Needs to cast | Cast from |
+|---|---|---|---|
+| Bone charm stone | +2 voodoo strength | Nothing | Any staff |
+| Shell charm stone | +5 voodoo strength | Voodoo 15 | Pine staff or better |
+| Tooth charm stone | +9 voodoo strength | Voodoo 30 | Ginkgo staff or better |
+<!-- /charm-table -->

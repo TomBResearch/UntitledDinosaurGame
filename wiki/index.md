@@ -1,7 +1,7 @@
 ---
 title: Untitled Dinosaur Game wiki
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Untitled Dinosaur Game wiki
@@ -24,6 +24,7 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Combat](combat.md): fighting, stances, Hitpoints and combat level
 - [Abilities](abilities.md): Dash, Leap, Brace and weapon specials on keys 1–4, and getting out of attacks on the ground
 - [Ranged](ranged.md): fighting from a distance with a slingshot and shot
+- [Voodoo](voodoo.md): fighting from a distance with a staff and charm stones
 - [Small raptor](small-raptor.md): the first creature to fight
 - [Protoceratops](protoceratops.md): a grazing herd, and where hides come from
 - [Raptor matriarch](raptor-matriarch.md): the first mini-boss, whose big attacks you dash out of

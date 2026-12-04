@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x5b9bae3a
+const PROTOCOL_HASH: int = 0xb577a9d7
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -198,8 +198,11 @@ enum AbilityNote {
 	TOO_FAR = 3,
 	## You're already close enough to hit it.
 	TOO_CLOSE = 4,
-	## Something is in the way: a dash or leap that couldn't go anywhere.
+	## Something is in the way: a dash or leap that couldn't go anywhere, or no line of sight for a
+	## knockback shot or bind.
 	BLOCKED = 5,
+	## Not just now: you're mid-dash or mid-leap, or still eating.
+	BUSY = 6,
 }
 
 ## What shape an attack shown on the ground has (docs/design/combat.md, "Creatures and boss mechanics").
@@ -214,13 +217,16 @@ enum ShapeKind {
 	RING = 3,
 }
 
-## Why your ranged attack didn't start or stopped, sent only to you (ranged_message).
+## Why your ranged or voodoo attack didn't start or stopped, sent only to you (ranged_message).
 enum RangedNote {
-	## You have no ammo in your ammo slot.
+	## You have no ammo in your ammo slot (no shot for a slingshot, no charm stones for a staff).
 	NO_AMMO = 0,
-	## The ammo in your ammo slot (`item_id`) is too good for your ranged weapon: it fires only ammo up
-	## to its own tier (its examine text says which).
+	## The ammo in your ammo slot (`item_id`) is too good for your weapon: it uses only ammo up to its
+	## own tier (its examine text says which).
 	AMMO_TOO_STRONG = 1,
+	## The ammo in your ammo slot (`item_id`) is for the other kind of weapon: shot with a staff, or
+	## charm stones with a slingshot.
+	WRONG_AMMO = 2,
 }
 
 # Message ids.
@@ -292,6 +298,8 @@ const MSG_ABILITY_MESSAGE: int = 142
 const MSG_GROUND_SHAPE: int = 143
 const MSG_PROJECTILE: int = 150
 const MSG_RANGED_MESSAGE: int = 151
+const MSG_ROOTED: int = 160
+const MSG_BLAST: int = 161
 const MSG_CREATURE_CALL: int = 170
 
 const _MAX_U63: int = 0x7fffffffffffffff
@@ -710,6 +718,10 @@ static func new_message(id: int) -> Message:
 			return Projectile.new()
 		MSG_RANGED_MESSAGE:
 			return RangedMessage.new()
+		MSG_ROOTED:
+			return Rooted.new()
+		MSG_BLAST:
+			return Blast.new()
 		MSG_CREATURE_CALL:
 			return CreatureCall.new()
 	return null
@@ -1341,10 +1353,11 @@ class SetAutoRetaliate extends Message:
 ## and everything else, and answers with abilities (and ability_used for everyone in view), or
 ## ability_message if nothing happened. Rate limited with move_to.
 class UseAbility extends Message:
-	## 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target). 3:
-	## brace. 4: your weapon's special, at the creature you're attacking (pressed again: not now).
+	## 1: dash, towards position. 2: the utility for your weapon's class (melee: leap at target;
+	## ranged: knockback shot at it; voodoo: bind it). 3: brace. 4: your weapon's special, at the
+	## creature you're attacking (pressed again: not now).
 	var key: int = 0
-	## Key 2: the creature to leap at, or 0 for the one you're attacking.
+	## Key 2: the creature to leap at, knock back or bind, or 0 for the one you're attacking.
 	var target: int = 0
 	## Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
 	var position: Vector3i = Vector3i.ZERO
@@ -2152,19 +2165,19 @@ class MakeMenu extends Message:
 		return Dir.FROM_SERVER
 
 	func max_body_size() -> int:
-		return 1571
+		return 3139
 
 	func encode_body(w: Writer) -> void:
 		w.enum8(station, 4)
 		w.u8(index)
-		if w.list_len(recipes.size(), 32):
+		if w.list_len(recipes.size(), 64):
 			for item in recipes:
 				w.utf8(item, 48)
 
 	func decode_body(r: Reader) -> void:
 		station = r.enum8(4) as StationKind
 		index = r.u8()
-		for _i in range(r.list_len(32)):
+		for _i in range(r.list_len(64)):
 			recipes.append(r.utf8(48))
 
 
@@ -2776,10 +2789,10 @@ class AbilityMessage extends Message:
 		return 1
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(note, 6)
+		w.enum8(note, 7)
 
 	func decode_body(r: Reader) -> void:
-		note = r.enum8(6) as AbilityNote
+		note = r.enum8(7) as AbilityNote
 
 
 ## An attack is coming down on the ground (docs/design/combat.md): show its shape until land_tick. On
@@ -2841,8 +2854,9 @@ class GroundShape extends Message:
 		land_tick = r.u32()
 
 
-## Someone in view fired a ranged weapon at someone (the client draws the shot flying). Sent to
-## everyone who can see the attacker, just before the hit on the target. Each one used up one ammo.
+## Someone in view fired a ranged weapon or cast with a voodoo weapon at someone (the client draws the
+## shot or charm stone flying). Sent to everyone who can see the attacker, just before the hit on the
+## target. Each one used up one ammo.
 class Projectile extends Message:
 	var source: int = 0
 	var target: int = 0
@@ -2872,10 +2886,10 @@ class Projectile extends Message:
 		item_id = r.utf8(48)
 
 
-## Why your ranged attack didn't start or stopped. Sent only to you.
+## Why your ranged or voodoo attack didn't start or stopped. Sent only to you.
 class RangedMessage extends Message:
 	var note: RangedNote = RangedNote.NO_AMMO
-	## For ammo_too_strong: the ammo worn. Empty otherwise.
+	## For ammo_too_strong and wrong_ammo: the ammo worn. Empty otherwise.
 	var item_id: String = ""
 
 	func message_id() -> int:
@@ -2891,12 +2905,71 @@ class RangedMessage extends Message:
 		return 50
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(note, 2)
+		w.enum8(note, 3)
 		w.utf8(item_id, 48)
 
 	func decode_body(r: Reader) -> void:
-		note = r.enum8(2) as RangedNote
+		note = r.enum8(3) as RangedNote
 		item_id = r.utf8(48)
+
+
+## A creature in view was bound (key 2 with a voodoo weapon, docs/design/combat.md): it can't move
+## until until_tick (its last rooted tick), though it can still attack. A new bind restarts it. Sent to
+## everyone who can see the creature.
+class Rooted extends Message:
+	var entity: int = 0
+	var until_tick: int = 0
+
+	func message_id() -> int:
+		return MSG_ROOTED
+
+	func message_name() -> String:
+		return "rooted"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 10
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u32(until_tick)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		until_tick = r.u32()
+
+
+## Someone in view used Blast (a weapon special, docs/design/combat.md) on target: the client draws a
+## burst radius centimetres across round it. The hits follow, one for the target and one for each
+## creature caught in it. Sent to everyone who can see the target.
+class Blast extends Message:
+	var source: int = 0
+	var target: int = 0
+	var radius: int = 0
+
+	func message_id() -> int:
+		return MSG_BLAST
+
+	func message_name() -> String:
+		return "blast"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 12
+
+	func encode_body(w: Writer) -> void:
+		w.u32(source)
+		w.u32(target)
+		w.u16(radius)
+
+	func decode_body(r: Reader) -> void:
+		source = r.u32()
+		target = r.u32()
+		radius = r.u16()
 
 
 ## A boss called for help (docs/design/combat.md): the client says so in the chat box. Sent to everyone

@@ -307,9 +307,12 @@ type Stats struct {
 	// Bosses (boss.go): ground attacks cast, calls for help, creatures that came and went, and
 	// fights an aggressive creature started.
 	BossAttacks, BossCalls, Summoned, SummonsGone, Aggro uint64
-	// Ranged: shots fired, shots left on the ground to pick up (a new pile or added to one), and
-	// ranged attacks refused for having no ammo or ammo too good for the weapon.
-	ShotsFired, ShotsRecovered, NoAmmo, AmmoTooStrong uint64
+	// Ranged and Voodoo: shots fired and charm stones cast, shots left on the ground to pick up (a new
+	// pile or added to one), and attacks refused for having no ammo, ammo too good for the weapon, or
+	// ammo for the other kind of weapon.
+	ShotsFired, ShotsRecovered, NoAmmo, AmmoTooStrong, WrongAmmo uint64
+	// Key 2: creatures knocked back (that moved) and bound. Key 4: creatures splashed by a blast.
+	KnockedBack, Bound, BlastSplashes uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -399,6 +402,8 @@ type Region struct {
 	mCombatMsg    proto.CombatMessage
 	mProjectile   proto.Projectile
 	mRangedMsg    proto.RangedMessage
+	mRooted       proto.Rooted
+	mBlast        proto.Blast
 	mKit          proto.KitAdded
 	mRareDrop     proto.RareDrop
 	mRetaliate    proto.AutoRetaliateChanged
@@ -408,7 +413,8 @@ type Region struct {
 	mShape        proto.GroundShape
 	mCall         proto.CreatureCall
 
-	drops []drops.Drop // a dying creature's drops, reused
+	drops    []drops.Drop // a dying creature's drops, reused
+	blastBuf []EntityID   // the creatures a blast splashes, reused
 
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer

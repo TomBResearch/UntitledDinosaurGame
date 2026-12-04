@@ -77,10 +77,15 @@ signal stance_changed(msg: Proto.StanceChanged)
 signal combat_level_changed(msg: Proto.CombatLevel)
 ## Why your attack didn't start or stopped.
 signal combat_message(msg: Proto.CombatMessage)
-## Someone in view fired a ranged weapon at someone (draw the shot flying).
+## Someone in view fired a ranged weapon or cast with a staff at someone (draw the shot flying).
 signal projectile(msg: Proto.Projectile)
-## Why your ranged attack didn't start or stopped (no shot, or shot too good for the slingshot).
+## Why your ranged or voodoo attack didn't start or stopped (no ammo, the wrong ammo, or ammo too good
+## for the weapon).
 signal ranged_message(msg: Proto.RangedMessage)
+## A creature in view was bound: it can't move until until_tick (rooted).
+signal rooted(msg: Proto.Rooted)
+## Someone in view used Blast on a target: draw the burst (blast).
+signal blast(msg: Proto.Blast)
 ## New starting gear was added to your inventory.
 signal kit_added(msg: Proto.KitAdded)
 ## A creature you killed dropped something rare (it's on the ground with the rest of its drop).
@@ -472,6 +477,10 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			projectile.emit(m as Proto.Projectile)
 		Proto.MSG_RANGED_MESSAGE:
 			ranged_message.emit(m as Proto.RangedMessage)
+		Proto.MSG_ROOTED:
+			rooted.emit(m as Proto.Rooted)
+		Proto.MSG_BLAST:
+			blast.emit(m as Proto.Blast)
 		Proto.MSG_KIT_ADDED:
 			kit_added.emit(m as Proto.KitAdded)
 		Proto.MSG_RARE_DROP:
