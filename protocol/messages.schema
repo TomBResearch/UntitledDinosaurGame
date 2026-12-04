@@ -853,3 +853,12 @@ message rooted = 160 server {
   entity: u32
   until_tick: u32
 }
+
+# Someone in view used Blast (a weapon special, docs/design/combat.md) on target: the client draws a
+# burst radius centimetres across round it. The hits follow, one for the target and one for each
+# creature caught in it. Sent to everyone who can see the target.
+message blast = 161 server {
+  source: u32
+  target: u32
+  radius: u16
+}

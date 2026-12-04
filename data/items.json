@@ -151,6 +151,14 @@
       "options": ["use", "drop", "examine"]
     },
     {
+      "id": "raptors_eye",
+      "name": "Raptor's eye",
+      "examine": "A great amber eye with a slit pupil. It still seems to be watching you.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["use", "drop", "examine"]
+    },
+    {
       "id": "protoceratops_hide",
       "name": "Protoceratops hide",
       "examine": "A thick, leathery hide with a bony frill edge. A Workbench could make something of this.",
@@ -471,6 +479,19 @@
         "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 30 },
         "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 2 },
         "bonuses": { "accuracy": { "voodoo": 27 }, "strength": { "voodoo": 18 } }
+      }
+    },
+    {
+      "id": "raptors_eye_staff",
+      "name": "Raptor's eye staff",
+      "examine": "A hornbeam stave crowned with a raptor's eye that never blinks. Casts up to shell charm stones.",
+      "stackable": false,
+      "tradeable": true,
+      "options": ["equip", "drop", "examine"],
+      "equip": {
+        "slot": "main_hand", "two_handed": true, "requirements": { "voodoo": 36 },
+        "weapon": { "style": "voodoo", "attack_speed_ms": 2400, "range_m": 8, "ammo_tier": 2, "special": "blast" },
+        "bonuses": { "accuracy": { "voodoo": 31 }, "strength": { "voodoo": 21 } }
       }
     },
     {

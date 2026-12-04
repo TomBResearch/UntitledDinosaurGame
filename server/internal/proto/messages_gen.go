@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x8a70d4d7
+const ProtocolHash uint32 = 0xf4c71520
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -93,6 +93,7 @@ const (
 	MsgProjectile           MsgID = 150
 	MsgRangedMessage        MsgID = 151
 	MsgRooted               MsgID = 160
+	MsgBlast                MsgID = 161
 )
 
 // String returns the message's schema name.
@@ -236,6 +237,8 @@ func (id MsgID) String() string {
 		return "ranged_message"
 	case MsgRooted:
 		return "rooted"
+	case MsgBlast:
+		return "blast"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -381,6 +384,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 50, true
 	case MsgRooted:
 		return FromServer, 10, true
+	case MsgBlast:
+		return FromServer, 12, true
 	}
 	return 0, 0, false
 }
@@ -525,6 +530,8 @@ func newMessage(id MsgID) Message {
 		return &RangedMessage{}
 	case MsgRooted:
 		return &Rooted{}
+	case MsgBlast:
+		return &Blast{}
 	}
 	return nil
 }
@@ -2624,6 +2631,30 @@ func (m *Rooted) decode(d *decoder) {
 
 // MessageID returns MsgRooted.
 func (*Rooted) MessageID() MsgID { return MsgRooted }
+
+// Someone in view used Blast (a weapon special, docs/design/combat.md) on target: the client draws a
+// burst radius centimetres across round it. The hits follow, one for the target and one for each
+// creature caught in it. Sent to everyone who can see the target.
+type Blast struct {
+	Source uint32
+	Target uint32
+	Radius uint16
+}
+
+func (m *Blast) encode(e *encoder) {
+	e.u32(m.Source)
+	e.u32(m.Target)
+	e.u16(m.Radius)
+}
+
+func (m *Blast) decode(d *decoder) {
+	m.Source = d.u32()
+	m.Target = d.u32()
+	m.Radius = d.u16()
+}
+
+// MessageID returns MsgBlast.
+func (*Blast) MessageID() MsgID { return MsgBlast }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

@@ -1,7 +1,7 @@
 ---
 title: Voodoo
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Voodoo
@@ -42,7 +42,9 @@ Voodoo earns XP for every point of damage you do with a staff in the **Attack** 
 
 ## Staffs
 
-Staffs are made from three logs at a knapping stone with [Weapon-Crafting](weapon-crafting.md#staffs). You need the Voodoo level shown to wield one. Staffs have no special attack, so ability key 4 is greyed out with one.
+Staffs are made from three logs at a knapping stone with [Weapon-Crafting](weapon-crafting.md#staffs). You need the Voodoo level shown to wield one. Ordinary staffs have no special attack, so ability key 4 is greyed out with one.
+
+The **Raptor's eye staff** is made from a Raptor's eye and three hornbeam logs. It sits between the Hornbeam and Ginkgo staffs and has a special on key 4, **Blast**: a cast at once for a quarter more damage, which also hits every other creature within 2 metres of your target for half damage, every 15 seconds. See [Abilities](abilities.md#weapon-specials). The Raptor's eye is a rare drop from the Raptor matriarch, coming soon.
 
 <!-- staff-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Staff | Casts every | Range | Bonuses | Casts up to | Needs to wield |
@@ -51,6 +53,7 @@ Staffs are made from three logs at a knapping stone with [Weapon-Crafting](weapo
 | Hardwood staff | 2.4 s | 8 m | +14 voodoo accuracy, +8 voodoo strength | Bone charm stone | Voodoo 10 |
 | Pine staff | 2.4 s | 8 m | +20 voodoo accuracy, +13 voodoo strength | Shell charm stone | Voodoo 20 |
 | Hornbeam staff | 2.4 s | 8 m | +27 voodoo accuracy, +18 voodoo strength | Shell charm stone | Voodoo 30 |
+| Raptor's eye staff | 2.4 s | 8 m | +31 voodoo accuracy, +21 voodoo strength | Shell charm stone | Voodoo 36 |
 | Ginkgo staff | 2.4 s | 8 m | +34 voodoo accuracy, +23 voodoo strength | Tooth charm stone | Voodoo 40 |
 | Redwood staff | 2.4 s | 8 m | +43 voodoo accuracy, +29 voodoo strength | Tooth charm stone | Voodoo 50 |
 <!-- /staff-table -->

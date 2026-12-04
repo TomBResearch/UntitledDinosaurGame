@@ -532,3 +532,93 @@ func TestKey2NeedsLineOfSight(t *testing.T) {
 	h.r.Step()
 	noteOf(t, cl.take(), proto.AbilityNoteBlocked)
 }
+
+// Blast (the Raptor's eye staff's key 4, the owner's 2026-12-03): a cast at once, in place of the next
+// one, using one charm stone, at 125% on the target, and at 50% on every other creature within 2 m of
+// it, each rolled like a cast; creatures further away aren't touched. The ones it hits fight back.
+func TestBlastSplashesNearbyCreatures(t *testing.T) {
+	c, _ := testData(t)
+	h := newCreaturesHarness(t)
+	h.r.cfg.IdleTicks = 0
+	cl := h.joinFighter(1, c, nil)
+	me := func() *entity { return h.entity(1) }
+	h.setLevel(c, 1, "voodoo", 40)
+	h.give(c, 1, "raptors_eye_staff", 1)
+	h.give(c, 1, "shell_charm_stone", 10)
+	h.wear(1, "raptors_eye_staff")
+	h.wear(1, "shell_charm_stone")
+	for _, p := range h.creatures("protoceratops") {
+		p.creature.nextWander = math.MaxUint32
+	}
+	tid := h.besideAt(1, "protoceratops", 6)
+	target := h.r.get(tid)
+	var near, far *entity
+	for _, p := range h.creatures("protoceratops") {
+		if p.id == tid || p.moving {
+			continue
+		}
+		spot := func(d float64) navmesh.Vec3 {
+			for a := 0.0; a < 2*math.Pi; a += math.Pi / 8 {
+				loc, ok := h.mesh.ClosestPoint(navmesh.Vec3{X: target.pos.X + d*math.Cos(a), Y: target.pos.Y, Z: target.pos.Z + d*math.Sin(a)}, 2)
+				if q := dequantise(quantise(loc.Pos)); ok && math.Abs(q.Dist(target.pos)-d) < 0.2 {
+					return q
+				}
+			}
+			t.Fatalf("no ground %v m from the target", d)
+			return navmesh.Vec3{}
+		}
+		switch {
+		case near == nil:
+			near, p.pos = p, spot(1.5)
+		case far == nil:
+			far, p.pos = p, spot(3)
+		}
+	}
+	if near == nil || far == nil {
+		t.Fatal("not enough Protoceratops")
+	}
+	h.r.updateInterest()
+	for _, p := range []*entity{target, near, far} {
+		p.hp, p.maxHP = 500, 500 // so nothing dies of it
+	}
+	// Attacking it, with the next cast a long way off: key 4 strikes at once, in its place.
+	h.r.setTarget(me(), tid)
+	me().nextSwing = h.r.tick + 1000
+	cl.take()
+	charms := me().items.Equipped(item.Ammo).Qty
+
+	h.useAbility(1, 4, 0, navmesh.Vec3{})
+	h.r.Step()
+	msgs := cl.take()
+	b, ok := first[*proto.Blast](msgs)
+	if !ok || b.Source != uint32(me().id) || b.Target != uint32(tid) || b.Radius != 200 {
+		t.Fatalf("blast %+v (%+v)", b, msgs)
+	}
+	st := h.r.attackOf(me())
+	hits := map[uint32]int{}
+	for _, m := range all[*proto.Hit](msgs) {
+		if m.Source != uint32(me().id) {
+			continue
+		}
+		hits[m.Target]++
+		limit := (st.maxHit*125 + 50) / 100
+		if m.Target != uint32(tid) {
+			limit = (st.maxHit*50 + 50) / 100
+		}
+		if int(m.Amount) > limit {
+			t.Fatalf("hit %d for %d, more than %d", m.Target, m.Amount, limit)
+		}
+	}
+	if hits[uint32(tid)] != 1 || hits[uint32(near.id)] != 1 || hits[uint32(far.id)] != 0 || h.r.Stats.BlastSplashes != 1 {
+		t.Fatalf("hits %v (target %d, near %d, far %d)", hits, tid, near.id, far.id)
+	}
+	if got := me().items.Equipped(item.Ammo).Qty; got != charms-1 {
+		t.Fatalf("%d charm stones left, want %d", got, charms-1)
+	}
+	if h.r.get(near.id).target != me().id || h.r.get(far.id).target != 0 {
+		t.Fatal("the splashed one didn't fight back, or the far one did")
+	}
+	if k := keysOf(t, msgs); k[3].Ability != "blast" || k[3].ReadyTick < h.r.tick+uint32(15*h.hz)-1 {
+		t.Fatalf("key 4 %+v at tick %d", k[3], h.r.tick)
+	}
+}

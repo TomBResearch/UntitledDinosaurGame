@@ -1,5 +1,5 @@
 {
-  "about": "The ability keys 1-4 (docs/design/combat.md, 'Abilities (keys 1-4)'; the owner's answers of 2026-12-03). Key 1 is dash and key 3 is brace: everyone has them. Key 2 is the utility for your weapon's class: leap for melee (bare hands count), the knockback shot for ranged and bind (a root) for Voodoo; the knockback and bind are an attack at once, in place of your next, using one ammo. Key 4 is your main-hand weapon's special, named by its weapon.special in items.json: only weapons that say so have one, so craftable gear has none. Times are in milliseconds and rounded to ticks. Worn items can change an ability through equip.modifiers in items.json: cooldown_pct for any ability, distance_pct for dash, leap and knockback, duration_pct for brace and bind, and damage_pct for a bleed. ground_shapes.min_warn_ms is the shortest time any attack shape is shown before it lands. The client gets this file for the ability bar's names and descriptions.",
+  "about": "The ability keys 1-4 (docs/design/combat.md, 'Abilities (keys 1-4)'; the owner's answers of 2026-12-03). Key 1 is dash and key 3 is brace: everyone has them. Key 2 is the utility for your weapon's class: leap for melee (bare hands count), the knockback shot for ranged and bind (a root) for Voodoo; the knockback and bind are an attack at once, in place of your next, using one ammo. Key 4 is your main-hand weapon's special, named by its weapon.special in items.json: only weapons that say so have one: the two made from a rare drop (the Sharp-tooth dagger's bleed and the Raptor's eye staff's blast), so ordinary craftable gear has none. Times are in milliseconds and rounded to ticks. Worn items can change an ability through equip.modifiers in items.json: cooldown_pct for any ability, distance_pct for dash, leap and knockback, duration_pct for brace and bind, damage_pct for a bleed, and radius_pct for a blast. A blast is a special cast at once in place of your next one, using one ammo: its target takes target_pct% of a normal hit's damage and every other creature within radius_m of the target splash_pct%, each rolled like a normal attack. ground_shapes.min_warn_ms is the shortest time any attack shape is shown before it lands. The client gets this file for the ability bar's names and descriptions.",
   "ground_shapes": {
     "min_warn_ms": 600
   },
@@ -73,6 +73,18 @@
         "hits": 3,
         "every_ms": 1000,
         "max_hit_pct": 25
+      }
+    },
+    {
+      "id": "blast",
+      "key": 4,
+      "name": "Blast",
+      "description": "Cast at once for a quarter more damage than usual, and hit every other creature within 2 m of your target for half damage.",
+      "cooldown_ms": 15000,
+      "blast": {
+        "target_pct": 125,
+        "splash_pct": 50,
+        "radius_m": 2.0
       }
     }
   ]

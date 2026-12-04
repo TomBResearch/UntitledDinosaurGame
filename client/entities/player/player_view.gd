@@ -104,6 +104,9 @@ const AURA_COLORS: Dictionary[String, Color] = {
 	"leap": Color(1.0, 0.6, 0.2, 0.6),
 	"brace": Color(0.35, 0.65, 1.0, 0.6),
 	"bleed": Color(0.85, 0.1, 0.1, 0.6),
+	"knockback": Color(0.85, 0.75, 0.5, 0.6),
+	"bind": Color(0.6, 0.35, 0.95, 0.6),
+	"blast": Color(0.75, 0.45, 1.0, 0.6),
 }
 const AURA_RADIUS_M := 0.7
 ## The shortest time a ring shows, so an instant one is still seen.

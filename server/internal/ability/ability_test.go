@@ -38,14 +38,17 @@ func TestRepoAbilities(t *testing.T) {
 	if ab.MinWarnTicks < ticks(600) {
 		t.Errorf("shapes show for %d ticks, under 600 ms", ab.MinWarnTicks)
 	}
-	// Only the Sharp-tooth dagger has a special (the owner: craftable gear has none), and it's Bleed:
-	// three hits of a quarter of your max hit over 3 s, every 15 s.
+	// Only the two weapons made from a rare drop have a special (the owner: ordinary craftable gear
+	// has none): the Sharp-tooth dagger's Bleed, three hits of a quarter of your max hit over 3 s,
+	// every 15 s; and the Raptor's eye staff's Blast (2026-12-03), 125% on the target and 50% on
+	// everything within 2 m of it, every 15 s.
+	specials := map[string]string{"sharp_tooth_dagger": "bleed", "raptors_eye_staff": "blast"}
 	for _, d := range c.Items.All() {
 		if d.Equip == nil || d.Equip.Weapon == nil {
 			continue
 		}
 		s := ab.Special(d.Equip.Weapon)
-		if (s != nil) != (d.ID == "sharp_tooth_dagger") {
+		if want := specials[d.ID]; s == nil && want != "" || s != nil && s.ID != want {
 			t.Errorf("%s's special is %v", d.ID, s)
 		}
 		if len(d.Equip.Modifiers) > 0 {
@@ -56,6 +59,10 @@ func TestRepoAbilities(t *testing.T) {
 	if bleed.ID != "bleed" || bleed.Kind != ability.Bleed || bleed.Hits != 3 || bleed.EveryTicks != ticks(1000) ||
 		bleed.MaxHitPct != 25 || bleed.CooldownTicks != ticks(15000) {
 		t.Errorf("bleed %+v", bleed)
+	}
+	blast := ab.Special(c.Items.Get("raptors_eye_staff").Equip.Weapon)
+	if blast.Kind != ability.Blast || blast.TargetPct != 125 || blast.SplashPct != 50 || blast.RadiusM != 2 || blast.CooldownTicks != ticks(15000) {
+		t.Errorf("blast %+v", blast)
 	}
 	if ab.Special(nil) != nil {
 		t.Error("bare hands have a special")

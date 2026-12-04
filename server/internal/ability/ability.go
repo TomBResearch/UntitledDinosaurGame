@@ -36,6 +36,9 @@ const (
 	Knockback
 	// Bind is a cast at once that roots the creature where it is, hit or miss (key 2, voodoo).
 	Bind
+	// Blast is a special: an attack at once that hits harder, and splashes every other creature near
+	// the target (key 4).
+	Blast
 )
 
 // Ability is one ability, with its times in ticks.
@@ -67,6 +70,10 @@ type Ability struct {
 	Hits       int
 	EveryTicks uint32
 	MaxHitPct  int
+	// Blast: the target takes TargetPct% of a normal hit's damage, and every other creature within
+	// RadiusM (metres, 3D) of it SplashPct%, each rolled like a normal attack.
+	TargetPct, SplashPct int
+	RadiusM              float64
 }
 
 // Keys is how many ability keys there are.
@@ -116,6 +123,11 @@ type AbilityFile struct {
 	Bind *struct {
 		DurationMs int `json:"duration_ms"`
 	} `json:"bind,omitempty"`
+	Blast *struct {
+		TargetPct int     `json:"target_pct"`
+		SplashPct int     `json:"splash_pct"`
+		RadiusM   float64 `json:"radius_m"`
+	} `json:"blast,omitempty"`
 }
 
 // Catalog is every ability.
@@ -157,6 +169,8 @@ const (
 	MaxDashM          = 20
 	MaxLeapM          = 30
 	MaxKnockbackM     = 10
+	MaxBlastPct       = 500
+	MaxBlastRadiusM   = 10
 	MaxEffectMs       = 30_000
 	MaxBleedHits      = 20
 	MinBleedEveryMs   = 250
@@ -170,10 +184,11 @@ var classIDs = [item.NumClasses]string{"melee", "ranged", "voodoo"}
 
 // stats says which modifier stats apply to which kinds. cooldown_pct applies to them all.
 var stats = map[string][]Kind{
-	"cooldown_pct": {Dash, Leap, Brace, Bleed, Knockback, Bind},
+	"cooldown_pct": {Dash, Leap, Brace, Bleed, Knockback, Bind, Blast},
 	"distance_pct": {Dash, Leap, Knockback},
 	"duration_pct": {Brace, Bind},
-	"damage_pct":   {Bleed},
+	"damage_pct":   {Bleed, Blast},
+	"radius_pct":   {Blast},
 }
 
 // NewCatalog checks data/abilities.json, and every item's special and modifiers against it, and
@@ -272,8 +287,19 @@ func NewCatalog(f File, items *item.Catalog, tickHz int, meleeRange float64) (*C
 			a.Kind = Bind
 			a.DurationTicks = ms(af.ID, "bind.duration_ms", b.DurationMs, MinMoveMs, MaxEffectMs)
 		}
+		if b := af.Blast; b != nil {
+			blocks++
+			a.Kind = Blast
+			if b.TargetPct < 1 || b.TargetPct > MaxBlastPct || b.SplashPct < 1 || b.SplashPct > MaxBlastPct {
+				bad("%q: blast.target_pct and blast.splash_pct must be 1..%d, got %d and %d", af.ID, MaxBlastPct, b.TargetPct, b.SplashPct)
+			}
+			if !(b.RadiusM >= 0.5 && b.RadiusM <= MaxBlastRadiusM) {
+				bad("%q: blast.radius_m must be 0.5..%d, got %v", af.ID, MaxBlastRadiusM, b.RadiusM)
+			}
+			a.TargetPct, a.SplashPct, a.RadiusM = b.TargetPct, b.SplashPct, b.RadiusM
+		}
 		if blocks != 1 {
-			bad("%q needs exactly one of dash, leap, brace, bleed, knockback and bind", af.ID)
+			bad("%q needs exactly one of dash, leap, brace, bleed, knockback, bind and blast", af.ID)
 			continue
 		}
 		c.place(a, af, bad)
@@ -291,7 +317,7 @@ func NewCatalog(f File, items *item.Catalog, tickHz int, meleeRange float64) (*C
 
 // place checks an ability's key against its kind, and files it.
 func (c *Catalog) place(a *Ability, af AbilityFile, bad func(string, ...any)) {
-	wantKey := map[Kind]int{Dash: 1, Leap: 2, Brace: 3, Bleed: 4, Knockback: 2, Bind: 2}[a.Kind]
+	wantKey := map[Kind]int{Dash: 1, Leap: 2, Brace: 3, Bleed: 4, Knockback: 2, Bind: 2, Blast: 4}[a.Kind]
 	if a.Key != wantKey {
 		bad("%q: a %s goes on key %d, not %d", a.ID, a.Kind, wantKey, a.Key)
 		return
@@ -370,6 +396,8 @@ func (k Kind) String() string {
 		return "knockback"
 	case Bind:
 		return "bind"
+	case Blast:
+		return "blast"
 	}
 	return fmt.Sprintf("Kind(%d)", uint8(k))
 }

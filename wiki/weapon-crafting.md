@@ -1,12 +1,12 @@
 ---
 title: Weapon-Crafting
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Weapon-Crafting
 
-Turn logs, bones and stone into spears, clubs, daggers, slingshots and shot at a knapping stone. Weapon-Crafting is a [processing skill](skills.md#processing): it goes from level 1 to [level 100](levels-and-xp.md). Voodoo staffs come later.
+Turn logs, bones and stone into spears, clubs, daggers, slingshots, shot and staffs at a knapping stone. Weapon-Crafting is a [processing skill](skills.md#processing): it goes from level 1 to [level 100](levels-and-xp.md).
 
 ## How to make a weapon
 
@@ -42,6 +42,7 @@ Making a weapon never fails: if you have the level and the materials, you get th
 | Hornbeam slingshot | 2 × Hornbeam logs | 32 | 115 |
 | Hornbeam staff | 3 × Hornbeam logs | 34 | 170 |
 | Granite club | Hornbeam logs, Granite | 35 | 105 |
+| Raptor's eye staff | Raptor's eye, 3 × Hornbeam logs | 36 | 185 |
 | Basalt spear | 2 × Ginkgo logs, Basalt | 40 | 165 |
 | 15 × Basalt shot | Basalt | 40 | 75 |
 | Ginkgo slingshot | 2 × Ginkgo logs | 42 | 155 |
@@ -116,6 +117,7 @@ Staffs are made from three logs of one wood. You need a [Voodoo](voodoo.md) leve
 | Hardwood staff | 2.4 s | 8 m | +14 voodoo accuracy, +8 voodoo strength | Bone charm stone | Voodoo 10 |
 | Pine staff | 2.4 s | 8 m | +20 voodoo accuracy, +13 voodoo strength | Shell charm stone | Voodoo 20 |
 | Hornbeam staff | 2.4 s | 8 m | +27 voodoo accuracy, +18 voodoo strength | Shell charm stone | Voodoo 30 |
+| Raptor's eye staff | 2.4 s | 8 m | +31 voodoo accuracy, +21 voodoo strength | Shell charm stone | Voodoo 36 |
 | Ginkgo staff | 2.4 s | 8 m | +34 voodoo accuracy, +23 voodoo strength | Tooth charm stone | Voodoo 40 |
 | Redwood staff | 2.4 s | 8 m | +43 voodoo accuracy, +29 voodoo strength | Tooth charm stone | Voodoo 50 |
 <!-- /staff-table -->

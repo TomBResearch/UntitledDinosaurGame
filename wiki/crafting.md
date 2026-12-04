@@ -1,7 +1,7 @@
 ---
 title: Crafting
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Crafting

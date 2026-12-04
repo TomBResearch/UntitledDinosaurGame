@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x8a70d4d7
+const PROTOCOL_HASH: int = 0xf4c71520
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -299,6 +299,7 @@ const MSG_GROUND_SHAPE: int = 143
 const MSG_PROJECTILE: int = 150
 const MSG_RANGED_MESSAGE: int = 151
 const MSG_ROOTED: int = 160
+const MSG_BLAST: int = 161
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -718,6 +719,8 @@ static func new_message(id: int) -> Message:
 			return RangedMessage.new()
 		MSG_ROOTED:
 			return Rooted.new()
+		MSG_BLAST:
+			return Blast.new()
 	return null
 
 
@@ -2933,3 +2936,34 @@ class Rooted extends Message:
 	func decode_body(r: Reader) -> void:
 		entity = r.u32()
 		until_tick = r.u32()
+
+
+## Someone in view used Blast (a weapon special, docs/design/combat.md) on target: the client draws a
+## burst radius centimetres across round it. The hits follow, one for the target and one for each
+## creature caught in it. Sent to everyone who can see the target.
+class Blast extends Message:
+	var source: int = 0
+	var target: int = 0
+	var radius: int = 0
+
+	func message_id() -> int:
+		return MSG_BLAST
+
+	func message_name() -> String:
+		return "blast"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 12
+
+	func encode_body(w: Writer) -> void:
+		w.u32(source)
+		w.u32(target)
+		w.u16(radius)
+
+	func decode_body(r: Reader) -> void:
+		source = r.u32()
+		target = r.u32()
+		radius = r.u16()

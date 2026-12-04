@@ -8,15 +8,15 @@ Every skill goes from level 1 to **100** ([progression.md](progression.md)). The
 |---|---|---|---|
 | Combat | **Strength** (`strength`) | Melee attacks | Melee accuracy and damage. Unlocks melee weapons. |
 | Combat | **Ranged** (`ranged`) | Slingshots firing shot (M5); throwing spears and bolas later | Ranged accuracy and damage. Unlocks slingshots and better shot ([combat.md](combat.md#ranged-owner-2026-12-03)). |
-| Combat | **Voodoo** (`voodoo`) | Casting with staffs and totems | Magic accuracy and damage, plus utility spells. Unlocks staffs. |
+| Combat | **Voodoo** (`voodoo`) | Staffs casting charm stones (M5); totems later | Voodoo accuracy and damage, and key 2's Bind. Unlocks staffs and better charm stones ([combat.md](combat.md#voodoo-owner-2026-12-03)). |
 | Combat | **Defence** (`defence`) | Any combat, in the Defend stance ([combat.md](combat.md)) | Reduces enemy hit chance. Unlocks armour. |
 | Combat | **Hitpoints** (`hitpoints`) | A third on top of all combat XP. Starts at level 10. | Raises your maximum HP (10 per level) |
 | Gathering | **Digging** (`digging`) | Dig sites | Fossils, teeth, bones, relics |
 | Gathering | **Lumberjacking** (`lumberjacking`) | Trees | Logs (crafting, weapons, fires) |
 | Gathering | **Excavating** (`excavating`) | Rocks and ore | Flint, stone, obsidian and other minerals |
 | Gathering | **Angling** (`angling`) | Fishing spots | Raw fish (cooking) |
-| Processing | **Crafting** (`crafting`) | Making things at workbenches | Gathering tools, hide armour and shell jewellery (M4); clothing and better armour and jewellery later |
-| Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at knapping stones | Clubs, spears and daggers (M4); slingshots and shot (M5); voodoo staffs later |
+| Processing | **Crafting** (`crafting`) | Making things at workbenches | Gathering tools, hide armour and shell jewellery (M4); charm stones (M5); clothing and better armour and jewellery later |
+| Processing | **Weapon-Crafting** (`weaponcrafting`) | Making things at knapping stones | Clubs, spears and daggers (M4); slingshots, shot and staffs (M5) |
 | Processing | **Herbology** (`herbology`) | Gathering herbs and brewing | Potions: boosts, cures, utility |
 | Processing | **Cooking** (`cooking`) | Fires and cooking spots | Food, which is how you heal |
 | Other | **Hunting** (`hunting`) | Tasks from Hunt Masters ([below](#hunting)) | Some creatures can only be hunted at a high enough Hunting level, and special rewards |
@@ -137,6 +137,13 @@ Built in M5's Ranged task and approved by the owner on 2026-12-03 ([combat.md](c
 - **Shot:** one per rock, **1 rock makes 15**: Stone (1), Flint (20), Granite (30), Basalt (40) and Obsidian (50). Firing it needs Ranged at its rock's tier.
 - The Weapon-Crafting wiki page has generated slingshot and shot tables, and so does the Ranged page.
 
+### Staffs in M5
+
+Built in M5's Voodoo task and approved by the owner on 2026-12-03 ([combat.md](combat.md#voodoo-owner-2026-12-03) has the numbers). At the Knapping stone, with the same 3 s actions that never fail:
+- **Staffs:** one per wood, from **3 logs** of it: Fern (1), Hardwood (14), Pine (24), Hornbeam (34), Ginkgo (44) and Redwood (54), each 4 levels above its wood's tier so they don't share a level with a slingshot, spear or club. Wielding one needs Voodoo at its wood's tier (Fern needs nothing).
+- **The Raptor's eye staff** (Weapon-Crafting 36, 185 XP) takes a Raptor's eye and 3 hornbeam logs. It's the first recipe with a rare drop as an input.
+- The Weapon-Crafting wiki page has a generated staff table, and so does the Voodoo page.
+
 ## Herbology in M4
 
 Built in the M4 task "Herbology", accepted as proposed by the owner on 2026-12-03. The full design is in [herbology.md](herbology.md).
@@ -234,6 +241,10 @@ The jewellery also takes some shells, the money, out of the game.
 - A new character gets a Stone axe, a Stone pick and a Stone shovel, and the Wooden fishing spear as top-up 2.
 - Characters made earlier keep theirs, renamed. The old ids (`flint_axe`, `antler_pick`, `bone_shovel`, `bone_fishing_spear`) move to the new ones when a save is loaded, and the freed ids are the new Bone and Flint tools ([ADR 0021](../decisions/0021-item-renames-on-load.md), [world-server.md](../architecture/world-server.md#item-renames)).
 - Nobody gains or loses a tool, and nobody who already had the fishing spear gets a second.
+
+### Charm stones in M5
+
+Built in M5's Voodoo task and approved by the owner on 2026-12-03 ([combat.md](combat.md#voodoo-owner-2026-12-03)). At the Workbench, 1 Stone and 1 secondary make **20** charm stones: bone (Bones, Crafting 1, 10 XP), shell (Shells, 15, 25 XP) and tooth (Small tooth, 30, 50 XP). Casting them needs Voodoo 15 and 30 for shell and tooth. The Workbench now has 35 recipes, so the make-X box's list was raised from 32 to 64 (`make_menu.recipes`, `recipe.MaxPerStation`). The Crafting wiki page has a generated charm stone table.
 
 ## Hunting
 

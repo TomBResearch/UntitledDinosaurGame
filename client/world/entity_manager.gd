@@ -45,6 +45,7 @@ func attach(client: NetClient) -> void:
 	net.respawned.connect(_on_respawned)
 	net.combat_level_changed.connect(_on_combat_level)
 	net.projectile.connect(_on_projectile)
+	net.blast.connect(_on_blast)
 
 
 ## Removes every view (on welcome and on disconnect).
@@ -221,13 +222,22 @@ func _on_hit(m: Proto.Hit) -> void:
 		beast.lunge()
 
 
-## A shot fired: it flies from the shooter to the target. The hit follows in its own message.
+## A shot fired or charm stone cast: it flies from the attacker to the target. The hit follows in its
+## own message.
 func _on_projectile(m: Proto.Projectile) -> void:
 	var from := _node_of(m.source)
 	var to := _node_of(m.target)
 	if from == null or to == null:
 		return
-	add_child(ShotView.make(from, to))
+	add_child(ShotView.make(from, to, m.item_id))
+
+
+## A Blast: a burst round the target, out to its radius. The hits follow in their own messages.
+func _on_blast(m: Proto.Blast) -> void:
+	var at := _node_of(m.target)
+	if at == null:
+		return
+	add_child(BlastView.make(at.global_position, m.radius / 100.0))
 
 
 ## The view of a player or creature in view, or null.

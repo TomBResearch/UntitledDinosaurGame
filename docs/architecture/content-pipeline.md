@@ -86,7 +86,7 @@ Flat colours, no textures. The navmesh is one connected piece. `client/regions/t
 }
 ```
 
-A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash, or `ranged`; `attack_speed_ms`; and for a ranged weapon `range_m`, 2–20, and `ammo_tier`, the best ammo it fires), and anything worn can have `bonuses` (`accuracy`, `strength` and `defence`, each by class: `melee`, `ranged`, `voodoo`; zeros left out):
+A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash, or `ranged` (a slingshot) or `voodoo` (a staff); `attack_speed_ms`; and for a ranged or voodoo weapon `range_m`, 2–20, and `ammo_tier`, the best ammo of its class it fires), and anything worn can have `bonuses` (`accuracy`, `strength` and `defence`, each by class: `melee`, `ranged`, `voodoo`; zeros left out):
 
 ```json
 "equip": {
@@ -96,13 +96,13 @@ A weapon adds a `weapon` block to `equip` (`style`: crush, stab or slash, or `ra
 }
 ```
 
-A weapon's `weapon.special` names its key-4 ability in `data/abilities.json` (only the Sharp-tooth dagger has one), and anything worn can have `modifiers`, each `{ "ability": "dash", "stat": "distance_pct", "value": 100 }` (no item has one yet). The abilities themselves, and the shortest ground-shape warning, are `data/abilities.json`, which the client also gets for the names and descriptions ([world-server.md](world-server.md#abilities)).
+A weapon's `weapon.special` names its key-4 ability in `data/abilities.json` (the Sharp-tooth dagger's `bleed` and the Raptor's eye staff's `blast`), and anything worn can have `modifiers`, each `{ "ability": "dash", "stat": "distance_pct", "value": 100 }` (no item has one yet). The abilities themselves, and the shortest ground-shape warning, are `data/abilities.json`, which the client also gets for the names and descriptions ([world-server.md](world-server.md#abilities)).
 
-Ammo has an `ammo` block (`tier`: 1 stone shot, 2 flint, 3 granite, 4 basalt, 5 obsidian), is stackable and is worn in the `ammo` slot; only ammo goes there. `dataval` checks every ranged weapon has some ammo it can fire:
+Ammo has an `ammo` block (`class`: `ranged` for shot, `voodoo` for charm stones; `tier`: shot 1 stone to 5 obsidian, charm stones 1 bone, 2 shell, 3 tooth), is stackable and is worn in the `ammo` slot; only ammo goes there. A weapon fires only ammo of its own class. `dataval` checks every ranged and voodoo weapon has some ammo it can fire:
 
 ```json
 "equip": { "slot": "ammo", "requirements": { "ranged": 20 }, "bonuses": { "strength": { "ranged": 17 } } },
-"ammo": { "tier": 2 }
+"ammo": { "class": "ranged", "tier": 2 }
 ```
 
 `start.top_ups` lists later additions to the starting kit by version ([world-server.md](world-server.md#starting-kit-top-ups)). `renames` moves saved items to new ids, by version ([world-server.md](world-server.md#item-renames), [ADR 0021](../decisions/0021-item-renames-on-load.md)): to rename an item, change its id, add a new version mapping the old id to the new one, and update anything else that names it (recipes, drops, the kit).

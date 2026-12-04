@@ -292,6 +292,7 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 		_chat.add_notice(ChatLog.rare_drop_text(m.item_id, m.qty, ItemCatalog.shared())))
 	net.abilities.connect(ability_bar.set_keys)
 	net.ability_used.connect(_on_ability_used)
+	net.rooted.connect(_on_rooted)
 	net.ability_message.connect(func(m: Proto.AbilityMessage) -> void: _chat.add_system(ChatLog.ability_text(m.note)))
 	ground_shapes.attach(net)
 	_chat.submitted.connect(_on_chat_submitted)
@@ -697,6 +698,15 @@ func _on_ability_used(m: Proto.AbilityUsed) -> void:
 	v.show_ability(m.ability, (float(m.until_tick + 1) - _now_tick()) / hz)
 	if m.entity == net.entity_id and (m.ability == "dash" or m.ability == "leap"):
 		_marker.clear()
+
+
+## A creature in view was bound: a ring at its feet until it's free.
+func _on_rooted(m: Proto.Rooted) -> void:
+	var c := _entities.creature_view(m.entity)
+	if c == null:
+		return
+	var hz := maxi(ability_bar.tick_hz, 1)
+	c.show_root((float(m.until_tick + 1) - _now_tick()) / hz)
 
 
 ## What a left click on p does now (after Use on an item, it uses that item on p).

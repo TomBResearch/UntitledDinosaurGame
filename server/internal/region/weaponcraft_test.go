@@ -103,7 +103,7 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			switch {
 			case gathered && l > rc.Level:
 				t.Errorf("%s (level %d) needs %s, gathered from level %d", rc.ID, rc.Level, in.Def.ID, l)
-			case !gathered && !dropped[in.Def]:
+			case !gathered && !dropped[in.Def] && in.Def.ID != "raptors_eye": // the Raptor matriarch's rare drop: her task adds it
 				t.Errorf("%s needs %s, which nothing gives", rc.ID, in.Def.ID)
 			case !in.Def.Has(item.OptionUse):
 				t.Errorf("%s can't be used on the knapping stone (no use option)", in.Def.ID)
@@ -131,6 +131,15 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			// Staffs (M5, the owner): 3 logs of one wood, wielded with Voodoo 10 levels under the
 			// level they're made at (Fern: none).
 			skill = "voodoo"
+			if out.ID == "raptors_eye_staff" {
+				// The owner's (2026-12-03): the eye and 3 hornbeam logs at 36, wielded at Voodoo 36,
+				// with Blast; between the Hornbeam and Ginkgo staffs.
+				if len(rc.Inputs) != 2 || rc.Level != 36 || out.Equip.Weapon.Special != "blast" ||
+					len(out.Equip.Requirements) != 1 || out.Equip.Requirements[0] != (item.Requirement{Skill: "voodoo", Level: 36}) {
+					t.Errorf("the Raptor's eye staff: %+v, made at %d from %v", out.Equip, rc.Level, rc.Inputs)
+				}
+				continue
+			}
 			staffs++
 			if len(rc.Inputs) != 1 || rc.Inputs[0].Qty != 3 {
 				t.Errorf("%s: want 3 logs of one wood", rc.ID)
@@ -146,8 +155,8 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			}
 		}
 	}
-	if made != 13+6+5+6 || slingshots != 6 || shot != 5 || staffs != 6 {
-		t.Errorf("%d Weapon-Crafting recipes (%d slingshots, %d shot, %d staffs), want the owner's 13 melee weapons, 6 slingshots, 5 shot and 6 staffs",
+	if made != 13+6+5+6+1 || slingshots != 6 || shot != 5 || staffs != 6 {
+		t.Errorf("%d Weapon-Crafting recipes (%d slingshots, %d shot, %d staffs), want the owner's 13 melee weapons, 6 slingshots, 5 shot, 6 staffs and the Raptor's eye staff",
 			made, slingshots, shot, staffs)
 	}
 }

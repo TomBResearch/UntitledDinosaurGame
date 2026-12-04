@@ -1,7 +1,7 @@
 ---
 title: Ranged
 status: draft
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Ranged
@@ -21,6 +21,10 @@ Every character has a **Fern slingshot** and **50 stone shot**. Characters made 
 - A slingshot reaches **10 metres**: much further than a club or spear, so you get a few shots in before a creature reaches you.
 - You need a clear line to the target. If a wall or rock is in the way, you walk until you can see it.
 - Creatures still chase you and fight back up close. Running away doesn't help your aim: you stop to shoot.
+
+## Knockback shot (key 2)
+
+With a slingshot in your hands, ability key 2 is the **Knockback shot**: you fire at once at the creature under your mouse (or the one you're attacking) and knock it **3 metres** straight back from you, whether the shot hits or misses. It uses one shot and has a 12 second cooldown. See [Abilities](abilities.md#key-2-by-weapon).
 
 ## Shot
 

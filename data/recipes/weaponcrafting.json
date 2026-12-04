@@ -184,6 +184,15 @@
       "outputs": [{ "item": "granite_club", "qty": 1 }]
     },
     {
+      "id": "raptors_eye_staff",
+      "station": "knapping_stone",
+      "level": 36,
+      "xp": 185,
+      "action_ms": 3000,
+      "inputs": [{ "item": "raptors_eye", "qty": 1 }, { "item": "hornbeam_logs", "qty": 3 }],
+      "outputs": [{ "item": "raptors_eye_staff", "qty": 1 }]
+    },
+    {
       "id": "basalt_spear",
       "station": "knapping_stone",
       "level": 40,

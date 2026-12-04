@@ -155,12 +155,14 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `auto_retaliate_changed` **(M3)** | whether your auto-retaliate is on. Straight after `welcome` (after `stance_changed`), and after `set_auto_retaliate`. |
 | `combat_level` **(M3)** | a player, their new combat level. To everyone who can see them. |
 | `combat_message` **(M3)** | why your attack didn't start or stopped: `cant_reach`, `already_dead`. Only to you. |
-| `projectile` **(M5)** | source, target, the ammo's item id: a ranged attack fired one shot (the client draws it flying). To everyone who can see the shooter, before the `hit`. |
-| `ranged_message` **(M5)** | why your ranged attack didn't start or stopped: `no_ammo`, or `ammo_too_strong` with the ammo's id (too good for your slingshot). Only to you. |
+| `projectile` **(M5)** | source, target, the ammo's item id: a ranged or Voodoo attack fired one shot or cast one charm stone (the client draws it flying). To everyone who can see the shooter, before the `hit`. |
+| `ranged_message` **(M5)** | why your ranged or Voodoo attack didn't start or stopped: `no_ammo`, `wrong_ammo` (shot in a staff, charm stones in a slingshot) or `ammo_too_strong` (too good for your weapon), with the ammo's id. Only to you. |
 | `kit_added` **(M3)** | the item ids a [starting-kit top-up](world-server.md#starting-kit-top-ups) just put in your inventory. Only to you, after your items when you join. |
 | `abilities` **(M5)** | each key 1–4: the ability on it (empty for none), the tick it's ready, its cooldown in ticks, and whether it's armed (key 4). Only to you: after joining, when your equipment changes, and after each use. |
 | `ability_used` **(M5)** | entity, ability id, the tick its effect ends. To everyone who can see it (the client draws a ring). |
-| `ability_message` **(M5)** | why an ability was refused: `cooling_down`, `none`, `no_target`, `too_far`, `too_close`, `blocked`. Only to you. |
+| `ability_message` **(M5)** | why an ability was refused: `cooling_down`, `none`, `no_target`, `too_far`, `too_close`, `blocked`, `busy`. Only to you. |
+| `rooted` **(M5)** | entity, the last tick it's rooted: Bind held a creature in place. To everyone who can see it (the client draws a ring at its feet). |
+| `blast` **(M5)** | source, target, radius (cm): a Blast went off round the target. To everyone who can see the target (the client draws a burst out to the radius), before the hits. |
 | `ground_shape` **(M5)** | id, kind (circle, cone, line, ring), origin, facing (centidegrees from +X towards +Z), radius, inner radius, angle, length and width (cm), the tick it lands. To everyone who can see the caster, when it's cast ([world-server.md](world-server.md#ground-shapes)). |
 | `ground_item` **(M2)** | entity id, item id, quantity, position: an item on the ground came into view. Only its owner gets it. `entity_leave` removes it (picked up, disappeared, or out of view). |
 | `inventory_changed` / `equipment_changed` **(M2)** | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |
@@ -173,7 +175,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `node_state` **(M2)** | a resource node, and whether it's used up. Sent to everyone who can see it when it changes, and straight after its `entity_enter` if it's used up then. |
 | `gather_started` / `gather_stopped` **(M2)** | the player, and the node they're gathering from. Sent to everyone who can see them (the client plays the gathering animation), and after a gathering player's `entity_enter`. |
 | `gather_message` **(M2)** | why your gathering didn't start or stopped: `inventory_full`, `depleted`, `level_too_low` and `tool_level` (with the skill and level), `no_tool`, `tool_tier`, `cant_reach`, with the node type and the tool for the wording. Only to you. |
-| `make_menu` **(M3)** | the station, and the recipe ids you have the inputs for there. Only to you; the client shows the make-X dialogue. |
+| `make_menu` **(M3)** | the station, and the recipe ids you have the inputs for there (at most 64). Only to you; the client shows the make-X dialogue. |
 | `make_started` / `make_stopped` **(M3)** | the player (and the station and recipe). Sent to everyone who can see them, and after a cooking player's `entity_enter`. |
 | `make_message` **(M3)** | how an action went (`made`, `failed`: burnt) or why making didn't start or stopped (`nothing_to_make`, `level_too_low` with the skill and level, `inventory_full`, `cant_reach`), with the recipe for the wording. Only to you. |
 | `ate` **(M3)** | the item you ate and the HP it healed. Only to you. |

@@ -205,7 +205,10 @@ func (r *Region) attackSkill(class item.Class) int {
 
 // swing is one attack by a on t, which is in range. A ranged or voodoo attack first fires one ammo
 // (loose); with none to fire, a stops attacking instead. It reports whether a attacked.
-func (r *Region) swing(a, t *entity) bool {
+func (r *Region) swing(a, t *entity) bool { return r.swingPct(a, t, 100) }
+
+// swingPct is swing doing pct% of the damage rolled (a special).
+func (r *Region) swingPct(a, t *entity, pct int) bool {
 	st := r.attackOf(a)
 	var shot item.Stack
 	if st.firesAmmo {
@@ -215,6 +218,19 @@ func (r *Region) swing(a, t *entity) bool {
 		}
 	}
 	a.nextSwing = r.tick + st.ticks
+	r.Stats.Swings++
+	tpos := t.pos
+	r.strike(a, t, st, pct)
+	if st.firesAmmo {
+		r.landShot(a, tpos, shot)
+	}
+	return true
+}
+
+// strike rolls one attack by a on t with st, as a swing does, and deals pct% of the damage rolled
+// (rounded): a hit chance from a's accuracy against t's defence for the style's class, then damage
+// from 0 to the max hit.
+func (r *Region) strike(a, t *entity, st attackStats, pct int) {
 	defLevel, defBonus := r.defenceOf(t, st.style.Class())
 	rules := r.cfg.Combat
 	chance := combat.HitChance(rules.Roll(st.level, st.accuracy), rules.Roll(defLevel, defBonus))
@@ -222,15 +238,12 @@ func (r *Region) swing(a, t *entity) bool {
 	if r.rng.Float64() < chance {
 		dmg = r.rng.IntN(st.maxHit + 1)
 	}
-	r.Stats.Swings++
+	if pct != 100 {
+		dmg = (dmg*pct + 50) / 100
+	}
 	r.inCombat(a)
 	r.inCombat(t)
-	tpos := t.pos
 	r.damage(t, a, dmg)
-	if st.firesAmmo {
-		r.landShot(a, tpos, shot)
-	}
-	return true
 }
 
 // inCombat notes that e just attacked or was attacked: a player's HP regeneration waits until

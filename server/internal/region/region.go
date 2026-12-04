@@ -308,8 +308,8 @@ type Stats struct {
 	// pile or added to one), and attacks refused for having no ammo, ammo too good for the weapon, or
 	// ammo for the other kind of weapon.
 	ShotsFired, ShotsRecovered, NoAmmo, AmmoTooStrong, WrongAmmo uint64
-	// Key 2: creatures knocked back (that moved) and bound.
-	KnockedBack, Bound uint64
+	// Key 2: creatures knocked back (that moved) and bound. Key 4: creatures splashed by a blast.
+	KnockedBack, Bound, BlastSplashes uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -399,6 +399,7 @@ type Region struct {
 	mProjectile   proto.Projectile
 	mRangedMsg    proto.RangedMessage
 	mRooted       proto.Rooted
+	mBlast        proto.Blast
 	mKit          proto.KitAdded
 	mRareDrop     proto.RareDrop
 	mRetaliate    proto.AutoRetaliateChanged
@@ -407,7 +408,8 @@ type Region struct {
 	mAbilityMsg   proto.AbilityMessage
 	mShape        proto.GroundShape
 
-	drops []drops.Drop // a dying creature's drops, reused
+	drops    []drops.Drop // a dying creature's drops, reused
+	blastBuf []EntityID   // the creatures a blast splashes, reused
 
 	chatRunes []rune // the chat line being cleaned
 	chatBytes []byte // the filter's scratch buffer
