@@ -837,3 +837,9 @@ message ranged_message = 151 server {
   # For ammo_too_strong: the ammo worn. Empty otherwise.
   item_id: string<48>
 }
+
+# A boss called for help (docs/design/combat.md): the client says so in the chat box. Sent to everyone
+# who can see it. The creatures it called appear just after (entity_enter).
+message creature_call = 170 server {
+  entity: u32
+}

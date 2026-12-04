@@ -237,6 +237,11 @@ static func rare_drop_text(id: String, qty: int, catalog: ItemCatalog) -> String
 	return "Rare drop: %s!" % item
 
 
+## A boss called for help: "The Raptor matriarch calls for help!"
+static func creature_call_text(id: String, catalog: CreatureCatalog) -> String:
+	return "The %s calls for help!" % catalog.name_of(id)
+
+
 ## New starting gear: "You've been given some new starting gear: Bone club."
 static func kit_added_text(ids: Array[String], catalog: ItemCatalog) -> String:
 	var names := PackedStringArray()

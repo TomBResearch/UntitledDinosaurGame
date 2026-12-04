@@ -51,12 +51,17 @@ type CreatureFile struct {
 	// LeashM: chasing someone, it gives up once it's this far from its spawn point, walks home and
 	// heals fully.
 	LeashM float64 `json:"leash_m"`
+	// AggressiveM: above 0, it attacks any player who comes this close (3D) while it isn't fighting
+	// or going home. 0 (or left out): passive, it only fights back.
+	AggressiveM float64 `json:"aggressive_m,omitempty"`
 	// RespawnMs: how long after dying it comes back. A spawn marker can set its own.
 	RespawnMs int `json:"respawn_ms"`
 	// XPPct scales the combat XP for damage done to it: 100 is the normal rate.
 	XPPct int `json:"xp_pct"`
 	// Drops is the id of its drop table in data/drops/, or "" if it drops nothing.
 	Drops string `json:"drops,omitempty"`
+	// Boss gives it ground attacks and a call for help (boss.go). Left out for ordinary creatures.
+	Boss *BossFile `json:"boss,omitempty"`
 	// Model is how the client draws it. The server only checks it.
 	Model CreatureModelFile `json:"model"`
 }
@@ -84,8 +89,12 @@ type Creature struct {
 	WanderRadius                   float64
 	WanderMinTicks, WanderMaxTicks uint32
 	Leash                          float64
-	RespawnTicks                   uint32
-	XPPct                          int
+	// Aggro is how close a player must come for it to attack them unprovoked (0: passive).
+	Aggro float64
+	// Boss is its ground attacks and call (nil: an ordinary creature).
+	Boss         *Boss
+	RespawnTicks uint32
+	XPPct        int
 	// Drops is its drop table (nil: it drops nothing).
 	Drops *drops.Table
 	// Level is its combat level, worked out like a player's: attack + defence + Hitpoints level
@@ -144,7 +153,7 @@ func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, tables *drops.Catal
 			ID: f.ID, Name: f.Name, MaxHP: int32(f.Hitpoints),
 			AttackLevel: f.Attack.Level, Accuracy: f.Attack.Accuracy, MaxHit: f.Attack.MaxHit,
 			DefenceLevel: f.Defence.Level, Defence: [item.NumClasses]int{f.Defence.Melee, f.Defence.Ranged, f.Defence.Voodoo},
-			WanderRadius: f.Wander.RadiusM, Leash: f.LeashM, XPPct: f.XPPct,
+			WanderRadius: f.Wander.RadiusM, Leash: f.LeashM, Aggro: f.AggressiveM, XPPct: f.XPPct,
 		}
 		if f.Hitpoints < 1 || f.Hitpoints > MaxCreatureHP {
 			bad("hitpoints must be 1..%d, got %d", MaxCreatureHP, f.Hitpoints)
@@ -188,6 +197,12 @@ func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, tables *drops.Catal
 		if !(f.LeashM > f.Wander.RadiusM && f.LeashM <= 100) {
 			bad("leash_m must be more than wander.radius_m and at most 100, got %v", f.LeashM)
 		}
+		if !(f.AggressiveM >= 0 && f.AggressiveM < f.LeashM) {
+			bad("aggressive_m must be 0 or more and less than leash_m, got %v", f.AggressiveM)
+		}
+		if f.Boss != nil {
+			cr.Boss = newBoss(f.Boss, r, bad)
+		}
 		if f.RespawnMs < 1000 || f.RespawnMs > 3_600_000 {
 			bad("respawn_ms must be 1000..3600000, got %d", f.RespawnMs)
 		}
@@ -219,6 +234,7 @@ func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, tables *drops.Catal
 		c.all = append(c.all, cr)
 		c.byID[cr.ID] = cr
 	}
+	problems = append(problems, c.resolveCalls(files)...)
 	return c, problems
 }
 

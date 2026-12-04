@@ -135,6 +135,36 @@ Built in M5 (owner's answers, 2026-12-03). The numbers are in `data/abilities.js
 - These are positional, with no grid. Dash exists to get out of them: walking or dashing out before the land tick avoids the hit, and so does being mid-dash on that tick. Brace halves it.
 - Dev players can cast test shapes with `::shape` ([world-server.md](../architecture/world-server.md#dev-commands)). The Protoceratops stays unchanged.
 
+## The Raptor matriarch (owner, 2026-12-03)
+
+M5's mini-boss, the first creature with ground attacks. Proposed in the M5 matriarch task and approved by the owner as proposed, with two changes (the rare drop, and how she meets the Voodoo root and knockback). The numbers are in `data/creatures/raptor_matriarch.json` and `data/drops/raptor_matriarch.json`; the engine is in [world-server.md](../architecture/world-server.md#bosses). Sized for tier-10 to tier-20 gear (Strength 10–20 with a Hardwood-bone or Stone club, Defence 10–15 in hide armour, 150–220 HP, Coelacanths).
+
+| | |
+|---|---|
+| Combat level | **80**: attack 25 (accuracy +20), Defence 15 (+10 against every class), **400 HP** |
+| Bite | Slash, max hit 12, every 2.4 s |
+| Speed | Walks 2.5 m/s, runs 4.5 m/s |
+| Behaviour | **Aggressive** within 8 m; leash 18 m; wanders 4 m; respawns after **2 minutes** |
+| Lair | The top of the north-west plateau, centred at (-68, 12, -72), up the east ramp. A camp fire and respawn point at the top of the ramp (-42, 12, -58) are its entrance. |
+
+**Her attacks** are shown as ground shapes and do fixed damage (no accuracy roll: dodging is the defence; Brace halves it). She doesn't bite or walk while one is showing.
+
+| Attack | Shape | Warning | Damage | How often |
+|---|---|---|---|---|
+| Pounce | Circle, 2.5 m radius, where her target stands (within 12 m). She leaps and lands in the middle as it lands. | 1.0 s | 20 | Every 10 s, first 3 s into a fight. At or below 50% HP, twice in a row, 1.2 s apart. |
+| Tail sweep | Ring round her, from 1 m to 4.5 m (cast while her target is within 4.5 m) | 1.4 s | 30 | Every 15 s, first 7 s into a fight |
+
+- **The sweep's ring is 4.5 m, not the proposed 5.5 m** (the task's change after approval, reported to the owner): from melee range (up to 1.5 m) a 4 m dash only reached the 5.5 m edge, which counts as inside. At 4.5 m one dash from anywhere in the ring clears it.
+- **Walking** (4 m/s) can just get out of either in time; **Dash** always does, but its 8 s cooldown means the two sometimes overlap, so you walk out of one or Brace it.
+- **The call:** once a fight, when her HP first reaches 50% or below, she roars ("The Raptor matriarch calls for help!") and **two small raptors** appear beside her and attack her target. They have their normal stats and give XP, drop nothing, and disappear as soon as her fight ends (she dies, gives up and goes home, or her target dies or leaves). They never respawn.
+- **Giving up** (leashed, or her target gone) resets her: her attacks start again from their first times next fight, and once she's healed at home she can call again.
+- **The Voodoo root and knockback** (owner, 2026-12-03: she isn't immune) work on her like any creature. **What you see is what lands:** a shape already showing lands where it was drawn, even if a knockback moves her. A root stops her walking and pouncing; a pounce that comes due waits until the root ends, and she still bites and tail-sweeps where she stands.
+- **Drops:** 3 bones and 25–50 shells always, then one roll out of 100: Shells 40–80 (40), Small tooth 2–4 (30), Flint ×3 (15), Razor-sharp tooth (10), nothing (4), and the **Raptor's eye** (1). The eye is her only rare drop (announced and audited), a tradeable crafting material. The owner's change: it makes the **Raptor's Eye Staff** (Weapon-Crafting 36, from the eye and 3 Hornbeam logs; Voodoo 36 to wield; stats between the tier-30 and tier-40 staffs; a **Blast** special: 125% of a normal hit on the target and 50% on everything attackable within 2 m of it), which the Voodoo task builds. The proposed sickle-claw trophy and the "Raptor-hide sandals" (Dash distance doubled) are dropped.
+- **Death in her lair** wakes you at the ramp-top camp fire, the nearest respawn point.
+- **Look:** the raptor shape at 1.8× size, in dark rust `#7a4630`.
+
+With these, a tier-20 player who dodges everything beats her in about 2 minutes on one or two Coelacanths (the acceptance test); one who stands in her attacks takes 20 or 30 more each time.
+
 ## Death
 
 See [death.md](death.md). Death is safe.

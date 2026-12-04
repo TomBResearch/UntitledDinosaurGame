@@ -443,6 +443,8 @@ func samples() -> Array[Sample]:
 	var r_message := Proto.RangedMessage.new()
 	r_message.note = Proto.RangedNote.AMMO_TOO_STRONG
 	r_message.item_id = "obsidian_shot"
+	var call := Proto.CreatureCall.new()
+	call.entity = 70001
 
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
@@ -497,6 +499,7 @@ func samples() -> Array[Sample]:
 		Sample.new("ability_intents", [dash, leap]),
 		Sample.new("ability_events", [keys, used, a_msg, g_shape]),
 		Sample.new("ranged", [shot, r_message]),
+		Sample.new("creature_call", [call]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 
