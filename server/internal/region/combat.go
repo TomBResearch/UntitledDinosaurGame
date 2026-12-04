@@ -116,6 +116,9 @@ func (r *Region) pursue(e *entity) {
 	if e.moving && r.tick < e.lungeUntil {
 		return // a dash or leap in the air (ability.go)
 	}
+	if c := e.creature; c != nil && c.boss != nil && r.tick < c.boss.busyUntil {
+		return // a boss stands (or leaps) while its shape shows, and doesn't bite (boss.go)
+	}
 	reach, ranged := r.reach(e)
 	if e.pos.DistSq(t.pos) <= reach*reach && (!ranged || r.lineOfSight(e, t)) {
 		if e.moving {
@@ -307,10 +310,7 @@ func (r *Region) damage(t, src *entity, amount int) {
 		c.hurtBy(src.key, amount)
 		if t.target == 0 && t.hp > 0 {
 			// Passive creatures fight back when attacked.
-			c.returning = false
-			r.setTarget(t, src.id)
-			t.speed = c.def.RunSpeed
-			t.repathAt = navmesh.Vec3{X: math.Inf(1)}
+			r.engage(t, src.id)
 		}
 	}
 	if t.kind == proto.EntityKindPlayer && src != nil && t.hp > 0 && t.retaliate && t.idle() {
@@ -387,7 +387,7 @@ func (r *Region) die(e *entity) {
 	if c := e.creature; c != nil {
 		r.Stats.CreaturesKilled++
 		e.deadUntil = r.tick + r.cfg.Combat.CorpseTicks
-		if owner := c.topDamage(); owner != "" {
+		if owner := c.topDamage(); owner != "" && c.leader == 0 { // called creatures drop nothing
 			r.dropLoot(owner, e)
 		}
 		return

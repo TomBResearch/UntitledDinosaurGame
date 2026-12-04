@@ -27,7 +27,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `chunks/chunk_<x>_<z>.tscn` | 64 m terrain and props. The client streams these. *(Comes with the real chunk streaming, after the M0 spike ([ADR 0013](../decisions/0013-region-streaming-web-threads.md)); `test_greybox` is a single scene for now. Keep chunks light: one `MultiMeshInstance3D` per repeated prop mesh, shared meshes and materials in their own files.)* |
 | `region.tscn` | Authoring root: instances every chunk, plus the nodes below |
 | `NavigationRegion3D` (exactly one) | Baked navmesh. Agent radius 0.4 m, height 1.8 m, max climb 0.4 m, max slope 40°; cell size and height 0.2 m (the project's navigation map uses the same). Parse **static colliders** only. |
-| `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40) and its Protoceratops herd at (-16, -22). |
+| `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40), its Protoceratops herd at (-16, -22), and the Raptor matriarch's lair on the plateau at (-68, 12, -72), with its camp fire and `RespawnPoint` at the top of the ramp (-42, 12, -58). |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
 | `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. A fishing spot goes on the water just off the bank (about 0.8 m from the water's edge, at the water's height): players walk to the nearest bank and fish from within 2 m. |
 | `StationMarker` markers | A station: `station_id` from `data/stations.json`. Instance its scene from `client/regions/markers/` (`camp_fire.tscn`: stones, logs, a flame and a flickering light; `knapping_stone.tscn`: an anvil stone with a hammerstone and flakes; `brewing_pot.tscn`: a clay pot on three stones; `workbench.tscn`: a log bench with a hide, shells and a stone on it). Each has a click shape on the node click layer. Put them on the ground, under `Markers`, not under `NavigationRegion3D`: they don't block walking. Players walk to 1.2 m from one to use it. Exported as `stations` with their kind, each kind numbered in scene-tree order; `station_use` names one by its kind and that number. Put camp fires where players rest (respawn points are near them). A new kind of station is a `stations.json` entry, a `StationKind` value and a scene whose root is a `StationMarker`: no exporter or server change. |
@@ -196,6 +196,26 @@ A creature, `data/creatures/<id>.json` (one per file, named after its id; the fi
   "model": { "shape": "raptor", "colour": "#8a7a3f", "scale": 1.0 }
 }
 ```
+
+Two optional fields make a creature more than a wanderer: `aggressive_m` (above 0, it attacks any player who comes that close; under `leash_m`) and a `boss` block (the checks are in `server/internal/combat/boss.go`, the behaviour in [world-server.md](world-server.md#bosses)). The Raptor matriarch's, in short:
+
+```json
+"aggressive_m": 8,
+"boss": {
+  "attacks": [
+    { "id": "pounce", "at": "target", "leap": true, "range_m": 12,
+      "shape": { "kind": "circle", "radius_m": 2.5 },
+      "warn_ms": 1000, "damage": 20, "every_ms": 10000, "first_ms": 3000,
+      "repeat": { "below_hp_pct": 50, "times": 2, "gap_ms": 1200 } },
+    { "id": "tail_sweep", "at": "self", "range_m": 4.5,
+      "shape": { "kind": "ring", "inner_m": 1.0, "radius_m": 4.5 },
+      "warn_ms": 1400, "damage": 30, "every_ms": 15000, "first_ms": 7000 }
+  ],
+  "call": { "below_hp_pct": 50, "creature": "small_raptor", "count": 2 }
+}
+```
+
+Each attack: `at` is `target` (the shape goes where the target stands; `leap` makes the boss jump onto it, landing as it lands) or `self` (round the boss; a cone or line faces the target); it's only cast while the target is within `range_m`; `shape` is a ground shape's kind and sizes (`radius_m`, `inner_m`, `angle_deg`, `length_m`, `width_m`); `warn_ms` must be at least `abilities.json`'s `ground_shapes.min_warn_ms` (checked by `content`); `damage` is fixed; `every_ms` (longer than `warn_ms`) and `first_ms` time it from the start of a fight; `repeat` casts it `times` times in a row, `gap_ms` apart, at or below `below_hp_pct` of its HP. `call` brings `count` of an ordinary creature (not a boss), once a fight. Shapes are server-only, like the rest of a creature's stats.
 
 `model.shape` is one the client draws: `raptor` or `protoceratops` (`creatureShapes` in `server/internal/combat/creature.go`, `CreatureView._parts_of` on the client). `drops` names the creature's drop table in `data/drops/` (leave it out for a creature that drops nothing). The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
 

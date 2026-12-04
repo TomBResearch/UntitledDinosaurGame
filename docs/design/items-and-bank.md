@@ -46,6 +46,7 @@ A two-handed weapon takes both hands. Each slot's bonuses add up ([combat.md](co
 - **Rare drops** (1/100 or rarer) get an announcement in your chat ("Rare drop: Razor-sharp tooth!") and an audit row ([world-server.md](../architecture/world-server.md#drop-tables)). The wiki shows how often things drop in words (Always, Common, Uncommon, Rare), not exact chances (owner, 2026-12-02).
 - **The small raptor** (first guesses): bones always, then one roll out of 100: Shells 3–12 (40), Small tooth 1–2 (25), Flint (14), nothing (20), and the **Razor-sharp tooth** (1, the milestone's rare tooth). Accepted by the owner on 2026-12-02. The tooth is a trophy for now and a planned crafting input for M4's Weapon-Crafting (for example a tooth dagger); it has no data hooks yet.
 - **The Protoceratops** (owner, 2026-12-03): bones and a **Protoceratops hide** always, then one roll out of 100: Shells 2–8 (35), Small tooth (15), Flint (10), nothing (40). No rare drop. The hide is for Crafting's hide armour (M4) ([combat.md](combat.md#the-protoceratops-owner-2026-12-03)).
+- **The Raptor matriarch** (owner, 2026-12-03): 3 bones and 25–50 shells always, then one roll out of 100: Shells 40–80 (40), Small tooth 2–4 (30), Flint ×3 (15), Razor-sharp tooth (10), nothing (4), and the **Raptor's eye** (1, rare: announced and audited). The eye is a crafting material for the Raptor's Eye Staff (Voodoo, M5). It's tradeable like everything else ([combat.md](combat.md#the-raptor-matriarch-owner-2026-12-03)).
 
 ## Trading and the marketplace
 

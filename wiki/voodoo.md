@@ -44,7 +44,7 @@ Voodoo earns XP for every point of damage you do with a staff in the **Attack** 
 
 Staffs are made from three logs at a knapping stone with [Weapon-Crafting](weapon-crafting.md#staffs). You need the Voodoo level shown to wield one. Ordinary staffs have no special attack, so ability key 4 is greyed out with one.
 
-The **Raptor's eye staff** is made from a Raptor's eye and three hornbeam logs. It sits between the Hornbeam and Ginkgo staffs and has a special on key 4, **Blast**: a cast at once for a quarter more damage, which also hits every other creature within 2 metres of your target for half damage, every 15 seconds. See [Abilities](abilities.md#weapon-specials). The Raptor's eye is a rare drop from the Raptor matriarch, coming soon.
+The **Raptor's eye staff** is made from a Raptor's eye and three hornbeam logs. It sits between the Hornbeam and Ginkgo staffs and has a special on key 4, **Blast**: a cast at once for a quarter more damage, which also hits every other creature within 2 metres of your target for half damage, every 15 seconds. See [Abilities](abilities.md#weapon-specials). The Raptor's eye is a rare drop from the [Raptor matriarch](raptor-matriarch.md).
 
 <!-- staff-table: generated from data/items.json by dataval -emit-wiki. Don't edit by hand. -->
 | Staff | Casts every | Range | Bonuses | Casts up to | Needs to wield |

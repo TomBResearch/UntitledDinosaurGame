@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xf4c71520
+const ProtocolHash uint32 = 0xb577a9d7
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -94,6 +94,7 @@ const (
 	MsgRangedMessage        MsgID = 151
 	MsgRooted               MsgID = 160
 	MsgBlast                MsgID = 161
+	MsgCreatureCall         MsgID = 170
 )
 
 // String returns the message's schema name.
@@ -239,6 +240,8 @@ func (id MsgID) String() string {
 		return "rooted"
 	case MsgBlast:
 		return "blast"
+	case MsgCreatureCall:
+		return "creature_call"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -386,6 +389,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 10, true
 	case MsgBlast:
 		return FromServer, 12, true
+	case MsgCreatureCall:
+		return FromServer, 5, true
 	}
 	return 0, 0, false
 }
@@ -532,6 +537,8 @@ func newMessage(id MsgID) Message {
 		return &Rooted{}
 	case MsgBlast:
 		return &Blast{}
+	case MsgCreatureCall:
+		return &CreatureCall{}
 	}
 	return nil
 }
@@ -2655,6 +2662,23 @@ func (m *Blast) decode(d *decoder) {
 
 // MessageID returns MsgBlast.
 func (*Blast) MessageID() MsgID { return MsgBlast }
+
+// A boss called for help (docs/design/combat.md): the client says so in the chat box. Sent to everyone
+// who can see it. The creatures it called appear just after (entity_enter).
+type CreatureCall struct {
+	Entity uint32
+}
+
+func (m *CreatureCall) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *CreatureCall) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgCreatureCall.
+func (*CreatureCall) MessageID() MsgID { return MsgCreatureCall }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

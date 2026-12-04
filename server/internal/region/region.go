@@ -304,6 +304,9 @@ type Stats struct {
 	AbilityInvalid, AbilityRefused, AbilitiesUsed, BleedHits, Dodged uint64
 	// Ground shapes cast, landed, and players they hit.
 	ShapesCast, ShapesLanded, ShapeHits uint64
+	// Bosses (boss.go): ground attacks cast, calls for help, creatures that came and went, and
+	// fights an aggressive creature started.
+	BossAttacks, BossCalls, Summoned, SummonsGone, Aggro uint64
 	// Ranged and Voodoo: shots fired and charm stones cast, shots left on the ground to pick up (a new
 	// pile or added to one), and attacks refused for having no ammo, ammo too good for the weapon, or
 	// ammo for the other kind of weapon.
@@ -332,6 +335,7 @@ type Region struct {
 	respawns       []navmesh.Vec3   // where dead players reappear, on the centimetre grid
 	sites          []site           // creature spawns (creature.go)
 	dueCreatures   []due            // creatures waiting to (re)appear
+	dueSummons     []summonDue      // creatures a boss called, waiting to appear (boss.go)
 
 	rng *rand.Rand
 
@@ -407,6 +411,7 @@ type Region struct {
 	mAbilityUsed  proto.AbilityUsed
 	mAbilityMsg   proto.AbilityMessage
 	mShape        proto.GroundShape
+	mCall         proto.CreatureCall
 
 	drops    []drops.Drop // a dying creature's drops, reused
 	blastBuf []EntityID   // the creatures a blast splashes, reused

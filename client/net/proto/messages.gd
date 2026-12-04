@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xf4c71520
+const PROTOCOL_HASH: int = 0xb577a9d7
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -300,6 +300,7 @@ const MSG_PROJECTILE: int = 150
 const MSG_RANGED_MESSAGE: int = 151
 const MSG_ROOTED: int = 160
 const MSG_BLAST: int = 161
+const MSG_CREATURE_CALL: int = 170
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -721,6 +722,8 @@ static func new_message(id: int) -> Message:
 			return Rooted.new()
 		MSG_BLAST:
 			return Blast.new()
+		MSG_CREATURE_CALL:
+			return CreatureCall.new()
 	return null
 
 
@@ -2967,3 +2970,27 @@ class Blast extends Message:
 		source = r.u32()
 		target = r.u32()
 		radius = r.u16()
+
+
+## A boss called for help (docs/design/combat.md): the client says so in the chat box. Sent to everyone
+## who can see it. The creatures it called appear just after (entity_enter).
+class CreatureCall extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_CREATURE_CALL
+
+	func message_name() -> String:
+		return "creature_call"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()

@@ -27,6 +27,7 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Voodoo](voodoo.md): fighting from a distance with a staff and charm stones
 - [Small raptor](small-raptor.md): the first creature to fight
 - [Protoceratops](protoceratops.md): a grazing herd, and where hides come from
+- [Raptor matriarch](raptor-matriarch.md): the first mini-boss, whose big attacks you dash out of
 - [Dying](dying.md): what happens when a dinosaur wins
 - [Inventory and equipment](inventory-and-equipment.md): carrying, wearing and examining items
 - [The bank](bank.md): keeping your stuff safe

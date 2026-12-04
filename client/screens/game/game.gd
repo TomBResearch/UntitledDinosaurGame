@@ -290,6 +290,10 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 		_chat.add_notice(ChatLog.kit_added_text(m.items, ItemCatalog.shared())))
 	net.rare_drop.connect(func(m: Proto.RareDrop) -> void:
 		_chat.add_notice(ChatLog.rare_drop_text(m.item_id, m.qty, ItemCatalog.shared())))
+	net.creature_call.connect(func(m: Proto.CreatureCall) -> void:
+		var c := _entities.creature_view(m.entity)
+		if c != null:
+			_chat.add_system(ChatLog.creature_call_text(c.creature_id, CreatureCatalog.shared())))
 	net.abilities.connect(ability_bar.set_keys)
 	net.ability_used.connect(_on_ability_used)
 	net.rooted.connect(_on_rooted)

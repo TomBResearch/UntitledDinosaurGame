@@ -103,7 +103,7 @@ func TestWeaponCraftingInputsComeInTime(t *testing.T) {
 			switch {
 			case gathered && l > rc.Level:
 				t.Errorf("%s (level %d) needs %s, gathered from level %d", rc.ID, rc.Level, in.Def.ID, l)
-			case !gathered && !dropped[in.Def] && in.Def.ID != "raptors_eye": // the Raptor matriarch's rare drop: her task adds it
+			case !gathered && !dropped[in.Def]:
 				t.Errorf("%s needs %s, which nothing gives", rc.ID, in.Def.ID)
 			case !in.Def.Has(item.OptionUse):
 				t.Errorf("%s can't be used on the knapping stone (no use option)", in.Def.ID)

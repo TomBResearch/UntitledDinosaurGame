@@ -1969,6 +1969,13 @@ kind = 1
 creature_id = "protoceratops"
 count = 4
 
+[node name="RaptorMatriarch" type="Marker3D" parent="Markers" unique_id=1406182733]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -68, 12, -72)
+script = ExtResource("2_bpcpa")
+kind = 1
+creature_id = "raptor_matriarch"
+count = 1
+
 [node name="ResourceNodes" type="Node3D" parent="Markers" unique_id=1138582292]
 
 [node name="FernTree1" type="Marker3D" parent="Markers/ResourceNodes" unique_id=244071427]
@@ -2159,4 +2166,12 @@ script = ExtResource("3_kel8p")
 
 [node name="RespawnRiverFire" type="Marker3D" parent="Markers" unique_id=934968056]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.75, 22)
+script = ExtResource("3_kel8p")
+
+[node name="CampFireLair" type="Marker3D" parent="Markers" unique_id=1977532604 instance=ExtResource("6_3wui1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, 12, -58)
+script = ExtResource("7_3wui1")
+
+[node name="RespawnLairFire" type="Marker3D" parent="Markers" unique_id=1239061577]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.5, 12, -57)
 script = ExtResource("3_kel8p")

@@ -90,6 +90,8 @@ signal blast(msg: Proto.Blast)
 signal kit_added(msg: Proto.KitAdded)
 ## A creature you killed dropped something rare (it's on the ground with the rest of its drop).
 signal rare_drop(msg: Proto.RareDrop)
+## A boss in view called for help (the creatures it called follow as entity_enter).
+signal creature_call(msg: Proto.CreatureCall)
 ## The server is closing the connection for this reason. disconnected follows.
 ## What's on your ability keys and when each is ready (abilities, after welcome and on any change).
 signal abilities(msg: Proto.Abilities)
@@ -483,6 +485,8 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			kit_added.emit(m as Proto.KitAdded)
 		Proto.MSG_RARE_DROP:
 			rare_drop.emit(m as Proto.RareDrop)
+		Proto.MSG_CREATURE_CALL:
+			creature_call.emit(m as Proto.CreatureCall)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

@@ -16,7 +16,7 @@ Not every dinosaur is friendly, and some of them are dinner. Fighting trains you
 - **Armour keeps you from being hit.** Your Defence level and your gear's defence decide how often a creature lands a hit on you. The first armour is hide armour, made with [Crafting](crafting.md); you need Defence 10 to wear it.
 - **Numbers over heads** show each hit: red for damage, blue for a miss (or a hit that did nothing). A health bar appears over anyone who's hurt.
 - **Abilities** on keys 1–4 help in a fight: dash out of the way, leap at a creature, brace against hits, or use your weapon's special. See [Abilities](abilities.md).
-- **Creatures fight back.** Some creatures leave you alone until you attack them, like the [small raptor](small-raptor.md) and the [protoceratops](protoceratops.md). Run far enough and they give up, go home and heal.
+- **Creatures fight back.** Some creatures leave you alone until you attack them, like the [small raptor](small-raptor.md) and the [protoceratops](protoceratops.md). Run far enough and they give up, go home and heal. Others, like the [Raptor matriarch](raptor-matriarch.md), attack you as soon as you come close.
 
 ## Stances
 

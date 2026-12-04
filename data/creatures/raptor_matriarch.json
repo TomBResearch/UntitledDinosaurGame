@@ -1,0 +1,67 @@
+{
+  "id": "raptor_matriarch",
+  "name": "Raptor matriarch",
+  "examine": "Twice the size of the rest of the pack, and she leads it. Watch the ground when she crouches.",
+  "hitpoints": 400,
+  "attack": {
+    "level": 25,
+    "accuracy": 20,
+    "max_hit": 12,
+    "style": "slash",
+    "speed_ms": 2400
+  },
+  "defence": {
+    "level": 15,
+    "melee": 10,
+    "ranged": 10,
+    "voodoo": 10
+  },
+  "walk_speed_m_s": 2.5,
+  "run_speed_m_s": 4.5,
+  "wander": {
+    "radius_m": 4,
+    "min_ms": 6000,
+    "max_ms": 15000
+  },
+  "leash_m": 18,
+  "aggressive_m": 8,
+  "respawn_ms": 120000,
+  "xp_pct": 100,
+  "drops": "raptor_matriarch",
+  "boss": {
+    "attacks": [
+      {
+        "id": "pounce",
+        "at": "target",
+        "leap": true,
+        "range_m": 12,
+        "shape": { "kind": "circle", "radius_m": 2.5 },
+        "warn_ms": 1000,
+        "damage": 20,
+        "every_ms": 10000,
+        "first_ms": 3000,
+        "repeat": { "below_hp_pct": 50, "times": 2, "gap_ms": 1200 }
+      },
+      {
+        "id": "tail_sweep",
+        "at": "self",
+        "range_m": 4.5,
+        "shape": { "kind": "ring", "inner_m": 1.0, "radius_m": 4.5 },
+        "warn_ms": 1400,
+        "damage": 30,
+        "every_ms": 15000,
+        "first_ms": 7000
+      }
+    ],
+    "call": {
+      "below_hp_pct": 50,
+      "creature": "small_raptor",
+      "count": 2
+    }
+  },
+  "model": {
+    "shape": "raptor",
+    "colour": "#7a4630",
+    "scale": 1.8
+  }
+}
