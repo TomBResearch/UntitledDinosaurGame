@@ -8,7 +8,11 @@ updated: 2026-12-05
 
 Quests are stories you play through: someone needs help, and you do what they ask, step by step. Finishing one gives you rewards: XP, items and **quest points**.
 
-> Quests are new. The first one, **Grug's Cave Problem**, is on its way.
+> Quests are new. Here's the first:
+
+| Quest | Start | Requirements |
+|---|---|---|
+| [Grug's Cave Problem](grugs-cave-problem.md) | Grug, at the cave mouth north-west of where you start | None |
 
 ## Starting a quest
 

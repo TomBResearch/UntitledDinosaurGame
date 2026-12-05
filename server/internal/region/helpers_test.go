@@ -97,6 +97,7 @@ func newHarness(t testing.TB) *harness {
 	bare := *rf
 	bare.ResourceNodes = nil
 	bare.CreatureSpawns = nil
+	bare.NPCs = nil
 	return harnessFor(t, c, &bare)
 }
 
@@ -105,15 +106,36 @@ func newNodesHarness(t testing.TB) *harness {
 	c, rf := testData(t)
 	nodes := *rf
 	nodes.CreatureSpawns = nil
+	nodes.NPCs = nil
 	return harnessFor(t, c, &nodes)
 }
 
+// newCreaturesHarness has the greybox's creatures on open ground: the raptors near the spawn, the
+// Protoceratops herd and the matriarch. The raptors in quest areas (Grug's cave) are left out, with
+// the NPCs: grug_test.go plays them.
 func newCreaturesHarness(t testing.TB) *harness {
 	t.Helper()
 	c, rf := testData(t)
 	creatures := *rf
 	creatures.ResourceNodes = nil
+	creatures.NPCs = nil
+	creatures.CreatureSpawns = openSpawns(rf)
 	return harnessFor(t, c, &creatures)
+}
+
+// openSpawns are the region's creature spawns outside every quest area.
+func openSpawns(rf *navmesh.Region) []navmesh.CreatureSpawn {
+	var out []navmesh.CreatureSpawn
+spawns:
+	for _, s := range rf.CreatureSpawns {
+		for i := range rf.QuestAreas {
+			if rf.QuestAreas[i].Contains(s.Pos) {
+				continue spawns
+			}
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 func harnessFor(t testing.TB, c *content.Content, rf *navmesh.Region) *harness {

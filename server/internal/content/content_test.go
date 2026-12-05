@@ -155,9 +155,19 @@ func questData(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	// Test Grug, whom the test quests talk to.
+	// Test Grug, whom the test quests talk to, and the real quests, NPCs and dialogue, which the
+	// real region needs.
 	for _, n := range []string{"npcs/test_grug.json", "dialogue/test_grug.json"} {
 		write(t, dir, n, read(t, "../quest/testdata", n))
+	}
+	for _, sub := range []string{"quests", "npcs", "dialogue"} {
+		files, err := filepath.Glob(filepath.Join(repoData, sub, "*.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			write(t, dir, sub+"/"+filepath.Base(f), read(t, repoData, sub+"/"+filepath.Base(f)))
+		}
 	}
 	for _, n := range []string{"creatures/protoceratops.json", "drops/protoceratops.json", "recipes/crafting.json", "recipes/weaponcrafting.json"} {
 		write(t, dir, n, read(t, repoData, n))
@@ -165,16 +175,25 @@ func questData(t *testing.T) string {
 	for _, n := range []string{"test_den.json", "test_errand.json", "test_premium.json", "test_talks.json"} {
 		write(t, dir, "quests/"+n, read(t, "../quest/testdata/quests", n))
 	}
-	region := strings.Replace(read(t, repoData, "regions/test_greybox.region.json"), `"quest_areas": []`,
+	real := read(t, repoData, "regions/test_greybox.region.json")
+	region := strings.Replace(real, `"quest_areas": [`,
 		`"quest_areas": [{"id": "test_den", "shape": "box", "pos": [-18, 2.3, 40], "size": [12, 6, 12], "yaw": 0}, `+
-			`{"id": "test_glade", "shape": "cylinder", "pos": [-2, 1.3, 10], "radius": 3, "height": 4}]`, 1)
+			`{"id": "test_glade", "shape": "cylinder", "pos": [-2, 1.3, 10], "radius": 3, "height": 4}, `, 1)
+	if region == real {
+		t.Fatal("the greybox has no quest_areas")
+	}
+	region = strings.Replace(region, `}, ]`, `}]`, 1) // when the greybox has none
 	write(t, dir, "regions/test_greybox.region.json", region)
 	return dir
 }
 
 func TestQuestsLoadAndEmitJournalTextOnly(t *testing.T) {
 	c := mustLoad(t, questData(t))
-	if c.Quests.Get("test_den") == nil || len(c.Quests.All()) != 4 {
+	real, err := filepath.Glob(filepath.Join(repoData, "quests", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Quests.Get("test_den") == nil || len(c.Quests.All()) != 4+len(real) {
 		t.Fatalf("quests %v", c.Quests.All())
 	}
 	out := t.TempDir()

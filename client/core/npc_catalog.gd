@@ -69,7 +69,7 @@ func worn_of(id: String) -> Array[String]:
 	return out
 
 
-## The right-click menu's labels ("Talk-to Dev Elder", "Examine Dev Elder", "Cancel"). The first is
+## The right-click menu's labels ("Talk-to Grug", "Examine Grug", "Cancel"). The first is
 ## what a left click does.
 func menu_labels(id: String) -> PackedStringArray:
 	var n := name_of(id)

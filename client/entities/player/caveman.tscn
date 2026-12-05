@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://entities/player/caveman.gd" id="1_caveman"]
 
@@ -33,6 +33,18 @@ size = Vector3(0.22, 0.2, 0.06)
 [sub_resource type="BoxMesh" id="StrapMesh"]
 material = SubResource("Pelt")
 size = Vector3(0.1, 0.72, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="Fur"]
+albedo_color = Color(0.55, 0.5, 0.42, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="CapeMesh"]
+material = SubResource("Fur")
+size = Vector3(0.56, 0.82, 0.05)
+
+[sub_resource type="BoxMesh" id="CapeCollarMesh"]
+material = SubResource("Fur")
+size = Vector3(0.66, 0.1, 0.36)
 
 [sub_resource type="BoxMesh" id="NoseMesh"]
 size = Vector3(0.12, 0.1, 0.16)
@@ -89,6 +101,16 @@ mesh = SubResource("FlapMesh")
 [node name="Strap" type="MeshInstance3D" parent="Gear/pelt_loincloth"]
 transform = Transform3D(0.82, -0.57, 0, 0.57, 0.82, 0, 0, 0, 1, 0, 1.08, 0)
 mesh = SubResource("StrapMesh")
+
+[node name="fur_cape" type="Node3D" parent="Gear"]
+
+[node name="Cape" type="MeshInstance3D" parent="Gear/fur_cape"]
+transform = Transform3D(1, 0, 0, 0, 0.995, -0.1, 0, 0.1, 0.995, 0, 0.98, 0.3)
+mesh = SubResource("CapeMesh")
+
+[node name="Collar" type="MeshInstance3D" parent="Gear/fur_cape"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0.12)
+mesh = SubResource("CapeCollarMesh")
 
 [node name="Face" type="Node3D" parent="."]
 

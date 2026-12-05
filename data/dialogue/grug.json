@@ -1,0 +1,67 @@
+{
+  "about": "Grug's dialogue (data/npcs/grug.json): starts Grug's Cave Problem, hands over the fish, takes the bones (the quest's bring stage, as the conversation starts) and replaces a lost Fur cape. Wording is a draft for the owner.",
+  "id": "grug",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "branch": [
+        { "if": [{ "quest": "grugs_cave_problem", "stage": 1 }], "node": "fish" },
+        { "if": [{ "quest": "grugs_cave_problem", "stage": 2 }], "node": "still_there" },
+        { "if": [{ "quest": "grugs_cave_problem", "stage": 3 }], "node": "want_bones" },
+        { "if": [{ "quest": "grugs_cave_problem", "stage": 4 }], "node": "got_bones" },
+        { "if": [{ "quest": "grugs_cave_problem", "min": 255 }], "node": "done" },
+        { "node": "hello" }
+      ]
+    },
+    "hello": {
+      "text": "Raptors in Grug's cave! Grug no sleep!",
+      "options": [
+        { "id": "help", "text": "I'll clear them out for you.", "if": [{ "quest": "grugs_cave_problem", "stage": 0 }], "do": [{ "start_quest": "grugs_cave_problem" }], "next": "plan" },
+        { "text": "Why don't you chase them out?", "next": "why" },
+        { "text": "Bye." }
+      ]
+    },
+    "why": {
+      "text": "Grug try. Raptor bite Grug toe. Toe very sad now.",
+      "next": "hello"
+    },
+    "plan": {
+      "text": "You brave! Three raptors. Small, but bitey.",
+      "next": "fish"
+    },
+    "fish": {
+      "text": "Take fish. Two fish. In case they bite.",
+      "options": [
+        { "id": "take_fish", "text": "Thanks, Grug.", "do": [{ "give": "lungfish", "qty": 2 }], "next": "eat" }
+      ]
+    },
+    "eat": {
+      "text": "Hurt? Eat fish! Click fish in bag. Fish make you better. Now go bonk raptors!"
+    },
+    "still_there": {
+      "text": "Raptors still in cave. Grug hear them. Scratch, scratch, scratch."
+    },
+    "want_bones": {
+      "text": "Cave quiet? Good! Now bring Grug three bones. Grug make soup."
+    },
+    "got_bones": {
+      "text": "Bones! Raptors gone, and soup tonight!",
+      "options": [
+        { "id": "finish", "text": "Glad to help, Grug.", "next": "reward" }
+      ]
+    },
+    "reward": {
+      "text": "Grug make cape from old fur. You take. Keep you warm. Now Grug sleep."
+    },
+    "done": {
+      "text": "Cave quiet. Grug sleep like rock.",
+      "options": [
+        { "text": "I lost my fur cape.", "if": [{ "quest": "grugs_cave_problem", "min": 255 }, { "item": "fur_cape", "qty": 1, "anywhere": true, "not": true }], "do": [{ "give": "fur_cape" }], "next": "new_cape" },
+        { "text": "Bye." }
+      ]
+    },
+    "new_cape": {
+      "text": "Lost? Grug have lots of old fur. Here. No lose this one!"
+    }
+  }
+}

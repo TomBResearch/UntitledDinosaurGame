@@ -10,6 +10,8 @@
 [ext_resource type="PackedScene" path="res://regions/markers/knapping_stone.tscn" id="8_knap"]
 [ext_resource type="PackedScene" path="res://regions/markers/brewing_pot.tscn" id="9_brew"]
 [ext_resource type="PackedScene" path="res://regions/markers/workbench.tscn" id="10_bench"]
+[ext_resource type="Script" path="res://regions/markers/npc_marker.gd" id="11_grug"]
+[ext_resource type="Script" path="res://regions/markers/quest_trigger.gd" id="12_grug"]
 
 [sub_resource type="Environment" id="Environment_kv5do"]
 background_mode = 1
@@ -461,6 +463,9 @@ albedo_color = Color(0.25, 0.45, 0.7, 1)
 [sub_resource type="PlaneMesh" id="PlaneMesh_4wglp"]
 material = SubResource("StandardMaterial3D_ta0s5")
 size = Vector2(200, 200)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_grugcave"]
+size = Vector3(7, 5, 14)
 
 [node name="TestGreybox" type="Node3D" unique_id=2096867759]
 
@@ -2175,3 +2180,26 @@ script = ExtResource("7_3wui1")
 [node name="RespawnLairFire" type="Marker3D" parent="Markers" unique_id=1239061577]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.5, 12, -57)
 script = ExtResource("3_kel8p")
+
+[node name="GrugsCave" type="Node3D" parent="Markers" unique_id=1830442301]
+
+[node name="Grug" type="Marker3D" parent="Markers/GrugsCave" unique_id=1830442302]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -50.5, 1.08, -27)
+script = ExtResource("11_grug")
+npc_id = "grug"
+
+[node name="CaveRaptors" type="Marker3D" parent="Markers/GrugsCave" unique_id=1830442303]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, 1.3, -35)
+script = ExtResource("2_bpcpa")
+kind = 1
+creature_id = "small_raptor"
+count = 3
+wander_radius_m = 2.5
+
+[node name="CaveArea" type="Area3D" parent="Markers/GrugsCave" unique_id=1830442304]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, 2.5, -34)
+script = ExtResource("12_grug")
+area_id = "grugs_cave"
+
+[node name="Shape" type="CollisionShape3D" parent="Markers/GrugsCave/CaveArea" unique_id=1830442305]
+shape = SubResource("BoxShape3D_grugcave")

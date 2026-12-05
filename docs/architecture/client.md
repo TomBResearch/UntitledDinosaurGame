@@ -101,7 +101,7 @@ Every right-click menu (ground items, nodes, stations and creatures in the game 
 
 ### Hover label
 
-A small label (`HoverLabel`, `ui/hover_label/`, added to `Hud` by the game screen) follows the mouse and says what a left click would do: "Chop Fern tree", "Attack Small raptor (level 6)", "Take Shells", "Craft Workbench", "Use Stash Cave", "Talk-to Dev Elder", and after Use on an item, "Use Bones on Workbench", "Use Bones on Small raptor", "Use Bones on Dev Elder" or, on the ground within 2 m of you, "Use Bones here". Nothing is sent to the server.
+A small label (`HoverLabel`, `ui/hover_label/`, added to `Hud` by the game screen) follows the mouse and says what a left click would do: "Chop Fern tree", "Attack Small raptor (level 6)", "Take Shells", "Craft Workbench", "Use Stash Cave", "Talk-to Grug", and after Use on an item, "Use Bones on Workbench", "Use Bones on Small raptor", "Use Bones on Grug" or, on the ground within 2 m of you, "Use Bones here". Nothing is sent to the server.
 
 - **One answer for the click and the label:** `GameScreen.pick` sorts what's under a screen point into a `Picked` (creature, NPC, node, ground item, station, bank, point). `left_click_action` decides what a left click on it does (a `LeftClick`), and both `left_click` (which sends the intent) and `left_click_label` (the words) go by it. The words are the first entry of that thing's right-click menu, from the same catalog function. A bank has no menu, so its words are "Use " + `BankMarker.NAME`.
 - **When it shows:** only over the world. Every mouse motion reaches `_input` first, and only reaches `_unhandled_input` if no panel took it, so the label hides over panels (controls that stop the mouse). It also hides over plain ground (a left click just walks), when the mouse leaves the window, and while a right-click menu or the make-X dialogue is open.
@@ -268,13 +268,13 @@ The rules are the server's ([world-server.md](world-server.md#the-bank)).
 
 The rules are the server's ([world-server.md](world-server.md#npcs-and-dialogue)); the client never sees a dialogue file, only the line being shown.
 - **NPCs** (`entities/npc/npc_view.gd`, `NpcView`): an `entity_enter` of kind `npc` becomes the caveman placeholder (`CavemanModel`) in the look and worn items from `client/data/npcs.json` (`NpcCatalog`), with its name in yellow over it and a click shape (on `ResourceNodeView.CLICK_LAYER`, with the entity id in its meta). `npc_facing` turns it. `EntityManager` keeps them apart from players and creatures.
-- **Clicking:** a left click is Talk-to (`talk_to`), and the hover label says "Talk-to Dev Elder". The right-click menu has Talk-to, Examine (the examine text in chat) and Cancel.
+- **Clicking:** a left click is Talk-to (`talk_to`), and the hover label says "Talk-to Grug". The right-click menu has Talk-to, Examine (the examine text in chat) and Cancel.
 - **The dialogue box** (`ui/dialogue/dialogue_box.gd`, `DialogueBox`, in `Hud` at the bottom, just right of the chat box): the NPC's name and the line, then up to four numbered option buttons, or "Click here or press Space to continue". It opens on `dialogue` (replacing whatever line was there, and hiding the ability bar and closing the make-X dialogue), and closes on `dialogue_closed`, a new connection or a disconnect.
   - Options are picked by clicking or tapping them, or with 1–4. Space or a click on the box continues. Esc or the × closes it (`dialogue_reply` with close). Each answer names the line's step, and the box sends at most one answer per line, so a double press can't skip a line.
   - Touch: every action is a button or a tap on the box; nothing needs hover or a key.
   - `dialogue_message` goes to chat: "You can't reach them.", "You don't have enough inventory space.", "You don't have the Bones any more." or "You can't do that just now." (`ChatLog.dialogue_text`).
-- **Trying it locally:** start the world with `-dev-tickets -dev-commands`, then type `::npc dev_elder` in chat as a dev player and click the Dev Elder ([world-server.md](world-server.md#dev-commands)).
-- **Tests** (`tests/test_dialogue.gd`): the NPC catalog, the view and its facing, the entity manager, left click and the hover label, the box's lines and answers (Space, 1–4, clicks, nothing after it's closed), Esc and ×, the chat lines, and a new connection closing the box. `tests/test_region_export.gd` covers exporting NPC markers.
+- **Trying it locally:** start the world with `-dev-tickets`, walk to Grug at the greybox's cave mouth (north-west of the spawn) and click him. With `-dev-commands`, `::npc grug` puts one beside you ([world-server.md](world-server.md#dev-commands)).
+- **Tests** (`tests/test_dialogue.gd`): the NPC catalog (with Grug), the view and its facing, the entity manager, left click and the hover label, the box's lines and answers (Space, 1–4, clicks, nothing after it's closed), Esc and ×, the chat lines, and a new connection closing the box. `tests/test_region_export.gd` covers exporting NPC markers.
 
 ### Skills
 

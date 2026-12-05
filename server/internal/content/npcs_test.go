@@ -11,7 +11,7 @@ import (
 // the NPCs' names and looks reach the client, and a region can only place NPCs that exist. The
 // dialogue rules themselves are tested in internal/dialogue.
 
-// withNPC is copyData plus the repo's dev NPC and its dialogue.
+// withNPC is copyData plus a test NPC and its dialogue (testdata/).
 func withNPC(t *testing.T) string {
 	t.Helper()
 	dir := copyData(t)
@@ -19,16 +19,16 @@ func withNPC(t *testing.T) string {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		write(t, dir, sub+"/dev_elder.json", read(t, repoData, sub+"/dev_elder.json"))
+		write(t, dir, sub+"/test_elder.json", read(t, "testdata", sub+"/test_elder.json"))
 	}
 	return dir
 }
 
 func TestNPCsLoad(t *testing.T) {
 	c := mustLoad(t, withNPC(t))
-	n := c.Dialogue.NPC("dev_elder")
-	if n == nil || n.Name != "Dev Elder" || n.Dialogue == nil || n.Dialogue.Start == nil {
-		t.Fatalf("dev_elder: %+v", n)
+	n := c.Dialogue.NPC("test_elder")
+	if n == nil || n.Name != "Test Elder" || n.Dialogue == nil || n.Dialogue.Start == nil {
+		t.Fatalf("test_elder: %+v", n)
 	}
 	// No NPCs or dialogue at all is fine too.
 	if c := mustLoad(t, copyData(t)); len(c.Dialogue.NPCs()) != 0 {
@@ -38,15 +38,15 @@ func TestNPCsLoad(t *testing.T) {
 
 func TestNPCsAreCheckedWithTheRestOfData(t *testing.T) {
 	cases := map[string]struct{ file, from, to, want string }{
-		"unknown dialogue":  {"npcs/dev_elder.json", `"dialogue": "dev_elder"`, `"dialogue": "nobody"`, `unknown dialogue "nobody"`},
-		"bad look":          {"npcs/dev_elder.json", `"hairColour": "grey"`, `"hairColour": "green"`, "model.look isn't made of choices"},
-		"unknown look part": {"npcs/dev_elder.json", `"beard": "long"`, `"beard": "long", "hat": "big"`, `unknown part "hat"`},
-		"unknown worn item": {"npcs/dev_elder.json", `"pelt_loincloth"`, `"golden_crown"`, `unknown item "golden_crown"`},
-		"unknown shape":     {"npcs/dev_elder.json", `"shape": "caveman"`, `"shape": "robot"`, "model.shape"},
-		"misnamed file":     {"npcs/dev_elder.json", `"id": "dev_elder"`, `"id": "other_elder"`, "doesn't match the file name"},
-		"unknown item":      {"dialogue/dev_elder.json", `"give": "lungfish"`, `"give": "gold"`, `unknown item "gold"`},
-		"unknown skill":     {"dialogue/dev_elder.json", `"skill": "lumberjacking"`, `"skill": "juggling"`, `unknown skill "juggling"`},
-		"unknown field":     {"dialogue/dev_elder.json", `"next": "about"`, `"nxt": "about"`, `unknown field "nxt"`},
+		"unknown dialogue":  {"npcs/test_elder.json", `"dialogue": "test_elder"`, `"dialogue": "nobody"`, `unknown dialogue "nobody"`},
+		"bad look":          {"npcs/test_elder.json", `"hairColour": "grey"`, `"hairColour": "green"`, "model.look isn't made of choices"},
+		"unknown look part": {"npcs/test_elder.json", `"beard": "long"`, `"beard": "long", "hat": "big"`, `unknown part "hat"`},
+		"unknown worn item": {"npcs/test_elder.json", `"pelt_loincloth"`, `"golden_crown"`, `unknown item "golden_crown"`},
+		"unknown shape":     {"npcs/test_elder.json", `"shape": "caveman"`, `"shape": "robot"`, "model.shape"},
+		"misnamed file":     {"npcs/test_elder.json", `"id": "test_elder"`, `"id": "other_test_elder"`, "doesn't match the file name"},
+		"unknown item":      {"dialogue/test_elder.json", `"give": "lungfish"`, `"give": "gold"`, `unknown item "gold"`},
+		"unknown skill":     {"dialogue/test_elder.json", `"skill": "lumberjacking"`, `"skill": "juggling"`, `unknown skill "juggling"`},
+		"unknown field":     {"dialogue/test_elder.json", `"next": "about"`, `"nxt": "about"`, `unknown field "nxt"`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -71,7 +71,7 @@ func TestTheClientGetsNPCsButNotTheirDialogue(t *testing.T) {
 		t.Fatal(err)
 	}
 	npcs := read(t, out, "npcs.json")
-	for _, want := range []string{`"dev_elder"`, `"Dev Elder"`, `"shape": "caveman"`, `"hairColour": "grey"`, `"pelt_loincloth"`} {
+	for _, want := range []string{`"test_elder"`, `"Test Elder"`, `"shape": "caveman"`, `"hairColour": "grey"`, `"pelt_loincloth"`} {
 		if !strings.Contains(npcs, want) {
 			t.Errorf("npcs.json should have %s:\n%s", want, npcs)
 		}
@@ -94,7 +94,7 @@ func TestRegionNPCsMustExist(t *testing.T) {
 	if withNPC == fixture {
 		t.Fatal("the fixture has no empty resource_nodes")
 	}
-	write(t, dir, "regions/corridor.region.json", strings.Replace(withNPC, "%s", "dev_elder", 1))
+	write(t, dir, "regions/corridor.region.json", strings.Replace(withNPC, "%s", "test_elder", 1))
 	if c := mustLoad(t, dir); len(c.Regions[0].NPCs) != 1 {
 		t.Fatal("the NPC marker wasn't loaded")
 	}
