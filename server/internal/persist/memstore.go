@@ -23,23 +23,23 @@ type MemStore struct {
 
 // MemCharacter is a character row as MemStore holds it.
 type MemCharacter struct {
-	AccountID  string
-	Deleted    bool
-	Region     string
-	Pos        *proto.Pos
-	HP         int32
-	XP         map[string]int64
-	Items      []byte // nil until first saved
-	Bank       []byte // nil until first saved
-	Stance     string // "" until first saved
-	Retaliate  *bool  // nil until first saved
+	AccountID string
+	Deleted   bool
+	Region    string
+	Pos       *proto.Pos
+	HP        int32
+	XP        map[string]int64
+	Items     []byte // nil until first saved
+	Bank      []byte // nil until first saved
+	Stance    string // "" until first saved
+	Retaliate *bool  // nil until first saved
 	// Quests by id, each with when it was completed (zero while in progress), and the quest points.
 	Quests      map[string]MemQuest
 	QuestPoints int
-	World      int    // 0: no lease
-	LeaseUntil time.Time
-	Lease      string
-	LastPlayed time.Time
+	World       int // 0: no lease
+	LeaseUntil  time.Time
+	Lease       string
+	LastPlayed  time.Time
 }
 
 // MemQuest is a character_quests row as MemStore holds it.

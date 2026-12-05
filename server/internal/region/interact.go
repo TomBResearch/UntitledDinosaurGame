@@ -23,6 +23,8 @@ const (
 	goalGather
 	// goalStation opens the make menu at goal.station (for goal.with, if they used an item on it).
 	goalStation
+	// goalUseOn uses the item goal.with on goal.target, for a quest (quests.go).
+	goalUseOn
 )
 
 // goal is what a player is walking to, to use when they get there.
@@ -53,7 +55,7 @@ func (r *Region) approach(e *entity, g goal, at navmesh.Vec3) {
 		r.pending = append(r.pending, e.id)
 	}
 	e.moveTarget = at
-	if g.kind == goalGather || g.kind == goalStation {
+	if g.kind == goalGather || g.kind == goalStation || g.kind == goalUseOn {
 		e.moveTarget = r.standPoint(e, at)
 	}
 }
@@ -100,6 +102,10 @@ func (r *Region) goalPos(e *entity, g goal) (navmesh.Vec3, bool) {
 		}
 	case goalStation:
 		return r.stationPos(g.station.kind, g.station.index)
+	case goalUseOn:
+		if t := r.get(g.target); t != nil {
+			return t.pos, true
+		}
 	}
 	return navmesh.Vec3{}, false
 }
@@ -115,5 +121,7 @@ func (r *Region) use(e *entity, g goal) {
 		r.startGathering(e, r.get(g.target))
 	case goalStation:
 		r.openMenu(e, g.station, g.with)
+	case goalUseOn:
+		r.useOn(e, g)
 	}
 }

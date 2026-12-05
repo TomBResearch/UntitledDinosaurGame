@@ -256,7 +256,7 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 				{Quest: "test_premium", Stage: 1}}})
 		// The next save has one quest complete and another moved on; quests left out stay as they are.
 		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: pos, HP: persist.HPFull,
-			Quests: []persist.Quest{{Quest: "test_den", Stage: quest.Done, Flags: map[string]int{"gave_fish": 1}}, {Quest: "test_errand", Stage: 4}},
+			Quests:      []persist.Quest{{Quest: "test_den", Stage: quest.Done, Flags: map[string]int{"gave_fish": 1}}, {Quest: "test_errand", Stage: 4}},
 			QuestPoints: 3})
 		// Without quests: they stay.
 		write(t, world1, T0.Add(2*time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: proto.Pos{X: 4}, HP: persist.HPFull,

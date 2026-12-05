@@ -389,6 +389,7 @@ func (r *Region) die(e *entity) {
 		e.deadUntil = r.tick + r.cfg.Combat.CorpseTicks
 		if owner := c.topDamage(); owner != "" && c.leader == 0 { // called creatures drop nothing
 			r.dropLoot(owner, e)
+			r.questKill(owner, e) // and count for nobody's quests
 		}
 		return
 	}

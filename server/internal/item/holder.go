@@ -46,6 +46,9 @@ const (
 	ReasonDrink
 	// ReasonFired: ammo fired and not recovered (docs/design/combat.md, "Ranged").
 	ReasonFired
+	// ReasonQuest: a quest's reward items, or items a quest took (brought to an NPC, or used up on
+	// something).
+	ReasonQuest
 )
 
 func (r Reason) String() string {
@@ -70,6 +73,8 @@ func (r Reason) String() string {
 		return "drink"
 	case ReasonFired:
 		return "fired"
+	case ReasonQuest:
+		return "quest"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }
