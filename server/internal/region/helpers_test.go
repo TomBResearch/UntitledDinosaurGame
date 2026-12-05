@@ -88,15 +88,16 @@ type harness struct {
 	ids     map[SessionID]EntityID
 }
 
-// newHarness is a region on the greybox without its resource nodes or creatures, so tests of
-// movement, view and chat see only players. newNodesHarness keeps the nodes, and newCreaturesHarness
-// the creatures.
+// newHarness is a region on the greybox without its resource nodes, creatures or NPCs, so tests of
+// movement, view and chat see only players. newNodesHarness keeps the nodes, newCreaturesHarness
+// the creatures, and both keep the NPCs (Krag at the spawn camp).
 func newHarness(t testing.TB) *harness {
 	t.Helper()
 	c, rf := testData(t)
 	bare := *rf
 	bare.ResourceNodes = nil
 	bare.CreatureSpawns = nil
+	bare.NPCs = nil
 	return harnessFor(t, c, &bare)
 }
 

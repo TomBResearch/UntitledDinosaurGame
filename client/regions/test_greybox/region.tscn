@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://regions/markers/knapping_stone.tscn" id="8_knap"]
 [ext_resource type="PackedScene" path="res://regions/markers/brewing_pot.tscn" id="9_brew"]
 [ext_resource type="PackedScene" path="res://regions/markers/workbench.tscn" id="10_bench"]
+[ext_resource type="Script" path="res://regions/markers/npc_marker.gd" id="11_krag"]
 
 [sub_resource type="Environment" id="Environment_kv5do"]
 background_mode = 1
@@ -2175,3 +2176,8 @@ script = ExtResource("7_3wui1")
 [node name="RespawnLairFire" type="Marker3D" parent="Markers" unique_id=1239061577]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.5, 12, -57)
 script = ExtResource("3_kel8p")
+
+[node name="HuntMasterKrag" type="Marker3D" parent="Markers" unique_id=728723412]
+transform = Transform3D(0.29819047, 0, 0.9545064, 0, 1, 0, -0.9545064, 0, 0.29819047, 2, 1.65, 16.5)
+script = ExtResource("11_krag")
+npc_id = "krag"

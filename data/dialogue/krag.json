@@ -1,0 +1,99 @@
+{
+  "about": "Hunt Master Krag (data/npcs/krag.json): gives a Hunting task, says how many are left, skips one for Hunt points, and explains Hunting. The hunting_* checks, actions and texts are Hunting's (server/internal/region/hunting.go). The skip cost is data/hunting.json's, filled in as {hunting_skip_cost}.",
+  "id": "krag",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "branch": [
+        { "if": [{ "check": "hunting_has_task" }], "node": "busy" },
+        { "node": "free" }
+      ]
+    },
+    "more": {
+      "branch": [
+        { "if": [{ "check": "hunting_has_task" }], "node": "busy_more" },
+        { "node": "free_more" }
+      ]
+    },
+    "free": {
+      "text": "Krag. Hunt Master. You want to hunt?",
+      "options": [
+        { "text": "Give me a task.", "do": [{ "action": "hunting_assign" }], "next": "assigned" },
+        { "text": "How many are left?", "next": "no_task" },
+        { "text": "What is Hunting?", "next": "about" },
+        { "text": "Goodbye." }
+      ]
+    },
+    "free_more": {
+      "text": "What else?",
+      "options": [
+        { "text": "Give me a task.", "do": [{ "action": "hunting_assign" }], "next": "assigned" },
+        { "text": "How many are left?", "next": "no_task" },
+        { "text": "What is Hunting?", "next": "about" },
+        { "text": "Goodbye." }
+      ]
+    },
+    "busy": {
+      "text": "{hunting_creature}: {hunting_kills_left} left. Why aren't you hunting?",
+      "options": [
+        { "text": "Give me a task.", "next": "reminder" },
+        { "text": "How many are left?", "next": "left" },
+        { "text": "What is Hunting?", "next": "about" },
+        { "text": "Goodbye." }
+      ]
+    },
+    "busy_more": {
+      "text": "What else?",
+      "options": [
+        { "text": "Give me a task.", "next": "reminder" },
+        { "text": "How many are left?", "next": "left" },
+        { "text": "What is Hunting?", "next": "about" },
+        { "text": "Goodbye." }
+      ]
+    },
+    "assigned": {
+      "branch": [
+        { "if": [{ "check": "hunting_has_task" }], "node": "given" },
+        { "node": "none" }
+      ]
+    },
+    "given": { "text": "{hunting_creature}. Kill {hunting_kills_left}. Then come back for more." },
+    "none": { "text": "Nothing out there for you. Get stronger, then come back." },
+    "no_task": { "text": "Left? You have no task. Ask for one.", "next": "free_more" },
+    "reminder": {
+      "text": "You have one. {hunting_creature}, {hunting_kills_left} more. Finish it, or skip it.",
+      "options": [
+        { "text": "Skip it.", "next": "skip_confirm" },
+        { "text": "I'll finish it.", "next": "go" }
+      ]
+    },
+    "left": {
+      "text": "{hunting_creature}: {hunting_kills_left} more to kill.",
+      "options": [
+        { "text": "Skip it.", "next": "skip_confirm" },
+        { "text": "I'll finish it.", "next": "go" }
+      ]
+    },
+    "go": { "text": "Good. Go." },
+    "skip_confirm": {
+      "text": "A skip costs {hunting_skip_cost} Hunt points, and your streak. You have {hunting_points}. Skip it?",
+      "options": [
+        { "text": "Yes, skip it.", "if": [{ "check": "hunting_can_skip" }], "do": [{ "action": "hunting_skip" }], "next": "skipped" },
+        { "text": "Yes, skip it.", "if": [{ "check": "hunting_has_task" }, { "check": "hunting_can_skip", "not": true }], "next": "too_few" },
+        { "text": "No.", "next": "go" }
+      ]
+    },
+    "skipped": {
+      "text": "Done. Want another?",
+      "options": [
+        { "text": "Give me a task.", "do": [{ "action": "hunting_assign" }], "next": "assigned" },
+        { "text": "Not now." }
+      ]
+    },
+    "too_few": { "text": "You have {hunting_points} Hunt points. A skip costs {hunting_skip_cost}. Hunt more first." },
+    "about": {
+      "text": "Krag gives you prey and a count. Every kill of it teaches you Hunting. Finish the count, earn Hunt points. Finish many in a row, earn more.",
+      "next": "more"
+    }
+  }
+}

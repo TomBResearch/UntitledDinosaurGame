@@ -238,8 +238,6 @@ For trying features before what drives them exists, `cmd/world -dev-commands` le
 | `::xp <skill id or all> <amount>` | Grants XP, for example `::xp lumberjacking 500` |
 | `::hp <amount>` | Sets your HP (1 to your maximum), for example `::hp 5` to try dying |
 | `::lucky` | The next creature whose loot is yours drops its rarest drop ([Drop tables](#drop-tables)), to see a rare drop without 100 kills |
-| `::task` | Gets a Hunting task as a Hunt Master gives one, or says what yours is ([Hunting](#hunting)) |
-| `::task skip` | Skips your Hunting task for Hunt points (refused with too few) |
 | `::npc <npc id>` | Puts an NPC of that `data/npcs/` type 1.5 m north of you, facing you, until the world restarts (at most 16 a region), for example `::npc dev_elder` to try talking ([NPCs and dialogue](#npcs-and-dialogue)) |
 | `::quest start <id>` | Starts a quest, if you meet its requirements (dev players never have Premium) |
 | `::quest stage <id> <n\|done>` | Moves a quest you've started forward to stage n, or finishes it (with its rewards) |
@@ -396,16 +394,29 @@ Design: [items-and-bank.md](../design/items-and-bank.md#drops-and-ground-items).
 Design: [skills.md](../design/skills.md#hunting-in-m6-owner-2026-12-04). The data: [content-pipeline.md](content-pipeline.md#hunting-tasks). The code: `server/internal/hunting` (the catalog and a player's task state, with no randomness of its own) and `server/internal/region/hunting.go`.
 
 - **A player's state** is `hunting.Task`: the task's creature and kills left (none: `""` and 0), their Hunt points, and their streak (tasks finished in a row without a skip). It's sent to them as `hunt_state` straight after `abilities` when they join, and whenever it changes.
-- **The API a Hunt Master's dialogue calls** (all on the tick goroutine, each returning a `huntResult`: a `HuntNote`, the creature and an amount):
+- **The Hunting API** (all on the tick goroutine, each returning a `huntResult`: a `HuntNote`, the creature and an amount):
   - `huntAssign(e)` gives one task, picked evenly with the region's seeded random numbers from the `data/hunting.json` entries whose Hunting and combat levels (the C2 formula) the player has, with a kill count picked evenly in the entry's range: `assigned` (creature, kills). A player with a task gets `has_task` (creature, kills left) and keeps it; nothing to qualify for is `none_eligible`.
   - `huntCheck(e)`: `has_task` (creature, kills left) or `no_task`.
   - `huntSkip(e)`: `skipped` (creature, the cost) takes `skip_cost` points and resets the streak; refused as `no_task`, or `skip_too_few_points` (the cost), changing nothing.
-  - The caller words the result (Krag's lines), or sends it as `hunt_message` with `huntTell` (the `::task` dev command, until Krag exists).
+  - `huntTell` sends a result as `hunt_message`. Only what happens outside a conversation is sent that way now (a finished task, a creature you're too low to hurt, a refused skip action); the other notes stay in the protocol, but Krag words those results in his own lines.
+- **Hunt Master Krag** (`data/npcs/krag.json`, `data/dialogue/krag.json`) is the only way to get a task. He's an `NpcMarker` (`HuntMasterKrag`) by the spawn camp fire in the greybox, facing the player spawn. `registerHuntingHooks` (in `New`, before `checkDialogueHooks`, only with Hunting data) gives dialogue Hunting's hooks, adding them to copies of `Config.Hooks`' maps and keeping any name the config already has (tests):
+
+  | Kind | Name | Is |
+  |---|---|---|
+  | Check | `hunting_has_task` | The player has a task |
+  | Check | `hunting_can_skip` | The player has a task and at least `skip_cost` points |
+  | Action | `hunting_assign` | `huntAssign`. Never refuses: with a task or nothing to qualify for it changes nothing, and the dialogue checks `hunting_has_task` after it to say which |
+  | Action | `hunting_skip` | `huntSkip`. `CanDo` refuses unless `hunting_can_skip` holds, sending `hunt_message(skip_too_few_points)` or `(no_task)` |
+  | Text | `{hunting_creature}` | The task's creature's name ("Small raptor"; "" without a task) |
+  | Text | `{hunting_kills_left}`, `{hunting_points}`, `{hunting_streak}` | The kills left (0 without a task), Hunt points and streak |
+  | Text | `{hunting_skip_cost}` | `skip_cost` from `data/hunting.json` |
+
+  His dialogue opens on one of two menus by `hunting_has_task`, each with "Give me a task.", "How many are left?", "What is Hunting?" and "Goodbye." (4 is the most options a line can have). With a task, "Give me a task." reminds you and "How many are left?" counts; both then offer the skip, whose confirmation states the cost and your points. Its "Yes, skip it." comes in two versions by `hunting_can_skip`: one runs `hunting_skip`, the other is Krag refusing.
 - **Kills** are counted in `die`, beside `dropLoot`, for the owner of the drops (the player who did the most damage), if they're still in the region: a kill of their task's creature gives Hunting XP equal to its max HP (`grantXP`, so `xp_gained` as usual, on top of combat XP) and counts down the task. The last one clears it, adds one to the streak and gives `per_task` points, or `streak_task` when the streak reaches a multiple of `streak_every`, with `hunt_message(completed)`. Creatures a boss calls drop nothing, so they don't count either.
 - **Creatures that need a Hunting level** (`hunting_level` in a creature file, `combat.Creature.HuntingLevel`): below it, a player's attack, leap or key-2 strike on one is refused before anything starts with `hunt_message(level_too_low)` (creature, level), auto-retaliate doesn't fight back against one, and any other damage from that player (a Blast splash, a bleed) does nothing. No real creature needs one yet; the tests give a copy of the raptor one.
 - **Saving:** `characters.hunt_creature` and `hunt_kills_left` (both null for no task), `hunt_points` and `hunt_streak` (the Hunting migration, `*_hunting.sql`; points null until first saved: none). `persist.Save.Hunting` is set only when the state changed since the last save; `udg_world` reads and writes just those columns. On joining, a saved task whose creature `data/hunting.json` no longer names is dropped, keeping the points and streak. Dev players start with nothing and are never saved.
 - **Metrics:** `Stats.HuntTasksGiven`, `HuntTasksDone`, `HuntTasksSkipped`, `HuntKills` and `HuntGated`.
-- **Tests:** `internal/hunting`: assignment by Hunting and combat level, evenly and over the whole kill range, one task at a time; kills, points and the 10th-task bonus; skips; the file's checks. `internal/content`: each refusal above. `internal/region/hunting_test.go`, through `region.Step()` on the greybox's creatures: assignment by level; Hunting XP only for the task's creature and only for the drop owner; finishing, points and the 10th task; skips and refused skips; the level gate on attacks, leaps, other damage and auto-retaliate; loading, sending and saving only on a change; `::task` only for dev players. `internal/persist`: the store contract saves, keeps and loads the state (against Postgres in the slow lane).
+- **Tests:** `internal/hunting`: assignment by Hunting and combat level, evenly and over the whole kill range, one task at a time; kills, points and the 10th-task bonus; skips; the file's checks. `internal/content`: each refusal above. `internal/region/hunting_test.go`, through `region.Step()` on the greybox's creatures: assignment by level; Hunting XP only for the task's creature and only for the drop owner; finishing, points and the 10th task; skips and refused skips; the level gate on attacks, leaps, other damage and auto-retaliate; loading, sending and saving only on a change. `internal/region/krag_test.go`, through real conversations with Krag as exported and his real dialogue: he's by the spawn; getting a task, being reminded (unchanged), counting down after a kill, finishing it for points and getting another; skipping refused with too few points, "No.", and a skip for 30 with the streak reset and a new task; the skip action refusing on its own; "What is Hunting?" and goodbye; nothing to give; and the config's own hooks kept. `internal/persist`: the store contract saves, keeps and loads the state (against Postgres in the slow lane).
 
 ## Starting-kit top-ups
 
