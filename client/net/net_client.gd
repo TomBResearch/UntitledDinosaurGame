@@ -92,6 +92,10 @@ signal kit_added(msg: Proto.KitAdded)
 signal rare_drop(msg: Proto.RareDrop)
 ## A boss in view called for help (the creatures it called follow as entity_enter).
 signal creature_call(msg: Proto.CreatureCall)
+## Your Hunting task and Hunt points (after your skills on join, and whenever they change).
+signal hunt_state(msg: Proto.HuntState)
+## A Hunting action's result or refusal, for the chat box (hunt_message).
+signal hunt_message(msg: Proto.HuntMessage)
 ## The server is closing the connection for this reason. disconnected follows.
 ## What's on your ability keys and when each is ready (abilities, after welcome and on any change).
 signal abilities(msg: Proto.Abilities)
@@ -487,6 +491,10 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			rare_drop.emit(m as Proto.RareDrop)
 		Proto.MSG_CREATURE_CALL:
 			creature_call.emit(m as Proto.CreatureCall)
+		Proto.MSG_HUNT_STATE:
+			hunt_state.emit(m as Proto.HuntState)
+		Proto.MSG_HUNT_MESSAGE:
+			hunt_message.emit(m as Proto.HuntMessage)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

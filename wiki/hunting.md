@@ -20,7 +20,7 @@ Take hunting tasks from a Hunt Master, track down the creatures they name, and e
 | [Raptor matriarch](raptor-matriarch.md) | 30 | 60 | 3–5 | 400 |
 <!-- /hunting-tasks -->
 
-Your task shows in a small tracker at the top of the screen, with the creature and the kills left. It's hidden when you don't have a task.
+Your task shows in a small tracker at the top left of the screen, with the creature and the kills left. It's hidden when you don't have a task.
 
 ## Hunting XP
 
@@ -38,7 +38,7 @@ Every kill of your task's creature gives Hunting XP equal to its hitpoints, on t
 
 The streak counts the tasks you've finished in a row. Skipping a task costs points and resets the streak to 0, and you can't skip without enough points. For now skipping is the only thing Hunt points buy.
 
-Your Hunt points and streak show in the tracker.
+Your Hunt points and streak show in the tracker and at the bottom of the Skills panel.
 
 ## Creatures that need a Hunting level
 

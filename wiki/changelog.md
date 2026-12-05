@@ -1,7 +1,7 @@
 ---
 title: Changelog
 status: draft
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # Changelog
@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Hunting** is here. A Hunt Master gives you one task at a time: kill a number of one kind of creature, picked from the ones your Hunting and combat levels are ready for (small raptors and Protoceratops from the start, the Raptor matriarch at Hunting 30 and combat level 60). Every kill on your task gives Hunting XP equal to the creature's hitpoints, on top of your combat XP, and counts for whoever gets the drops. Finishing a task gives 10 **Hunt points**, and 50 for every 10th task in a row; skipping one costs 30 points and resets your streak. A small tracker at the top left shows your task and the kills left. Some creatures will need a Hunting level before you can hurt them. See [Hunting](hunting.md).
 - **The Raptor matriarch**, the first **mini-boss**, has made her lair on top of the plateau in the north-west (up the ramp on its east side). She's level 80, and she attacks anyone who comes close. Her **pounce** and **tail sweep** show as red shapes on the ground before they land: dash or walk out of them. At half health she pounces twice in a row and calls two small raptors to help. She drops bones and shells every time, and rarely a **Raptor's eye**. See [Raptor matriarch](raptor-matriarch.md).
   - **A new camp fire at the top of the ramp** is the nearest place to wake up if you fall in her lair, or anywhere near the plateau and the cave below it.
 - **Voodoo** is here: fight from a distance with a **staff** and **charm stones**. Wield a staff (it takes both hands), put charm stones in your ammo slot and click a creature: you walk until it's within 8 metres and you can see it, then cast every 2.4 seconds. Every cast uses one charm stone, and they can't be picked up again. Your Voodoo level, your staff and your charm stones decide how hard you hit, and you earn Voodoo XP in the Attack stance. See [Voodoo](voodoo.md).
