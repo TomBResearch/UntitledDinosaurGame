@@ -12,7 +12,7 @@ Quests are stories you play through: someone needs help, and you do what they as
 
 ## Starting a quest
 
-Talk to the person who needs help. Some quests need you to reach a skill level or finish another quest first, and some are for [Premium](worlds-and-premium.md) players only. The journal tells you what a quest needs.
+Talk to the person who needs help. Some quests need you to reach a skill level or finish another quest first, and some are for [Premium](worlds-and-premium.md) players only. The journal tells you what a quest needs, and if you can't start one yet, the chat box says why.
 
 ## Steps
 

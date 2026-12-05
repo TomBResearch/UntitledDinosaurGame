@@ -246,16 +246,16 @@ A quest, `data/quests/<id>.json` (one per file, named after its id; the checks a
 - `name` is 1–40 characters; `start`, `complete` and each stage's `journal` 1–600. 1–50 stages, at most 400 quests, and at most 65,535 quest points in all.
 - `requirements.skills` are base levels (1–100); `requirements.quests` must exist, can't loop back to the quest itself, and a free quest can't need a premium one.
 - `until` has exactly one of:
-  - `talk`: `{ "npc", "option"? }`. Moves on when dialogue reports you talked to that NPC (and picked that option, if one is named).
+  - `talk`: `{ "npc", "option"? }`. With no option, moves on when you start talking to that NPC. With one (an option id in that NPC's dialogue, or its number if it has none), moves on only when you pick it.
   - `kill`: `{ "creature", "count", "area"? }`. `count` 1–1,000; `area` a `QuestTrigger` id.
-  - `bring`: `{ "npc", "items" }`. Talking to the NPC with all the items takes them and moves on.
+  - `bring`: `{ "npc", "items" }`. Starting to talk to the NPC with all the items takes them and moves on, before their first line is chosen.
   - `have`: `{ "items" }`. Moves on when you hold them all (nothing is taken).
   - `reach`: `{ "area" }`.
   - `use`: `{ "item", "npc" | "creature" | "node" | "area", "consume"? }`. Exactly one target; `area` means the ground inside it. `consume` uses one up.
   - Leave `until` out for a stage only dialogue moves on.
-- NPC and option ids are lower-case ids (`^[a-z][a-z0-9_]{1,47}$`); the dialogue engine owns the NPC list. `items` lists have each item once, `qty` at least 1, and at most 30 of an item that doesn't stack (it must fit in the inventory).
+- NPC and option ids are lower-case ids (`^[a-z][a-z0-9_]{1,47}$`) (an option with no id is named by its number); NPCs must be in `data/npcs/`. `items` lists have each item once, `qty` at least 1, and at most 30 of an item that doesn't stack (it must fit in the inventory).
 - `rewards`: `xp` (1 up to the XP cap each), up to 10 `items`, and `quest_points` 0–50.
-- `dataval` checks every reference (skills, items, creatures, nodes, quest areas in some region), and that a quest area id is in only one region.
+- `dataval` checks every reference (skills, items, creatures, nodes, NPCs, quest areas in some region, and a talk stage's option in that NPC's dialogue), that a quest area id is in only one region, and that every quest a dialogue names (`data/dialogue/`: a quest condition, `start_quest` or `set_stage`) is in `data/quests/`.
 - **The client copy**, `client/data/quests.json`, has each quest's id, name, premium flag, start and complete text, requirements, rewards, and each stage's journal text with only a kill stage's `count`: the journal shows progress ("2/3"), and nothing else about what moves a stage on leaves the server (rule 2).
 
 ### Drop tables

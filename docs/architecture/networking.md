@@ -193,7 +193,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `quests` **(M6)** | every quest you've started or finished (its id, stage 1–50 or 255 for complete, and progress: kills so far on a kill stage), and your quest points. Only to you, once, after `abilities`. |
 | `quest_changed` **(M6)** | one quest's id, stage and progress: it started, moved on, counted a kill, or was completed. Only to you. |
 | `quest_complete` **(M6)** | the quest finished, your quest points now, and whether some reward items went to your bank or the ground (your inventory was full). Only to you, after its `quest_changed` and the rewards' `xp_gained` and `inventory_changed`. |
-| `quest_message` **(M6)** | `nothing_happens`: an item you used on something wasn't wanted by any quest. Only to you. |
+| `quest_message` **(M6)** | Something quest-related didn't happen. `nothing_happens`: an item you used on something wasn't wanted by any quest. Dialogue couldn't start a quest (`quest_id`): `already_started`, `needs_premium`, `needs_level` (with `skill` and `level`) or `needs_quest` (with `need`, the quest to finish first). Only to you. |
 | `pong` **(M0)** | see clock sync |
 | `kick` **(M0)** | reason: `refresh`, `bad_ticket`, `shutdown`, `misbehaving`, `idle`, `already_online` or `unavailable` (see [Connection lifecycle](#connection-lifecycle)) |
 
