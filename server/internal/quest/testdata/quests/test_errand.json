@@ -1,0 +1,19 @@
+{
+  "id": "test_errand",
+  "name": "Test errand",
+  "premium": false,
+  "start": "Needs Test den and level 5 Lumberjacking. Talk to Test Grug.",
+  "requirements": {"skills": [{"skill": "lumberjacking", "level": 5}], "quests": ["test_den"]},
+  "stages": [
+    {"journal": "Ask Test Grug about the glade.", "until": {"talk": {"npc": "test_grug", "option": "ask_glade"}}},
+    {"journal": "Walk to the test glade.", "until": {"reach": {"area": "test_glade"}}},
+    {"journal": "Get 2 logs.", "until": {"have": {"items": [{"item": "logs", "qty": 2}]}}},
+    {"journal": "Use some bones on a bone pit.", "until": {"use": {"item": "bones", "node": "bone_pit", "consume": true}}},
+    {"journal": "Scatter shells in the glade.", "until": {"use": {"item": "shells", "area": "test_glade"}}},
+    {"journal": "Show a small raptor a tooth.", "until": {"use": {"item": "small_tooth", "creature": "small_raptor"}}},
+    {"journal": "Give Test Grug a flint.", "until": {"use": {"item": "flint", "npc": "test_grug", "consume": true}}},
+    {"journal": "Tell Test Grug all about it."}
+  ],
+  "complete": "Test Grug heard all about it.",
+  "rewards": {"xp": [{"skill": "lumberjacking", "xp": 100}, {"skill": "hitpoints", "xp": 50}], "items": [{"item": "lungfish", "qty": 2}, {"item": "logs", "qty": 5}], "quest_points": 2}
+}

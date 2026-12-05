@@ -395,7 +395,8 @@ func (r *Region) die(e *entity) {
 		e.deadUntil = r.tick + r.cfg.Combat.CorpseTicks
 		if owner := c.topDamage(); owner != "" && c.leader == 0 { // called creatures drop nothing
 			r.dropLoot(owner, e)
-			r.huntKill(owner, e) // a task kill counts for whoever gets the drops (hunting.go)
+			r.huntKill(owner, e)  // a task kill counts for whoever gets the drops (hunting.go)
+			r.questKill(owner, e) // and count for nobody's quests
 		}
 		return
 	}

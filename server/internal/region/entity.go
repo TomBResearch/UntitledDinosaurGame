@@ -8,6 +8,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
@@ -82,6 +83,14 @@ type entity struct {
 	// devLucky: the next creature whose loot is theirs rolls its rarest drop (the "::lucky" dev
 	// command; only dev players can set it).
 	devLucky bool
+	// Quests (quests.go): the player's quest log (and its version when last saved), whether they have
+	// Premium (for premium quests), what their quests need checked every tick, and the inventory
+	// version when a have stage was last checked.
+	quests      quest.Log
+	savedQuests uint64
+	premium     bool
+	questWatch  questWatch
+	questItems  uint64
 	// muted players' chat is dropped, and only they are told. Always false until staff tools (M7).
 	muted bool
 

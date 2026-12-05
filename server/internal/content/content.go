@@ -26,6 +26,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
@@ -129,6 +130,10 @@ type Content struct {
 	// The client gets only the NPCs' names, examine text and looks (npcs.json, made by EmitClient);
 	// the dialogue stays on the server, which runs every conversation.
 	Dialogue *dialogue.Catalog
+
+	// Quests is data/quests/*.json. The client gets only what the journal shows (quests.json, made by
+	// EmitClient): names, journal text, requirements and rewards, but not what moves a stage on.
+	Quests *quest.Catalog
 	// Regions are data/regions/*.region.json, sorted by id, exported from the Godot scenes (ADR 0004).
 	// They're server-only and not part of Hash: the client has the scenes themselves.
 	Regions []*navmesh.Region
@@ -216,6 +221,10 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, err)
 	}
 	dialogueFiles, err := readDir[dialogue.File](c, dir, "dialogue")
+	if err != nil {
+		problems = append(problems, err)
+	}
+	questFiles, err := readDir[quest.File](c, dir, "quests")
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -396,6 +405,36 @@ func Load(dir string) (*Content, error) {
 			}
 		}
 	}
+	// Quest areas are named across every region: a quest names one by id alone.
+	areas := map[string]string{}
+	for _, r := range c.Regions {
+		for _, a := range r.QuestAreas {
+			if other, dup := areas[a.ID]; dup {
+				problems = append(problems, fmt.Errorf("regions/%s.region.json: quest area %q is also in %s", r.ID, a.ID, other))
+			}
+			areas[a.ID] = r.ID
+		}
+	}
+	if c.Creatures != nil && c.Nodes != nil {
+		qfiles := make([]quest.NamedFile, len(questFiles))
+		for i, f := range questFiles {
+			qfiles[i] = quest.NamedFile{Name: f.name, File: f.file}
+		}
+		var questProblems []error
+		c.Quests, questProblems = quest.NewCatalog(qfiles, quest.Refs{
+			Items:    c.Items,
+			Skill:    func(id string) bool { _, ok := c.SkillSet.Index(id); return ok },
+			Creature: func(id string) bool { return c.Creatures.Get(id) != nil },
+			Node:     func(id string) bool { return c.Nodes.Get(id) != nil },
+			Area:     func(id string) bool { _, ok := areas[id]; return ok },
+			MaxLevel: p.MaxLevel,
+			MaxXP:    p.MaxXP,
+		})
+		problems = append(problems, questProblems...)
+	}
+	if c.Quests != nil && c.Dialogue != nil {
+		problems = append(problems, checkQuestLinks(c.Quests, c.Dialogue)...)
+	}
 	if c.Nodes != nil {
 		for _, r := range c.Regions {
 			for i, n := range r.ResourceNodes {
@@ -551,6 +590,9 @@ func (c *Content) EmitClient(dir string) error {
 	if err := c.emitNPCs(dir); err != nil {
 		return err
 	}
+	if err := c.emitQuests(dir); err != nil {
+		return err
+	}
 	return os.WriteFile(filepath.Join(dir, "content_hash.txt"), []byte(c.Hash+"\n"), 0o644)
 }
 
@@ -590,4 +632,59 @@ func (c *Content) emitCreatures(dir string) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "creatures.json"), append(b, '\n'), 0o644)
+}
+
+// clientQuest is what the client's journal knows about a quest: its name, the journal text, what it
+// needs and what it gives. What moves each stage on stays on the server (rule 2), except a kill
+// stage's count, which the journal shows as progress ("2/3").
+type clientQuest struct {
+	ID           string                 `json:"id"`
+	Name         string                 `json:"name"`
+	Premium      bool                   `json:"premium"`
+	Start        string                 `json:"start"`
+	Requirements quest.RequirementsFile `json:"requirements"`
+	Stages       []clientQuestStage     `json:"stages"`
+	Complete     string                 `json:"complete"`
+	Rewards      quest.RewardsFile      `json:"rewards"`
+}
+
+type clientQuestStage struct {
+	Journal string `json:"journal"`
+	Count   int    `json:"count,omitempty"`
+}
+
+// emitQuests writes quests.json: every quest's journal fields, in file order (by id).
+func (c *Content) emitQuests(dir string) error {
+	out := struct {
+		About  string        `json:"about"`
+		Quests []clientQuest `json:"quests"`
+	}{About: "Generated from data/quests/ by dataval -emit-client. Don't edit.", Quests: []clientQuest{}}
+	names := make([]string, 0)
+	for name := range c.files {
+		if strings.HasPrefix(name, "quests/") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		var f quest.File
+		if err := json.Unmarshal(c.files[name], &f); err != nil {
+			return err
+		}
+		q := clientQuest{ID: f.ID, Name: f.Name, Premium: f.Premium, Start: f.Start, Requirements: f.Requirements,
+			Complete: f.Complete, Rewards: f.Rewards}
+		for _, s := range f.Stages {
+			st := clientQuestStage{Journal: s.Journal}
+			if s.Until != nil && s.Until.Kill != nil {
+				st.Count = s.Until.Kill.Count
+			}
+			q.Stages = append(q.Stages, st)
+		}
+		out.Quests = append(out.Quests, q)
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "quests.json"), append(b, '\n'), 0o644)
 }

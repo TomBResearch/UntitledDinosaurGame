@@ -25,6 +25,8 @@ const (
 	goalStation
 	// goalTalk starts a conversation with the NPC goal.target.
 	goalTalk
+	// goalUseOn uses the item goal.with on goal.target, for a quest (quests.go).
+	goalUseOn
 )
 
 // goal is what a player is walking to, to use when they get there.
@@ -55,7 +57,7 @@ func (r *Region) approach(e *entity, g goal, at navmesh.Vec3) {
 		r.pending = append(r.pending, e.id)
 	}
 	e.moveTarget = at
-	if g.kind == goalGather || g.kind == goalStation || g.kind == goalTalk {
+	if g.kind == goalGather || g.kind == goalStation || g.kind == goalUseOn || g.kind == goalTalk {
 		e.moveTarget = r.standPoint(e, at)
 	}
 }
@@ -108,6 +110,10 @@ func (r *Region) goalPos(e *entity, g goal) (navmesh.Vec3, bool) {
 		if n := r.get(g.target); n != nil && n.npc != nil {
 			return n.pos, true
 		}
+	case goalUseOn:
+		if t := r.get(g.target); t != nil {
+			return t.pos, true
+		}
 	}
 	return navmesh.Vec3{}, false
 }
@@ -125,5 +131,7 @@ func (r *Region) use(e *entity, g goal) {
 		r.openMenu(e, g.station, g.with)
 	case goalTalk:
 		r.startTalk(e, r.get(g.target))
+	case goalUseOn:
+		r.useOn(e, g)
 	}
 }

@@ -494,6 +494,7 @@ func TestDialogueNeedsItsHooks(t *testing.T) {
 	c, rf := testData(t)
 	cfg := ConfigFor(c)
 	cfg.Dialogue = testDialogue(t)
+	cfg.Quests = nil // no quest engine, so nothing registers QuestHooks
 	_, err := New(rf, cfg)
 	for _, want := range []string{"uses quests", `check "test_secret"`, `action "test_bonus"`, "text {task}"} {
 		if err == nil || !strings.Contains(err.Error(), want) {

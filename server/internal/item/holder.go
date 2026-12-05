@@ -46,6 +46,9 @@ const (
 	ReasonDrink
 	// ReasonFired: ammo fired and not recovered (docs/design/combat.md, "Ranged").
 	ReasonFired
+	// ReasonQuest: a quest's reward items, or items a quest took (brought to an NPC, or used up on
+	// something).
+	ReasonQuest
 	// ReasonDialogue: given or taken by an NPC in a conversation (data/dialogue/).
 	ReasonDialogue
 )
@@ -72,6 +75,8 @@ func (r Reason) String() string {
 		return "drink"
 	case ReasonFired:
 		return "fired"
+	case ReasonQuest:
+		return "quest"
 	case ReasonDialogue:
 		return "dialogue"
 	}

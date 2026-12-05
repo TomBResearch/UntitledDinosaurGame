@@ -445,6 +445,39 @@ func samples() -> Array[Sample]:
 	r_message.item_id = "obsidian_shot"
 	var call := Proto.CreatureCall.new()
 	call.entity = 70001
+	var use_on := Proto.ItemUseOn.new()
+	use_on.slot = 29
+	use_on.item_id = "bones"
+	use_on.target = 1048577
+	var use_here := Proto.ItemUseOn.new()
+	use_here.item_id = "shells"
+	var quests := Proto.Quests.new()
+	var q1 := Proto.QuestState.new()
+	q1.quest_id = "grugs_cave_problem"
+	q1.stage = 2
+	q1.progress = 3
+	var q2 := Proto.QuestState.new()
+	q2.quest_id = "test_den"
+	q2.stage = 255
+	quests.quests = [q1, q2]
+	quests.quest_points = 65535
+	var q_changed := Proto.QuestChanged.new()
+	q_changed.quest = Proto.QuestState.new()
+	q_changed.quest.quest_id = "test_den"
+	q_changed.quest.stage = 1
+	q_changed.quest.progress = 1000
+	var q_complete := Proto.QuestComplete.new()
+	q_complete.quest_id = "test_den"
+	q_complete.quest_points = 3
+	q_complete.bank = true
+	var q_message := Proto.QuestMessage.new()
+	q_message.note = Proto.QuestNote.NOTHING_HAPPENS
+	var q_why := Proto.QuestMessage.new()
+	q_why.note = Proto.QuestNote.NEEDS_LEVEL
+	q_why.quest_id = "test_errand"
+	q_why.skill = "lumberjacking"
+	q_why.level = 5
+	q_why.need = "test_den"
 
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
@@ -500,6 +533,8 @@ func samples() -> Array[Sample]:
 		Sample.new("ability_events", [keys, used, a_msg, g_shape]),
 		Sample.new("ranged", [shot, r_message]),
 		Sample.new("creature_call", [call]),
+		Sample.new("quest_intents", [use_on, use_here]),
+		Sample.new("quest_events", [quests, q_changed, q_complete, q_message, q_why]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 

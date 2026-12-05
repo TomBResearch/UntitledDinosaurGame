@@ -1,0 +1,13 @@
+{
+  "id": "test_den",
+  "name": "Test den",
+  "premium": false,
+  "start": "A test quest shaped like Grug's Cave Problem: someone at the test camp wants raptors cleared out.",
+  "requirements": {"skills": [], "quests": []},
+  "stages": [
+    {"journal": "Kill the 3 small raptors in the test den.", "until": {"kill": {"creature": "small_raptor", "count": 3, "area": "test_den"}}},
+    {"journal": "The den is clear. Bring Test Grug 3 bones.", "until": {"bring": {"npc": "test_grug", "items": [{"item": "bones", "qty": 3}]}}}
+  ],
+  "complete": "Test Grug was pleased with the bones.",
+  "rewards": {"xp": [{"skill": "crafting", "xp": 200}], "items": [{"item": "shell_necklace", "qty": 1}], "quest_points": 1}
+}

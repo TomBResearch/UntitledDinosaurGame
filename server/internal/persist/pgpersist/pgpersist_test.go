@@ -144,6 +144,18 @@ func hooks(db dbs) persisttest.Hooks {
 			}
 			return out
 		},
+		QuestCompleted: func(t *testing.T, id, quest string) time.Time {
+			var at *time.Time
+			err := db.admin.QueryRow(context.Background(), "SELECT completed_at FROM character_quests WHERE character_id = $1 AND quest_id = $2",
+				id, quest).Scan(&at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if at == nil {
+				return time.Time{}
+			}
+			return at.UTC()
+		},
 	}
 }
 
@@ -279,6 +291,9 @@ func TestTheWorldRoleIsRestricted(t *testing.T) {
 		"DELETE FROM rare_drops",
 		"INSERT INTO rare_drops (id, character_id, item, qty, creature, world_id, region, dropped_at) " +
 			"OVERRIDING SYSTEM VALUE VALUES (1, '" + id + "', 'x', 1, 'y', 1, 'r', now())",
+		"DELETE FROM character_quests",
+		"UPDATE character_quests SET quest_id = 'other'",
+		"UPDATE character_quests SET character_id = gen_random_uuid()",
 	}
 	for _, q := range refused {
 		_, err := db.world.Exec(ctx, q)

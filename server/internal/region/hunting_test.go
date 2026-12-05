@@ -182,6 +182,7 @@ func TestFinishingAHuntingTaskGivesPoints(t *testing.T) {
 	e.hunt = hunting.Task{Creature: "protoceratops", KillsLeft: 1, Points: 5, Streak: 8}
 
 	h.killOf("protoceratops", 1, 5, 0, 0)
+	e = h.entity(1) // a respawn can move the entities
 	msgs := cl.take()
 	if want := (hunting.Task{Points: 15, Streak: 9}); e.hunt != want {
 		t.Fatalf("after the 9th task: %+v, want %+v", e.hunt, want)
@@ -199,6 +200,7 @@ func TestFinishingAHuntingTaskGivesPoints(t *testing.T) {
 	// The 10th in a row.
 	e.hunt.Creature, e.hunt.KillsLeft = "protoceratops", 1
 	h.killOf("protoceratops", 1, 5, 0, 0)
+	e = h.entity(1) // a respawn can move the entities
 	if want := (hunting.Task{Points: 65, Streak: 10}); e.hunt != want {
 		t.Fatalf("after the 10th task: %+v, want %+v", e.hunt, want)
 	}
@@ -208,6 +210,7 @@ func TestFinishingAHuntingTaskGivesPoints(t *testing.T) {
 	// The 11th is back to 10.
 	e.hunt.Creature, e.hunt.KillsLeft = "protoceratops", 1
 	h.killOf("protoceratops", 1, 5, 0, 0)
+	e = h.entity(1) // a respawn can move the entities
 	if e.hunt.Points != 75 || e.hunt.Streak != 11 || h.r.Stats.HuntTasksDone != 3 {
 		t.Fatalf("after the 11th task: %+v", e.hunt)
 	}

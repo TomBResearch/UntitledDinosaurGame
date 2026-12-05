@@ -28,5 +28,6 @@ Each significant technical choice gets a short record: the context, the decision
 | [0020](0020-drop-tables-and-rare-drop-audit.md) | Drop tables as weights out of a stated total, and rare drops audited by the world, insert-only | Proposed |
 | [0021](0021-item-renames-on-load.md) | Saved items move to new ids when they're loaded, by a rename version saved with them | Proposed |
 | [0022](0022-dialogue-data-and-hooks.md) | Dialogue as a server-only data graph, with named hooks the other engines register | Proposed |
+| [0023](0023-quest-triggers-and-state.md) | Quests as data with a closed set of server-side triggers, areas placed in Godot, and one saved row per quest | Proposed |
 
 Template: [0000-template.md](0000-template.md)

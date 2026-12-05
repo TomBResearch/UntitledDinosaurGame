@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/shape"
 )
 
@@ -23,6 +24,9 @@ import (
 //	                               a ground shape you're standing in, landing after the minimum warning
 //	                               (or longer) for devShapeDamage, from nobody: practice dashing out
 //	::npc <npc id>                 an NPC of that type (data/npcs/) 1.5 m north of you, to talk to
+//	::quest start <id>             start a quest, if you meet its requirements
+//	::quest stage <id> <n|done>    move a quest you're on forward to stage n, or finish it
+//	::quest talk <npc> [option]    as if you'd talked to an NPC (and picked an option)
 
 // devCommand runs a dev command line (without its "::"). It reports whether the line was one.
 func (r *Region) devCommand(e *entity, text []rune) bool {
@@ -70,7 +74,34 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 	if (len(args) == 2 || len(args) == 3) && args[0] == "shape" && !e.dead {
 		r.devShape(e, args[1:])
 	}
+	if len(args) >= 3 && args[0] == "quest" {
+		r.devQuest(e, args[1:])
+	}
 	return true
+}
+
+// devQuest runs "::quest start|stage|talk ...".
+func (r *Region) devQuest(e *entity, args []string) {
+	switch {
+	case args[0] == "start" && len(args) == 2:
+		r.QuestStart(e.id, args[1])
+	case args[0] == "stage" && len(args) == 3:
+		stage := quest.Done
+		if args[2] != "done" {
+			n, err := strconv.Atoi(args[2])
+			if err != nil {
+				return
+			}
+			stage = n
+		}
+		r.QuestSetStage(e.id, args[1], stage)
+	case args[0] == "talk" && (len(args) == 2 || len(args) == 3):
+		option := ""
+		if len(args) == 3 {
+			option = args[2]
+		}
+		r.QuestTalked(e.id, args[1], option)
+	}
 }
 
 // The "::shape" dev command's shapes. They're a dev aid, not content: real attacks' shapes come from
