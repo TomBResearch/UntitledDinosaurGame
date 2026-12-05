@@ -163,6 +163,9 @@ func (r *Region) leap(e *entity, a *ability.Ability, id EntityID) bool {
 		r.abilityNote(e, proto.AbilityNoteNoTarget)
 		return false
 	}
+	if r.refuseGated(e, t) {
+		return false
+	}
 	from := r.here(e)
 	d := from.Dist(t.pos)
 	switch {
@@ -204,6 +207,9 @@ func (r *Region) strikeNow(e *entity, a *ability.Ability, id EntityID) bool {
 	t := r.get(id)
 	if t == nil || t.creature == nil || t.dead {
 		r.abilityNote(e, proto.AbilityNoteNoTarget)
+		return false
+	}
+	if r.refuseGated(e, t) {
 		return false
 	}
 	reach, _ := r.reach(e)

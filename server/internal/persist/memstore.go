@@ -28,11 +28,12 @@ type MemCharacter struct {
 	Pos        *proto.Pos
 	HP         int32
 	XP         map[string]int64
-	Items      []byte // nil until first saved
-	Bank       []byte // nil until first saved
-	Stance     string // "" until first saved
-	Retaliate  *bool  // nil until first saved
-	World      int    // 0: no lease
+	Items      []byte   // nil until first saved
+	Bank       []byte   // nil until first saved
+	Stance     string   // "" until first saved
+	Retaliate  *bool    // nil until first saved
+	Hunting    *Hunting // nil until first saved
+	World      int      // 0: no lease
 	LeaseUntil time.Time
 	Lease      string
 	LastPlayed time.Time
@@ -180,6 +181,10 @@ func (m *MemStore) Claim(ctx context.Context, c Claim) (Character, error) {
 	row.World, row.LeaseUntil, row.Lease = c.World, c.Until, c.Lease
 	out := Character{ID: c.CharacterID, AccountID: c.AccountID, Region: row.Region, HP: row.HP, XP: maps.Clone(row.XP),
 		Items: clone(row.Items), Bank: clone(row.Bank), Stance: row.Stance, AutoRetaliate: cloneBool(row.Retaliate)}
+	if row.Hunting != nil {
+		h := *row.Hunting
+		out.Hunting = &h
+	}
 	if row.Pos != nil {
 		p := *row.Pos
 		out.Pos = &p
@@ -228,6 +233,10 @@ func (m *MemStore) Write(ctx context.Context, world int, saves []Save, now, unti
 			}
 			on := s.AutoRetaliate
 			row.Retaliate = &on
+			if s.Hunting != nil {
+				h := *s.Hunting
+				row.Hunting = &h
+			}
 		}
 		if s.Release {
 			row.World, row.LeaseUntil, row.Lease = 0, time.Time{}, ""

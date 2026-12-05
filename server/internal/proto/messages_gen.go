@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xb577a9d7
+const ProtocolHash uint32 = 0xb10daa95
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -95,6 +95,8 @@ const (
 	MsgRooted               MsgID = 160
 	MsgBlast                MsgID = 161
 	MsgCreatureCall         MsgID = 170
+	MsgHuntState            MsgID = 190
+	MsgHuntMessage          MsgID = 191
 )
 
 // String returns the message's schema name.
@@ -242,6 +244,10 @@ func (id MsgID) String() string {
 		return "blast"
 	case MsgCreatureCall:
 		return "creature_call"
+	case MsgHuntState:
+		return "hunt_state"
+	case MsgHuntMessage:
+		return "hunt_message"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -391,6 +397,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 12, true
 	case MsgCreatureCall:
 		return FromServer, 5, true
+	case MsgHuntState:
+		return FromServer, 42, true
+	case MsgHuntMessage:
+		return FromServer, 39, true
 	}
 	return 0, 0, false
 }
@@ -539,6 +549,10 @@ func newMessage(id MsgID) Message {
 		return &Blast{}
 	case MsgCreatureCall:
 		return &CreatureCall{}
+	case MsgHuntState:
+		return &HuntState{}
+	case MsgHuntMessage:
+		return &HuntMessage{}
 	}
 	return nil
 }
@@ -772,6 +786,32 @@ const (
 )
 
 const combatNoteCount = 2
+
+// What a Hunting action did, or why it was refused (hunt_message, docs/design/skills.md "Hunting").
+// `creature` is a creature id in data/creatures/; `amount` depends on the note.
+type HuntNote uint8
+
+// HuntNote values.
+const (
+	// You got a task: kill `amount` of `creature`.
+	HuntNoteAssigned HuntNote = 0
+	// You finished your task: `amount` Hunt points earned.
+	HuntNoteCompleted HuntNote = 1
+	// You skipped your task (`creature`) for `amount` Hunt points.
+	HuntNoteSkipped HuntNote = 2
+	// Skipping needs `amount` Hunt points and you have fewer.
+	HuntNoteSkipTooFewPoints HuntNote = 3
+	// You already have a task: `amount` more `creature` to kill.
+	HuntNoteHasTask HuntNote = 4
+	// You have no task (to check or skip).
+	HuntNoteNoTask HuntNote = 5
+	// No task fits your Hunting and combat levels yet.
+	HuntNoteNoneEligible HuntNote = 6
+	// You need Hunting level `amount` to damage `creature`: your attack didn't start.
+	HuntNoteLevelTooLow HuntNote = 7
+)
+
+const huntNoteCount = 8
 
 // Why a boost changed other than by drinking, sent only to you (boost_message).
 type BoostNote uint8
@@ -2679,6 +2719,57 @@ func (m *CreatureCall) decode(d *decoder) {
 
 // MessageID returns MsgCreatureCall.
 func (*CreatureCall) MessageID() MsgID { return MsgCreatureCall }
+
+// Your Hunting task and Hunt points (docs/design/skills.md, "Hunting"). Sent only to you, straight
+// after your skills when you join, and whenever any of it changes: a task given, a kill on it, one
+// finished or skipped.
+type HuntState struct {
+	// The task's creature id in data/creatures/, or empty for no task.
+	Creature  string
+	KillsLeft uint16
+	Points    uint32
+	// Tasks finished in a row without a skip.
+	Streak uint16
+}
+
+func (m *HuntState) encode(e *encoder) {
+	e.str(m.Creature, 32)
+	e.u16(m.KillsLeft)
+	e.u32(m.Points)
+	e.u16(m.Streak)
+}
+
+func (m *HuntState) decode(d *decoder) {
+	m.Creature = d.str(32)
+	m.KillsLeft = d.u16()
+	m.Points = d.u32()
+	m.Streak = d.u16()
+}
+
+// MessageID returns MsgHuntState.
+func (*HuntState) MessageID() MsgID { return MsgHuntState }
+
+// A Hunting action's result or refusal, for the chat box. Sent only to you.
+type HuntMessage struct {
+	Note     HuntNote
+	Creature string
+	Amount   uint32
+}
+
+func (m *HuntMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), huntNoteCount)
+	e.str(m.Creature, 32)
+	e.u32(m.Amount)
+}
+
+func (m *HuntMessage) decode(d *decoder) {
+	m.Note = HuntNote(d.enum(huntNoteCount))
+	m.Creature = d.str(32)
+	m.Amount = d.u32()
+}
+
+// MessageID returns MsgHuntMessage.
+func (*HuntMessage) MessageID() MsgID { return MsgHuntMessage }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/hunting"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/progression"
 )
@@ -148,6 +149,14 @@ func (c *Content) WikiFiles(wikiDir string) (map[string][]byte, error) {
 			if err := gen(classPages[class], start, end, c.AmmoMarkdown(class, "")); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if c.Hunting != nil {
+		if err := gen(WikiHuntingPage, huntingTasksStart, huntingTasksEnd, c.HuntingTasksMarkdown()); err != nil {
+			return nil, err
+		}
+		if err := gen(WikiHuntingPage, huntingPointsStart, huntingPointsEnd, c.HuntingPointsMarkdown()); err != nil {
+			return nil, err
 		}
 	}
 	for _, cr := range c.Creatures.All() {
@@ -636,6 +645,59 @@ func (c *Content) skillName(id string) string {
 		}
 	}
 	return id
+}
+
+// WikiHuntingPage is the wiki page with the Hunting task and points tables.
+const WikiHuntingPage = "hunting.md"
+
+const (
+	huntingTasksStart  = "<!-- hunting-tasks: generated from data/hunting.json and data/creatures/ by dataval -emit-wiki. Don't edit by hand. -->"
+	huntingTasksEnd    = "<!-- /hunting-tasks -->"
+	huntingPointsStart = "<!-- hunting-points: generated from data/hunting.json by dataval -emit-wiki. Don't edit by hand. -->"
+	huntingPointsEnd   = "<!-- /hunting-points -->"
+)
+
+// HuntingTasksMarkdown is the wiki's table of the creatures a Hunting task can name: who can get
+// each, how many kills it asks for, and the Hunting XP each kill gives (its max HP).
+func (c *Content) HuntingTasksMarkdown() string {
+	var b strings.Builder
+	b.WriteString("| Creature | Hunting level | Combat level | Kills | Hunting XP a kill |\n|---|---|---|---|---|\n")
+	for _, o := range c.Hunting.Options {
+		kills := strconv.Itoa(o.MinKills)
+		if o.MaxKills > o.MinKills {
+			kills += "–" + strconv.Itoa(o.MaxKills)
+		}
+		fmt.Fprintf(&b, "| [%s](%s) | %d | %d | %s | %d |\n", o.Creature.Name, CreaturePage(o.Creature.ID),
+			o.HuntingLevel, o.CombatLevel, kills, hunting.XPFor(o.Creature))
+	}
+	return b.String()
+}
+
+// HuntingPointsMarkdown is the wiki's table of Hunt points: what a task gives and a skip costs.
+func (c *Content) HuntingPointsMarkdown() string {
+	h := c.Hunting
+	var b strings.Builder
+	b.WriteString("| | Hunt points |\n|---|---|\n")
+	fmt.Fprintf(&b, "| Finishing a task | %d |\n", h.PerTask)
+	fmt.Fprintf(&b, "| Finishing every %s task in a row, instead | %d |\n", ordinal(h.StreakEvery), h.StreakTask)
+	fmt.Fprintf(&b, "| Skipping a task (resets the streak) | −%d |\n", h.SkipCost)
+	return b.String()
+}
+
+// ordinal is n as "1st", "2nd", "3rd", "10th".
+func ordinal(n int) string {
+	suffix := "th"
+	if n%100 < 11 || n%100 > 13 {
+		switch n % 10 {
+		case 1:
+			suffix = "st"
+		case 2:
+			suffix = "nd"
+		case 3:
+			suffix = "rd"
+		}
+	}
+	return strconv.Itoa(n) + suffix
 }
 
 // WikiFoodPage is the wiki page with the food table.

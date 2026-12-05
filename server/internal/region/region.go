@@ -20,6 +20,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/hunting"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
@@ -112,6 +113,9 @@ type Input struct {
 	Stance proto.Stance
 	// InputJoin: whether auto-retaliate is on (true for a new character or a dev player).
 	AutoRetaliate bool
+	// InputJoin: the saved Hunting task, points and streak (nil for none: a new character or a dev
+	// player).
+	Hunting *persist.Hunting
 	// InputJoin: the item ids a starting-kit top-up just added to Items (item.Catalog.TopUp), which
 	// the player is told about.
 	KitAdded []string
@@ -203,6 +207,10 @@ type Config struct {
 	// Required.
 	Abilities *ability.Catalog
 
+	// Hunting is the Hunting tasks and Hunt points rules (data/hunting.json). Nil: no tasks, and no
+	// creature needs a Hunting level.
+	Hunting *hunting.Catalog
+
 	// RareDrops gets an audit row for each rare drop a saved character gets (persist.Saver). Nil
 	// audits nothing.
 	RareDrops RareDropLog
@@ -253,6 +261,7 @@ func ConfigFor(c *content.Content) Config {
 	cfg.Combat = c.Combat
 	cfg.Creatures = c.Creatures
 	cfg.Abilities = c.Abilities
+	cfg.Hunting = c.Hunting
 	return cfg
 }
 
@@ -313,6 +322,9 @@ type Stats struct {
 	ShotsFired, ShotsRecovered, NoAmmo, AmmoTooStrong, WrongAmmo uint64
 	// Key 2: creatures knocked back (that moved) and bound. Key 4: creatures splashed by a blast.
 	KnockedBack, Bound, BlastSplashes uint64
+	// Hunting: tasks given, finished and skipped, kills that counted for a task, and attacks refused
+	// for the player's Hunting level.
+	HuntTasksGiven, HuntTasksDone, HuntTasksSkipped, HuntKills, HuntGated uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -400,18 +412,22 @@ type Region struct {
 	mStance       proto.StanceChanged
 	mLevelChanged proto.CombatLevel
 	mCombatMsg    proto.CombatMessage
-	mProjectile   proto.Projectile
-	mRangedMsg    proto.RangedMessage
-	mRooted       proto.Rooted
-	mBlast        proto.Blast
-	mKit          proto.KitAdded
-	mRareDrop     proto.RareDrop
-	mRetaliate    proto.AutoRetaliateChanged
-	mAbilities    proto.Abilities
-	mAbilityUsed  proto.AbilityUsed
-	mAbilityMsg   proto.AbilityMessage
-	mShape        proto.GroundShape
-	mCall         proto.CreatureCall
+	mHunt         proto.HuntState
+	mHuntMsg      proto.HuntMessage
+	// huntScratch is reused for the tasks a player qualifies for (hunting.go).
+	huntScratch  []*hunting.Option
+	mProjectile  proto.Projectile
+	mRangedMsg   proto.RangedMessage
+	mRooted      proto.Rooted
+	mBlast       proto.Blast
+	mKit         proto.KitAdded
+	mRareDrop    proto.RareDrop
+	mRetaliate   proto.AutoRetaliateChanged
+	mAbilities   proto.Abilities
+	mAbilityUsed proto.AbilityUsed
+	mAbilityMsg  proto.AbilityMessage
+	mShape       proto.GroundShape
+	mCall        proto.CreatureCall
 
 	drops    []drops.Drop // a dying creature's drops, reused
 	blastBuf []EntityID   // the creatures a blast splashes, reused
@@ -644,6 +660,8 @@ func (r *Region) join(in Input) {
 	r.mRetaliate = proto.AutoRetaliateChanged{On: e.retaliate}
 	e.out = mustAppend(e.out, &r.mRetaliate)
 	r.sendAbilities(e)
+	r.joinHunt(e, in)
+	r.sendHunt(e)
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -693,7 +711,7 @@ func (r *Region) save(e *entity, release bool) {
 	}
 	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
 	if !release && pos == e.savedPos && hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged &&
-		e.stance == e.savedStance && e.retaliate == e.savedRetaliate {
+		e.stance == e.savedStance && e.retaliate == e.savedRetaliate && e.hunt == e.savedHunt {
 		return
 	}
 	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance),
@@ -707,8 +725,11 @@ func (r *Region) save(e *entity, release bool) {
 	if bankChanged {
 		sv.Bank = e.bank.Marshal()
 	}
+	if e.hunt != e.savedHunt {
+		sv.Hunting = huntSave(e.hunt)
+	}
 	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, hp, false, e.items.Version(), e.bank.Version()
-	e.savedStance, e.savedRetaliate = e.stance, e.retaliate
+	e.savedStance, e.savedRetaliate, e.savedHunt = e.stance, e.retaliate, e.hunt
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }

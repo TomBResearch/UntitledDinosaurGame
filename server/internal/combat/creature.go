@@ -62,6 +62,9 @@ type CreatureFile struct {
 	Drops string `json:"drops,omitempty"`
 	// Boss gives it ground attacks and a call for help (boss.go). Left out for ordinary creatures.
 	Boss *BossFile `json:"boss,omitempty"`
+	// HuntingLevel is the Hunting level a player needs to damage it (docs/design/skills.md,
+	// "Hunting"). 0 (or left out): anyone can.
+	HuntingLevel int `json:"hunting_level,omitempty"`
 	// Model is how the client draws it. The server only checks it.
 	Model CreatureModelFile `json:"model"`
 }
@@ -100,6 +103,8 @@ type Creature struct {
 	// Level is its combat level, worked out like a player's: attack + defence + Hitpoints level
 	// (its HP over hp_per_level, rounded up).
 	Level int
+	// HuntingLevel is the Hunting level a player needs to damage it (0: none).
+	HuntingLevel int
 }
 
 // CreatureCatalog is every creature type, by id.
@@ -154,6 +159,10 @@ func NewCreatureCatalog(files []NamedCreatureFile, r *Rules, tables *drops.Catal
 			AttackLevel: f.Attack.Level, Accuracy: f.Attack.Accuracy, MaxHit: f.Attack.MaxHit,
 			DefenceLevel: f.Defence.Level, Defence: [item.NumClasses]int{f.Defence.Melee, f.Defence.Ranged, f.Defence.Voodoo},
 			WanderRadius: f.Wander.RadiusM, Leash: f.LeashM, Aggro: f.AggressiveM, XPPct: f.XPPct,
+			HuntingLevel: f.HuntingLevel,
+		}
+		if f.HuntingLevel < 0 {
+			bad("hunting_level must be 0 or more, got %d", f.HuntingLevel) // content.Load checks the cap
 		}
 		if f.Hitpoints < 1 || f.Hitpoints > MaxCreatureHP {
 			bad("hitpoints must be 1..%d, got %d", MaxCreatureHP, f.Hitpoints)

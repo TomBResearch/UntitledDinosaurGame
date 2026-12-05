@@ -4,6 +4,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ability"
 	"math"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/hunting"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
@@ -133,6 +134,8 @@ type entity struct {
 	hpXPRemainder       int64
 	// Players: whether they fight back on their own when attacked while idle (and as last saved).
 	retaliate, savedRetaliate bool
+	// Players: their Hunting task, Hunt points and streak (hunting.go), and as last saved.
+	hunt, savedHunt hunting.Task
 	// Players: the tick of their next HP regeneration (combat.go, regen). Attacking or being
 	// attacked pushes it back.
 	regenAt uint32

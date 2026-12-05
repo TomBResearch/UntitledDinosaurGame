@@ -185,6 +185,27 @@ enum CombatNote {
   already_dead = 1
 }
 
+# What a Hunting action did, or why it was refused (hunt_message, docs/design/skills.md "Hunting").
+# `creature` is a creature id in data/creatures/; `amount` depends on the note.
+enum HuntNote {
+  # You got a task: kill `amount` of `creature`.
+  assigned = 0
+  # You finished your task: `amount` Hunt points earned.
+  completed = 1
+  # You skipped your task (`creature`) for `amount` Hunt points.
+  skipped = 2
+  # Skipping needs `amount` Hunt points and you have fewer.
+  skip_too_few_points = 3
+  # You already have a task: `amount` more `creature` to kill.
+  has_task = 4
+  # You have no task (to check or skip).
+  no_task = 5
+  # No task fits your Hunting and combat levels yet.
+  none_eligible = 6
+  # You need Hunting level `amount` to damage `creature`: your attack didn't start.
+  level_too_low = 7
+}
+
 # Why a boost changed other than by drinking, sent only to you (boost_message).
 enum BoostNote {
   # Every boost the potion (`item_id`) would give is smaller than one you already have: you kept it.
@@ -867,4 +888,23 @@ message blast = 161 server {
 # who can see it. The creatures it called appear just after (entity_enter).
 message creature_call = 170 server {
   entity: u32
+}
+
+# Your Hunting task and Hunt points (docs/design/skills.md, "Hunting"). Sent only to you, straight
+# after your skills when you join, and whenever any of it changes: a task given, a kill on it, one
+# finished or skipped.
+message hunt_state = 190 server {
+  # The task's creature id in data/creatures/, or empty for no task.
+  creature: string<32>
+  kills_left: u16
+  points: u32
+  # Tasks finished in a row without a skip.
+  streak: u16
+}
+
+# A Hunting action's result or refusal, for the chat box. Sent only to you.
+message hunt_message = 191 server {
+  note: HuntNote
+  creature: string<32>
+  amount: u32
 }

@@ -155,6 +155,30 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 		}
 	})
 
+	t.Run("the Hunting task, points and streak are saved, kept by saves without them, and loaded", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		c, lease := mustClaim(t, acc, id, world1, T0)
+		if c.Hunting != nil {
+			t.Fatalf("a new character has Hunting state %+v", *c.Hunting)
+		}
+		task := persist.Hunting{Creature: "small_raptor", KillsLeft: 17, Points: 40, Streak: 9}
+		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Hunting: &task})
+		// A save without Hunting leaves it as it is.
+		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull, Release: true})
+		c, lease = mustClaim(t, acc, id, world1, T0.Add(2*time.Second))
+		if c.Hunting == nil || *c.Hunting != task {
+			t.Fatalf("loaded Hunting %+v, want %+v", c.Hunting, task)
+		}
+		// Finishing the task: no task, with the points and streak kept.
+		done := persist.Hunting{Points: 90, Streak: 10}
+		write(t, world1, T0.Add(3*time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", HP: persist.HPFull,
+			Hunting: &done, Release: true})
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(4*time.Second)); c.Hunting == nil || *c.Hunting != done {
+			t.Fatalf("loaded Hunting %+v, want %+v", c.Hunting, done)
+		}
+	})
+
 	t.Run("items are saved, kept by saves without them, and loaded next time", func(t *testing.T) {
 		acc := h.NewAccount(t)
 		id := h.AddCharacter(t, acc)
