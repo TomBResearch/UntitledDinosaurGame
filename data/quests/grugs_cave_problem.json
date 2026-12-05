@@ -7,7 +7,7 @@
   "stages": [
     { "journal": "Small raptors have moved into Grug's cave, and he can't sleep. He has something for you before you go in: talk to Grug.",
       "until": { "talk": { "npc": "grug", "option": "take_fish" } } },
-    { "journal": "Kill the 3 small raptors in Grug's cave. Grug gave you 2 cooked Lungfish in case they bite: if you're hurt, click one in your inventory to eat it.",
+    { "journal": "Grug gave you 2 cooked Lungfish in case the raptors bite: if you're hurt, click one in your inventory to eat it. Kill the 3 small raptors in Grug's cave.",
       "until": { "kill": { "creature": "small_raptor", "count": 3, "area": "grugs_cave" } } },
     { "journal": "The cave is clear. Pick up the bones the raptors dropped, and bring Grug 3 Bones.",
       "until": { "bring": { "npc": "grug", "items": [{ "item": "bones", "qty": 3 }] } } },
