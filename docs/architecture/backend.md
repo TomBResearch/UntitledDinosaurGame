@@ -94,14 +94,14 @@ Every time is written from the writer's own clock (the API's, or the world's for
 | `characters` | id (uuid), account_id, slot (1–3; one live character per slot), name, appearance (jsonb), region, pos_x, pos_y, pos_z (centimetres in the region; null until first saved), hp (null for full), created_at, last_played_at, renamed_at, deleted_at (soft delete), online_world_id, lease_until, lease_id (the lease's token) |
 | `character_names` | name_lower (the key: unique ignoring case), character_id, held_until (null for a current name) |
 | `character_skills` | character_id, skill, xp (bigint). Levels are derived from XP. The world writes it when it saves a character ([world-server.md](world-server.md#xp-and-levels)); the API reads it for the total level. A skill with no row has 0 XP. |
+| `character_quests` (migration 0009) | character_id, quest_id (the key together), stage (1–50, or 255 when complete), progress (kills so far), flags (jsonb object of small numbers dialogue keeps), completed_at (set exactly when stage is 255). One row per quest started; the world upserts them when it saves a character ([world-server.md](world-server.md#quests)) and never deletes them. `udg_world` can read and insert rows and update stage, progress, flags and completed_at, but not delete a row or move it to another character or quest. Deleted with the character. `characters.quest_points` (integer, 0 up) is the player's quest points, read and updated by `udg_world` too. |
 | `deleted_accounts` | account_id, deleted_at |
 
-Later tasks add their own migrations: items, quests and the item audit (M2 onwards):
+Later tasks add their own migrations: items and the item audit (M2 onwards):
 
 | Table (planned) | Key columns |
 |---|---|
 | `character_items` | character_id, container (inventory / equipment / bank), state (jsonb: slots of item id and quantity). One row per container, saved in one transaction. |
-| `character_quests` | character_id, quest_id, stage, flags (jsonb), completed_at |
 | `item_audit` | at, character_id, item_id, quantity, reason, details (jsonb) |
 
 Deleted characters are removed for good by the API once an hour, 7 days after they were deleted, with their names, skills and anything else that references them.

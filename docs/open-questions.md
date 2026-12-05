@@ -8,6 +8,12 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 |---|---|---|---|
 | I1 | What are the **higher tiers of armour and jewellery**, past the hide set (tier 10) and the Tooth necklace? The owner said on 2026-12-03 they come later, so nothing to wear sits at tiers 20 to 50 yet. | For the owner to design. One idea: an armour material per tier from new creatures, and jewellery from rarer finds (ammonite fossils, razor-sharp teeth). | A later milestone |
 
+## Quests
+
+| # | Question | Proposal | Blocks |
+|---|---|---|---|
+| Q1 | **Quest engine defaults** (M6 wave 1, built as proposed and easy to change): rewards that don't fit, using an item on the ground, kill credit, and the journal's look. | **As built:** reward items go to the inventory, then the bank, then the ground at your feet (yours alone, gone after 2 minutes like any drop), and the "Quest complete!" box says so. After Use on an item, clicking the ground within 2 m of you uses it where you stand (further off still walks). A kill counts for whoever gets the drops, where the creature died. The journal lists In progress, Not started and Complete in yellow, red and green; the "Quest complete!" box shows for 8 s at the top of the screen. ([design/quests.md](design/quests.md#how-it-plays-the-rules)) | Nothing: wave 2 can build on these, and changing them is small |
+
 ## Platform and operations
 
 | # | Question | Proposal | Blocks |

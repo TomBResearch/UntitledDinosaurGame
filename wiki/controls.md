@@ -1,7 +1,7 @@
 ---
 title: Controls
 status: draft
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # Controls
@@ -23,6 +23,8 @@ You play with the mouse, and the keyboard for chat and abilities.
 | Cook | Left-click a camp fire, or pick **Use** on a raw fish and then click the fire ([Cooking](cooking.md)) |
 | Eat | Left-click cooked food in your inventory ([Cooking](cooking.md#eating)) |
 | Use an item | Left-click it in your inventory or equipment, or right-click it for every option ([Inventory and equipment](inventory-and-equipment.md)) |
+| Use an item on something | Pick **Use** on it, then click a creature, a tree or rock, a station, or the ground right by your feet ([Quests](quests.md)) |
+| Read your quests | Press the **Quests** button at the bottom right ([Quests](quests.md)) |
 | Move an item | Drag it to another space in your inventory |
 | See what a click will do | Point at something: a small label by the mouse says what a left click does, like **Chop Fern tree** or **Attack Small raptor** |
 | Close a right-click menu | Move the mouse off it, or click anywhere else. Clicking elsewhere only closes the menu: you don't walk there. |

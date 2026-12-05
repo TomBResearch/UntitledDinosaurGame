@@ -34,6 +34,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `RegionExit` areas | Target region and entry point id. One `CollisionShape3D` child with a `BoxShape3D`, rotated about +Y only. |
 | `EntryPoint` markers | Named arrival points (`entry_id`, unique in the region) for exits and teleports. Yaw is the arrival facing. |
 | `BankMarker` markers | A bank (a Stash Cave). The marker is where a player stands to use it, on the navmesh; put the cave's visual, with a collider, under it, so a click on it finds the bank. Banks are numbered in scene-tree order, by the exporter and the client alike, and `bank_open` names one by that number. |
+| `QuestTrigger` areas | `client/regions/markers/quest_trigger.gd`: an `Area3D` with an `area_id` (lower-case, unique across every region) that quests name for a `reach` stage, a kill stage's area or a `use` on the ground ([Quests](#quests)). One `CollisionShape3D` child, a `BoxShape3D` (rotated about +Y only) or a `CylinderShape3D` (upright), not scaled. Exported as `quest_areas` (`{"id", "shape": "box", "pos", "size", "yaw"}` or `{"id", "shape": "cylinder", "pos", "radius", "height"}`); the server checks positions against them. They don't block walking or clicks. |
 
 Marker scripts live in `client/regions/markers/`. Place them anywhere under `region.tscn`.
 
@@ -47,7 +48,7 @@ Marker scripts live in `client/regions/markers/`. Place them anywhere under `reg
 
 `tools/export-regions.sh [--bake] [region_id ...]` runs `client/tools/export_region.gd` headless and writes `data/regions/<region_id>.region.json` ([ADR 0004](../decisions/0004-navmesh-baked-in-godot.md)). With no ids, it exports every region. The exporter only reads the baked navmesh. After changing level geometry, either bake in the editor (select `NavigationRegion3D`, then **Bake NavigationMesh**, then save) or pass `--bake`, which bakes headless and saves the scene. Commit the scene and its export together.
 
-The exporter refuses a region with no player spawn, no respawn point, an empty navmesh, a navmesh baked for a different agent, or markers missing their ids.
+The exporter refuses a region with no player spawn, no respawn point, an empty navmesh, a navmesh baked for a different agent, markers missing their ids, two `QuestTrigger`s with one `area_id`, or a `QuestTrigger` whose shape isn't one box or upright cylinder.
 
 **Staleness:** each export records `source_hash`, the SHA-256 of `region.tscn`'s bytes. The fast check recomputes it (it hashes only, with no bake or export) and fails if they differ, if a scene has no export, or if an export has no scene. Opening and re-saving the scene in the editor changes the hash even if nothing moved, so re-export after any save. The hash covers `region.tscn` only. When chunks arrive, the hash must cover them too. If you change a marker script in a way that changes the export, re-export every region.
 
@@ -218,6 +219,43 @@ Two optional fields make a creature more than a wanderer: `aggressive_m` (above 
 Each attack: `at` is `target` (the shape goes where the target stands; `leap` makes the boss jump onto it, landing as it lands) or `self` (round the boss; a cone or line faces the target); it's only cast while the target is within `range_m`; `shape` is a ground shape's kind and sizes (`radius_m`, `inner_m`, `angle_deg`, `length_m`, `width_m`); `warn_ms` must be at least `abilities.json`'s `ground_shapes.min_warn_ms` (checked by `content`); `damage` is fixed; `every_ms` (longer than `warn_ms`) and `first_ms` time it from the start of a fight; `repeat` casts it `times` times in a row, `gap_ms` apart, at or below `below_hp_pct` of its HP. `call` brings `count` of an ordinary creature (not a boss), once a fight. Shapes are server-only, like the rest of a creature's stats.
 
 `model.shape` is one the client draws: `raptor` or `protoceratops` (`creatureShapes` in `server/internal/combat/creature.go`, `CreatureView._parts_of` on the client). `drops` names the creature's drop table in `data/drops/` (leave it out for a creature that drops nothing). The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
+
+### Quests
+
+A quest, `data/quests/<id>.json` (one per file, named after its id; the checks are in `server/internal/quest/quest.go`, the behaviour in [world-server.md](world-server.md#quests) and the design in [quests.md](../design/quests.md)). This one is the shape of the test quest `test_den` (`server/internal/quest/testdata/quests/`; `data/quests/` gets its first real quest in M6 wave 2):
+
+```json
+{
+  "id": "test_den",
+  "name": "Test den",
+  "premium": false,
+  "start": "Someone at the test camp wants raptors cleared out.",
+  "requirements": { "skills": [{ "skill": "lumberjacking", "level": 5 }], "quests": [] },
+  "stages": [
+    { "journal": "Kill the 3 small raptors in the test den.",
+      "until": { "kill": { "creature": "small_raptor", "count": 3, "area": "test_den" } } },
+    { "journal": "The den is clear. Bring Test Grug 3 bones.",
+      "until": { "bring": { "npc": "test_grug", "items": [{ "item": "bones", "qty": 3 }] } } }
+  ],
+  "complete": "Test Grug was pleased with the bones.",
+  "rewards": { "xp": [{ "skill": "crafting", "xp": 200 }], "items": [{ "item": "shell_necklace", "qty": 1 }], "quest_points": 1 }
+}
+```
+
+- `name` is 1–40 characters; `start`, `complete` and each stage's `journal` 1–600. 1–50 stages, at most 400 quests, and at most 65,535 quest points in all.
+- `requirements.skills` are base levels (1–100); `requirements.quests` must exist, can't loop back to the quest itself, and a free quest can't need a premium one.
+- `until` has exactly one of:
+  - `talk`: `{ "npc", "option"? }`. Moves on when dialogue reports you talked to that NPC (and picked that option, if one is named).
+  - `kill`: `{ "creature", "count", "area"? }`. `count` 1–1,000; `area` a `QuestTrigger` id.
+  - `bring`: `{ "npc", "items" }`. Talking to the NPC with all the items takes them and moves on.
+  - `have`: `{ "items" }`. Moves on when you hold them all (nothing is taken).
+  - `reach`: `{ "area" }`.
+  - `use`: `{ "item", "npc" | "creature" | "node" | "area", "consume"? }`. Exactly one target; `area` means the ground inside it. `consume` uses one up.
+  - Leave `until` out for a stage only dialogue moves on.
+- NPC and option ids are lower-case ids (`^[a-z][a-z0-9_]{1,47}$`); the dialogue engine owns the NPC list. `items` lists have each item once, `qty` at least 1, and at most 30 of an item that doesn't stack (it must fit in the inventory).
+- `rewards`: `xp` (1 up to the XP cap each), up to 10 `items`, and `quest_points` 0–50.
+- `dataval` checks every reference (skills, items, creatures, nodes, quest areas in some region), and that a quest area id is in only one region.
+- **The client copy**, `client/data/quests.json`, has each quest's id, name, premium flag, start and complete text, requirements, rewards, and each stage's journal text with only a kill stage's `count`: the journal shows progress ("2/3"), and nothing else about what moves a stage on leaves the server (rule 2).
 
 ### Drop tables
 
