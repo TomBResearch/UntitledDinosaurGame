@@ -42,6 +42,8 @@ const NPC_TALK := 0
 const NPC_EXAMINE := 1
 ## The hover label looks again this often while the mouse is still, since things walk under it.
 const HOVER_REFRESH_S := 0.15
+## Where the Hunting task tracker sits: top left, under the debug line.
+const HUNT_TRACKER_AT := Vector2(10.0, 40.0)
 
 ## What a left click does to what's under the mouse (left_click_action). The hover label's words
 ## come from the same answer (left_click_label), so they can't disagree.
@@ -177,6 +179,8 @@ var _aim_label := Label.new()
 @onready var _hp_label: Label = $Hud/Items/HP
 @onready var _boosts_label: Label = $Hud/Items/Boosts
 @onready var _xp_drops: XPDrops = $Hud/XPDrops
+## The Hunting task tracker, top left (made in _ready).
+var _hunt_tracker := HuntTracker.new()
 
 
 func _ready() -> void:
@@ -211,6 +215,8 @@ func _ready() -> void:
 	_bank_panel.close_requested.connect(bank.close)
 	bank.opened.connect(_on_bank_opened)
 	bank.closed.connect(_on_bank_closed)
+	_hunt_tracker.position = HUNT_TRACKER_AT
+	$Hud.add_child(_hunt_tracker)
 	_ground_menu.name = "GroundMenu"
 	_node_menu.name = "NodeMenu"
 	_creature_menu.name = "CreatureMenu"
@@ -354,6 +360,13 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.ability_used.connect(_on_ability_used)
 	net.rooted.connect(_on_rooted)
 	net.ability_message.connect(func(m: Proto.AbilityMessage) -> void: _chat.add_system(ChatLog.ability_text(m.note)))
+	net.hunt_state.connect(_on_hunt_state)
+	net.hunt_message.connect(func(m: Proto.HuntMessage) -> void:
+		var text := ChatLog.hunt_text(m, CreatureCatalog.shared())
+		if m.note == Proto.HuntNote.COMPLETED:
+			_chat.add_notice(text)
+		else:
+			_chat.add_system(text))
 	ground_shapes.attach(net)
 	net.dialogue.connect(_on_dialogue)
 	net.dialogue_closed.connect(close_dialogue)
@@ -1306,6 +1319,16 @@ func _draw_hp() -> void:
 func _on_entity_entered(m: Proto.EntityEnter) -> void:
 	if net != null and m.entity == net.entity_id:
 		_set_combat_level(m.combat_level)
+
+
+func _on_hunt_state(m: Proto.HuntState) -> void:
+	_hunt_tracker.show_state(m)
+	_skills_panel.set_hunt(m.points, m.streak)
+
+
+## The Hunting task tracker (tests).
+func hunt_tracker() -> HuntTracker:
+	return _hunt_tracker
 
 
 func _on_combat_level(m: Proto.CombatLevel) -> void:

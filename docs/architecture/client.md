@@ -287,6 +287,16 @@ What the player sees of [XP and levels](world-server.md#xp-and-levels). The serv
 - **Trying it locally:** start the world with `-dev-tickets -dev-commands` and type `::xp lumberjacking 1830` in chat as a dev player ([world-server.md](world-server.md#dev-commands)).
 - **Tests** (`tests/test_skills.gd`, `test_progression.gd`): skills from data, levels, progress and hover text at level 10 and 100, the panel, drops, the level-up line, the net signals, and the game screen putting them together.
 
+### Hunting
+
+What the player sees of [Hunting](world-server.md#hunting); the server owns the task, the kills and the points.
+
+- **Task tracker** (`ui/hunting/hunt_tracker.gd`, `HuntTracker`, made by the game screen at the top left, under the debug line): "Hunting task", the creature and the kills left ("Small raptor: 17 left"), and "Hunt points: 40 · streak 3", from each `hunt_state`. Hidden without a task. It ignores the mouse and touches, so it never blocks a click on the world.
+- **Skills panel:** the same points line below the totals (`SkillsPanel.set_hunt`), so the points show without a task.
+- **Chat lines** for each `hunt_message` (`ChatLog.hunt_text`): a task given, checked, finished (a notice), skipped or refused, and "You need Hunting level 40 to hurt the small raptor." Hunting XP shows as an XP drop like any other.
+- **Trying it locally:** start the world with `-dev-tickets -dev-commands` and type `::task` (and `::task skip`) in chat as a dev player.
+- **Tests** (`tests/test_hunting.gd`): the net signals, the tracker showing and hiding, every chat line, and the game screen putting them together.
+
 ### Quests
 
 What the player sees of [quests](world-server.md#quests) ([design](../design/quests.md#the-quest-journal)). The server owns every stage; the client only shows them.

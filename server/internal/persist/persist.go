@@ -58,6 +58,18 @@ type Character struct {
 	// their quest points.
 	Quests      []Quest
 	QuestPoints int
+	// Hunting is the Hunting task, Hunt points and streak, or nil if they were never saved (no task,
+	// no points).
+	Hunting *Hunting
+}
+
+// Hunting is a character's Hunting state (docs/design/skills.md, "Hunting"): the current task's
+// creature id ("" for none) and kills left, their Hunt points, and the tasks finished in a row.
+type Hunting struct {
+	Creature  string
+	KillsLeft int32
+	Points    int32
+	Streak    int32
 }
 
 // Claim asks for a character's online lease.
@@ -85,6 +97,9 @@ type Save struct {
 	Stance string
 	// AutoRetaliate is whether auto-retaliate is on.
 	AutoRetaliate bool
+	// Hunting is the Hunting state, or nil if it didn't change since the last save (it's left as it
+	// is).
+	Hunting *Hunting
 	// XP is every skill's XP by id, or nil if no XP changed since the last save (it's left as it is).
 	// The region hands over a fresh map that nothing else touches.
 	XP map[string]int64

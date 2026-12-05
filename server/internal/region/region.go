@@ -21,6 +21,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/dialogue"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/hunting"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
@@ -114,6 +115,9 @@ type Input struct {
 	Stance proto.Stance
 	// InputJoin: whether auto-retaliate is on (true for a new character or a dev player).
 	AutoRetaliate bool
+	// InputJoin: the saved Hunting task, points and streak (nil for none: a new character or a dev
+	// player).
+	Hunting *persist.Hunting
 	// InputJoin: whether the account has Premium (staff count as Premium), for premium quests.
 	Premium bool
 	// InputJoin: the saved quests and quest points (none for a new character or a dev player).
@@ -210,6 +214,9 @@ type Config struct {
 	// Required.
 	Abilities *ability.Catalog
 
+	// Hunting is the Hunting tasks and Hunt points rules (data/hunting.json). Nil: no tasks, and no
+	// creature needs a Hunting level.
+	Hunting *hunting.Catalog
 	// Dialogue is the NPC types and their dialogue (data/npcs/, data/dialogue/). Required if the region
 	// file has NPCs.
 	Dialogue *dialogue.Catalog
@@ -269,6 +276,7 @@ func ConfigFor(c *content.Content) Config {
 	cfg.Combat = c.Combat
 	cfg.Creatures = c.Creatures
 	cfg.Abilities = c.Abilities
+	cfg.Hunting = c.Hunting
 	cfg.Dialogue = c.Dialogue
 	cfg.Quests = c.Quests
 	return cfg
@@ -331,6 +339,9 @@ type Stats struct {
 	ShotsFired, ShotsRecovered, NoAmmo, AmmoTooStrong, WrongAmmo uint64
 	// Key 2: creatures knocked back (that moved) and bound. Key 4: creatures splashed by a blast.
 	KnockedBack, Bound, BlastSplashes uint64
+	// Hunting: tasks given, finished and skipped, kills that counted for a task, and attacks refused
+	// for the player's Hunting level.
+	HuntTasksGiven, HuntTasksDone, HuntTasksSkipped, HuntKills, HuntGated uint64
 	// Dialogue: talk_to intents naming something that isn't an NPC in range (invalid), conversations
 	// started and ended, lines sent, options picked, replies that weren't fair (invalid: continuing a
 	// line with options, an option that wasn't offered), options refused (a condition stopped holding,
@@ -432,18 +443,22 @@ type Region struct {
 	mStance       proto.StanceChanged
 	mLevelChanged proto.CombatLevel
 	mCombatMsg    proto.CombatMessage
-	mProjectile   proto.Projectile
-	mRangedMsg    proto.RangedMessage
-	mRooted       proto.Rooted
-	mBlast        proto.Blast
-	mKit          proto.KitAdded
-	mRareDrop     proto.RareDrop
-	mRetaliate    proto.AutoRetaliateChanged
-	mAbilities    proto.Abilities
-	mAbilityUsed  proto.AbilityUsed
-	mAbilityMsg   proto.AbilityMessage
-	mShape        proto.GroundShape
-	mCall         proto.CreatureCall
+	mHunt         proto.HuntState
+	mHuntMsg      proto.HuntMessage
+	// huntScratch is reused for the tasks a player qualifies for (hunting.go).
+	huntScratch  []*hunting.Option
+	mProjectile  proto.Projectile
+	mRangedMsg   proto.RangedMessage
+	mRooted      proto.Rooted
+	mBlast       proto.Blast
+	mKit         proto.KitAdded
+	mRareDrop    proto.RareDrop
+	mRetaliate   proto.AutoRetaliateChanged
+	mAbilities   proto.Abilities
+	mAbilityUsed proto.AbilityUsed
+	mAbilityMsg  proto.AbilityMessage
+	mShape       proto.GroundShape
+	mCall        proto.CreatureCall
 
 	mDialogue       proto.Dialogue
 	mDialogueClosed proto.DialogueClosed
@@ -702,6 +717,8 @@ func (r *Region) join(in Input) {
 	e.out = mustAppend(e.out, &r.mRetaliate)
 	r.sendAbilities(e)
 	r.joinQuests(e, in)
+	r.joinHunt(e, in)
+	r.sendHunt(e)
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -752,7 +769,8 @@ func (r *Region) save(e *entity, release bool) {
 	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
 	quests, questsChanged := e.questSave()
 	if !release && pos == e.savedPos && hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged &&
-		e.stance == e.savedStance && e.retaliate == e.savedRetaliate && !questsChanged {
+		e.stance == e.savedStance && e.retaliate == e.savedRetaliate && e.hunt == e.savedHunt &&
+		!questsChanged {
 		return
 	}
 	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance),
@@ -766,6 +784,9 @@ func (r *Region) save(e *entity, release bool) {
 	if bankChanged {
 		sv.Bank = e.bank.Marshal()
 	}
+	if e.hunt != e.savedHunt {
+		sv.Hunting = huntSave(e.hunt)
+	}
 	if questsChanged {
 		sv.Quests, sv.QuestPoints = quests, e.quests.Points()
 		if sv.Quests == nil {
@@ -773,7 +794,7 @@ func (r *Region) save(e *entity, release bool) {
 		}
 	}
 	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, hp, false, e.items.Version(), e.bank.Version()
-	e.savedStance, e.savedRetaliate, e.savedQuests = e.stance, e.retaliate, e.quests.Version()
+	e.savedStance, e.savedRetaliate, e.savedQuests, e.savedHunt = e.stance, e.retaliate, e.quests.Version(), e.hunt
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }

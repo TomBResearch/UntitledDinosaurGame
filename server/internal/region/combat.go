@@ -49,6 +49,9 @@ func (r *Region) attackIntent(e *entity, m *proto.Attack) {
 		r.combatMessage(e, proto.CombatNoteAlreadyDead)
 		return
 	}
+	if r.refuseGated(e, t) {
+		return // below the Hunting level it needs (hunting.go)
+	}
 	if !r.ammoReady(e) {
 		// A ranged or voodoo weapon with no ammo, the wrong ammo or ammo too good for it: say so before
 		// walking anywhere.
@@ -293,6 +296,9 @@ func (e *entity) idle() bool {
 // t. A player who did it gets combat XP; a creature that was hit fights back; HP 0 is death.
 func (r *Region) damage(t, src *entity, amount int) {
 	amount = r.mitigate(t, amount) // a dash or brace (ability.go)
+	if src != nil && r.huntGated(src, t) {
+		amount = 0 // a splash or bleed on a creature that needs a higher Hunting level (hunting.go)
+	}
 	amount = min(max(amount, 0), int(t.hp))
 	t.hp -= int32(amount)
 	r.mHit = proto.Hit{Target: uint32(t.id), Amount: uint16(amount), HP: hpFraction(t)}
@@ -313,7 +319,7 @@ func (r *Region) damage(t, src *entity, amount int) {
 			r.engage(t, src.id)
 		}
 	}
-	if t.kind == proto.EntityKindPlayer && src != nil && t.hp > 0 && t.retaliate && t.idle() {
+	if t.kind == proto.EntityKindPlayer && src != nil && t.hp > 0 && t.retaliate && t.idle() && !r.huntGated(t, src) {
 		// Auto-retaliate (open question C6): an idle player fights back.
 		r.Stats.Retaliations++
 		r.setTarget(t, src.id)
@@ -389,6 +395,7 @@ func (r *Region) die(e *entity) {
 		e.deadUntil = r.tick + r.cfg.Combat.CorpseTicks
 		if owner := c.topDamage(); owner != "" && c.leader == 0 { // called creatures drop nothing
 			r.dropLoot(owner, e)
+			r.huntKill(owner, e)  // a task kill counts for whoever gets the drops (hunting.go)
 			r.questKill(owner, e) // and count for nobody's quests
 		}
 		return

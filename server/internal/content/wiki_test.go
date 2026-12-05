@@ -80,7 +80,7 @@ func TestEmitWikiRewritesOnlyTheTable(t *testing.T) {
 	for _, cr := range c.Creatures.All() { // the creature pages, already current
 		write(t, dir, CreaturePage(cr.ID), read(t, "../../../wiki", CreaturePage(cr.ID)))
 	}
-	for _, page := range []string{WikiRangedPage, WikiVoodooPage} {
+	for _, page := range []string{WikiRangedPage, WikiVoodooPage, WikiHuntingPage} {
 		write(t, dir, page, read(t, "../../../wiki", page))
 	}
 	if stale, err := c.StaleWiki(dir); err != nil || len(stale) != 1 {

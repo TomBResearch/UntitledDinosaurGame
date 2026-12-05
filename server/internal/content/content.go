@@ -21,6 +21,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/dialogue"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/hunting"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/names"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
@@ -119,6 +120,9 @@ type Content struct {
 	// Abilities is data/abilities.json: the ability keys 1-4. The client gets the file for the ability
 	// bar's names and descriptions.
 	Abilities *ability.Catalog
+	// Hunting is data/hunting.json: the creatures Hunting tasks name, and the Hunt points rules.
+	// Server only; the wiki shows the table (EmitWiki).
+	Hunting *hunting.Catalog
 	// Drops is data/drops/*.json: the creature drop tables. Server only; the wiki shows them, rare
 	// chances as "rare" (EmitWiki).
 	Drops *drops.Catalog
@@ -206,6 +210,10 @@ func Load(dir string) (*Content, error) {
 	}
 	dropFiles, err := readDir[drops.File](c, dir, "drops")
 	if err != nil {
+		problems = append(problems, err)
+	}
+	var huntingFile hunting.File
+	if err := c.readJSON(dir, "hunting.json", &huntingFile); err != nil {
 		problems = append(problems, err)
 	}
 	npcFiles, err := readDir[dialogue.NPCFile](c, dir, "npcs")
@@ -354,6 +362,19 @@ func Load(dir string) (*Content, error) {
 					}
 				}
 			}
+		}
+		for _, cr := range c.Creatures.All() {
+			if cr.HuntingLevel > p.MaxLevel {
+				problems = append(problems, fmt.Errorf("creatures/%s.json: hunting_level must be at most %d, got %d", cr.ID, p.MaxLevel, cr.HuntingLevel))
+			}
+		}
+		var huntingProblems []error
+		c.Hunting, huntingProblems = hunting.NewCatalog(huntingFile, c.Creatures, p.MaxLevel)
+		problems = append(problems, huntingProblems...)
+		if i, ok := c.SkillSet.Index(hunting.SkillID); ok {
+			c.Hunting.Skill = i
+		} else {
+			problems = append(problems, fmt.Errorf("skills.json: Hunting tasks (hunting.json) need a %q skill", hunting.SkillID))
 		}
 		used := map[*drops.Table]bool{}
 		for _, cr := range c.Creatures.All() {

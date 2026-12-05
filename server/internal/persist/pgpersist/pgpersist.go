@@ -42,7 +42,9 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 		// for one account take turns: only one can find no lease and take one. The API's renames and
 		// deletes lock the character's row too.
 		rows, err := tx.Query(ctx, `SELECT id::text, deleted_at IS NOT NULL, coalesce(region, ''), pos_x, pos_y, pos_z, hp,
-				items, bank, coalesce(stance, ''), auto_retaliate, quest_points, online_world_id IS NOT NULL AND lease_until > $2
+				items, bank, coalesce(stance, ''), auto_retaliate, quest_points,
+				coalesce(hunt_creature, ''), coalesce(hunt_kills_left, 0), hunt_points, coalesce(hunt_streak, 0),
+				online_world_id IS NOT NULL AND lease_until > $2
 			FROM characters WHERE account_id = $1 ORDER BY id FOR UPDATE`, c.AccountID, c.Now)
 		if err != nil {
 			return err
@@ -56,9 +58,12 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 				deleted, leased bool
 				x, y, z, hp     *int32
 				items, bank     []byte
+				hunt            persist.Hunting
+				huntPoints      *int32
 				points          int
 			)
-			if err := rows.Scan(&id, &deleted, &region, &x, &y, &z, &hp, &items, &bank, &stance, &retaliate, &points, &leased); err != nil {
+			if err := rows.Scan(&id, &deleted, &region, &x, &y, &z, &hp, &items, &bank, &stance, &retaliate, &points,
+				&hunt.Creature, &hunt.KillsLeft, &huntPoints, &hunt.Streak, &leased); err != nil {
 				rows.Close()
 				return err
 			}
@@ -72,6 +77,10 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 				}
 				if hp != nil {
 					out.HP = *hp
+				}
+				if huntPoints != nil { // saved at least once since the Hunting migration
+					hunt.Points = *huntPoints
+					out.Hunting = &hunt
 				}
 			}
 		}
@@ -208,6 +217,13 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 					sv.CharacterID, sv.Lease, world, sv.Release, leaseUntil)
 				continue
 			}
+			hasHunt, hunt := sv.Hunting != nil, persist.Hunting{}
+			if hasHunt {
+				hunt = *sv.Hunting
+				if hunt.Creature == "" || hunt.KillsLeft <= 0 {
+					hunt.Creature, hunt.KillsLeft = "", 0 // no task: both null
+				}
+			}
 			b.Queue(`UPDATE characters SET
 					region = $6, pos_x = $7, pos_y = $8, pos_z = $9, hp = $10, last_played_at = $11,
 					items = coalesce($12::jsonb, items),
@@ -215,13 +231,18 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 					stance = coalesce(nullif($14, ''), stance),
 					auto_retaliate = $15,
 					quest_points = CASE WHEN $16 THEN $17 ELSE quest_points END,
+					hunt_creature = CASE WHEN $18 THEN nullif($19, '') ELSE hunt_creature END,
+					hunt_kills_left = CASE WHEN $18 THEN nullif($20, 0) ELSE hunt_kills_left END,
+					hunt_points = CASE WHEN $18 THEN $21 ELSE hunt_points END,
+					hunt_streak = CASE WHEN $18 THEN $22 ELSE hunt_streak END,
 					online_world_id = CASE WHEN $4 THEN NULL ELSE online_world_id END,
 					lease_id = CASE WHEN $4 THEN NULL ELSE lease_id END,
 					lease_until = $5
 				WHERE id = $1 AND lease_id = $2 AND online_world_id = $3`,
 				sv.CharacterID, sv.Lease, world, sv.Release, leaseUntil,
 				sv.Region, sv.Pos.X, sv.Pos.Y, sv.Pos.Z, hp(sv.HP), now, jsonb(sv.Items), jsonb(sv.Bank), sv.Stance, sv.AutoRetaliate,
-				sv.Quests != nil, sv.QuestPoints)
+				sv.Quests != nil, sv.QuestPoints,
+				hasHunt, hunt.Creature, hunt.KillsLeft, hunt.Points, hunt.Streak)
 		}
 		res := tx.SendBatch(ctx, b)
 		for i, sv := range saves {

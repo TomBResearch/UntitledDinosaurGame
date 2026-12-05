@@ -1,7 +1,7 @@
 ---
 title: Skills
 status: draft
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Skills
@@ -44,4 +44,4 @@ Click a tree, rock, dig site or fishing spot with the right tool on you, and you
 
 | Skill | What it does |
 |---|---|
-| **Hunting** | Take hunting tasks from a Hunt Master, track down the creatures they name, and earn rewards. Some creatures can only be hunted at a high enough Hunting level. |
+| **[Hunting](hunting.md)** | Take hunting tasks from a Hunt Master, track down the creatures they name, and earn rewards. Some creatures can only be hunted at a high enough Hunting level. |

@@ -177,6 +177,30 @@ static func article(word: String) -> String:
 	return "an" if word != "" and "aeiou".contains(word[0].to_lower()) else "a"
 
 
+## The English text for a hunt_message: a Hunting task given, checked, finished or skipped, or why
+## not, and attacks refused for your Hunting level.
+static func hunt_text(m: Proto.HuntMessage, creatures: CreatureCatalog) -> String:
+	var creature := creatures.name_of(m.creature)
+	match m.note:
+		Proto.HuntNote.ASSIGNED:
+			return "New hunting task: %s, %d to kill." % [creature, m.amount]
+		Proto.HuntNote.COMPLETED:
+			return "You've finished your hunting task! You earn %d Hunt points." % m.amount
+		Proto.HuntNote.SKIPPED:
+			return "You skip your hunting task (%s) for %d Hunt points." % [creature, m.amount]
+		Proto.HuntNote.SKIP_TOO_FEW_POINTS:
+			return "Skipping a hunting task costs %d Hunt points, and you don't have enough." % m.amount
+		Proto.HuntNote.HAS_TASK:
+			return "Your hunting task: %s, %d left to kill." % [creature, m.amount]
+		Proto.HuntNote.NO_TASK:
+			return "You don't have a hunting task."
+		Proto.HuntNote.NONE_ELIGIBLE:
+			return "There's no hunting task for your level yet."
+		Proto.HuntNote.LEVEL_TOO_LOW:
+			return "You need Hunting level %d to hurt the %s." % [m.amount, creature.to_lower()]
+	return ""
+
+
 ## The English text for a system_message key. seconds is the message's countdown, for the keys
 ## that have one.
 static func system_text(key: Proto.SystemKey, seconds: int = 0) -> String:

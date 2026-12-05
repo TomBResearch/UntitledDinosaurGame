@@ -106,7 +106,7 @@ Dialogue system, quest engine, journal, "Grug's Cave Problem", Hunt Masters and 
 
 Planned with the owner on 2026-12-04 ([open-questions.md](../open-questions.md#answered)): Grug's Cave Problem as proposed but rewarding a Fur cape and 200 Crafting XP, Hunting as proposed ([skills.md](../design/skills.md#hunting)), and dialogue in a box at the bottom of the screen ([quests.md](../design/quests.md#dialogue)). The first quest series opener moves to a later milestone.
 
-Wave 1 builds the three engines in parallel; wave 2 puts the content on them once they're merged. Protocol numbers: NPCs and dialogue client 60–61 and server 180–183, quests client 62–63 and server 185–189, Hunting client 70–71 and server 190–194. Migrations: 0009 for quests, 0010 for Hunting.
+Wave 1 builds the three engines in parallel; wave 2 puts the content on them once they're merged. Protocol numbers: NPCs and dialogue client 60–61 and server 180–183, quests client 62–63 and server 185–189, Hunting client 70–71 and server 190–194. Migrations: quests and Hunting each start as 0009 on their branch, and whichever merges second renumbers its file to 0010.
 
 | Task | Done when |
 |---|---|

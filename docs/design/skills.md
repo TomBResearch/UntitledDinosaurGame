@@ -268,3 +268,5 @@ Built in M5's Voodoo task and approved by the owner on 2026-12-03 ([combat.md](c
 - You can **skip** a task for 30 Hunt points, which resets the streak. That's the only thing points buy in M6; a points shop comes later.
 - A small tracker shows the task and kills left.
 - Creatures that need a Hunting level to damage are built in the engine and proved with test data only. The first real one comes with a new region.
+
+**Built in M6's Hunting task** (2026-12-05) as above: `data/hunting.json` holds the table and the points rules, and a creature file's optional `hunting_level` is the level needed to damage it. Below it, attacking it is refused with a message giving the level. Summoned creatures (the matriarch's raptors) drop nothing and so don't count towards a task. A tracker at the top left shows the task and the kills left, with your Hunt points and streak, and is hidden without a task; the Skills panel shows the points and streak too. Until Hunt Master Krag comes (wave 2), dev players get tasks with `::task` and skip with `::task skip`. How it works: [world-server.md](../architecture/world-server.md#hunting).

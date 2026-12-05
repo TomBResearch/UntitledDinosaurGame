@@ -249,7 +249,8 @@ func copyData(t *testing.T) string {
 	for _, n := range []string{"appearance.json", "items.json", "progression.json", "skills.json", "chat_filter.json", "name_filter.json",
 		"stations.json", "nodes/lumberjacking.json", "nodes/excavating.json", "nodes/digging.json", "nodes/angling.json", "nodes/herbology.json",
 		"recipes/cooking.json", "recipes/herbology.json", "combat.json", "abilities.json", "creatures/small_raptor.json",
-		"drops/small_raptor.json", "creatures/raptor_matriarch.json", "drops/raptor_matriarch.json"} {
+		"drops/small_raptor.json", "creatures/raptor_matriarch.json", "drops/raptor_matriarch.json",
+		"creatures/protoceratops.json", "drops/protoceratops.json", "hunting.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
 	return dir
@@ -604,6 +605,16 @@ func TestRejectsBadCombatData(t *testing.T) {
 		"drop id":         {"drops/small_raptor.json", `"id": "small_raptor"`, `"id": "big_raptor"`, "doesn't match the file name"},
 		"drop unused":     {"creatures/small_raptor.json", `"drops": "small_raptor",`, ``, "drops/small_raptor.json: no creature drops it"},
 		"creature shape":  {"creatures/small_raptor.json", `"shape": "raptor"`, `"shape": "blob"`, "model.shape"},
+		// Hunting (data/hunting.json, and a creature's hunting_level).
+		"hunting level negative": {"creatures/small_raptor.json", `"xp_pct": 100`, `"xp_pct": 100, "hunting_level": -1`, "hunting_level must be 0 or more"},
+		"hunting level past cap": {"creatures/small_raptor.json", `"xp_pct": 100`, `"xp_pct": 100, "hunting_level": 101`, "hunting_level must be at most 100"},
+		"hunting task below gate": {"creatures/small_raptor.json", `"xp_pct": 100`, `"xp_pct": 100, "hunting_level": 5`,
+			"hunting_level 1 is below the 5 it needs to be damaged"},
+		"hunting creature":  {"hunting.json", `"creature": "protoceratops"`, `"creature": "t_rex"`, `unknown creature "t_rex"`},
+		"hunting kills":     {"hunting.json", `"min_kills": 3, "max_kills": 5`, `"min_kills": 5, "max_kills": 3`, "min_kills <= max_kills"},
+		"hunting skip cost": {"hunting.json", `"skip_cost": 30`, `"skip_cost": -30`, "points.skip_cost"},
+		"hunting skill": {"skills.json", `,
+    { "id": "hunting", "name": "Hunting", "group": "other" }`, ``, `need a "hunting" skill`},
 		"weapon off hand": {"items.json", `"slot": "main_hand",
         "weapon"`, `"slot": "off_hand",
         "weapon"`, "only a main_hand item can be a weapon"},

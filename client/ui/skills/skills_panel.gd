@@ -23,6 +23,8 @@ var _since_refresh: float = 0.0
 var _cells: Array[Control] = []
 var _levels: Array[Label] = []
 var _bars: Array[ProgressBar] = []
+## Your Hunt points and streak, below the totals (made on first use).
+var _hunt: Label = null
 
 @onready var _grid: GridContainer = $Box/Grid
 @onready var _total: Label = $Box/Total
@@ -52,6 +54,20 @@ func set_combat_level(level: int) -> void:
 	combat_level = level
 	if skills != null and is_node_ready():
 		_draw_total()
+
+
+## Shows your Hunt points and Hunting streak (hunt_state) below the totals.
+func set_hunt(points: int, streak: int) -> void:
+	if _hunt == null:
+		_hunt = Label.new()
+		_hunt.name = "Hunt"
+		$Box.add_child(_hunt)
+	_hunt.text = HuntTracker.points_text(points, streak)
+
+
+## The Hunt points line ("" before the server sends it; tests).
+func hunt_text() -> String:
+	return _hunt.text if _hunt != null else ""
 
 
 func _draw_total() -> void:

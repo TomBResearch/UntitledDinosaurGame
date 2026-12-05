@@ -1,0 +1,14 @@
+{
+  "about": "Hunting tasks (docs/design/skills.md, Hunting). A Hunt Master gives one task at a time, picked at random from the tasks you have the Hunting and combat level for. Each kill of the task's creature gives Hunting XP equal to its max HP. Server only; the wiki shows the table.",
+  "points": {
+    "per_task": 10,
+    "streak_every": 10,
+    "streak_task": 50,
+    "skip_cost": 30
+  },
+  "tasks": [
+    { "creature": "small_raptor", "hunting_level": 1, "combat_level": 1, "min_kills": 15, "max_kills": 30 },
+    { "creature": "protoceratops", "hunting_level": 1, "combat_level": 1, "min_kills": 15, "max_kills": 30 },
+    { "creature": "raptor_matriarch", "hunting_level": 30, "combat_level": 60, "min_kills": 3, "max_kills": 5 }
+  ]
+}

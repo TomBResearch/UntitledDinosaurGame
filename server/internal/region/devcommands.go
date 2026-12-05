@@ -18,6 +18,8 @@ import (
 //	::xp <skill id|all> <amount>   grant XP (e.g. "::xp lumberjacking 500")
 //	::hp <amount>                  set your HP, 1 to your maximum (e.g. "::hp 5", to try dying)
 //	::lucky                        the next creature whose loot is yours drops its rarest drop
+//	::task                         get a Hunting task, as a Hunt Master gives one (or hear your task)
+//	::task skip                    skip your Hunting task, for Hunt points
 //	::shape <circle|cone|line|ring> [warn ms]
 //	                               a ground shape you're standing in, landing after the minimum warning
 //	                               (or longer) for devShapeDamage, from nobody: practice dashing out
@@ -54,6 +56,14 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 		r.mHPChanged = proto.HPChanged{Entity: uint32(e.id), HP: hpFraction(e)}
 		r.broadcast(e, &r.mHPChanged)
 		r.sendOwnHP(e)
+	}
+	if (len(args) == 1 || len(args) == 2) && args[0] == "task" {
+		switch {
+		case len(args) == 1:
+			r.huntTell(e, r.huntAssign(e))
+		case args[1] == "skip":
+			r.huntTell(e, r.huntSkip(e))
+		}
 	}
 	if len(args) == 1 && args[0] == "lucky" {
 		e.devLucky = true

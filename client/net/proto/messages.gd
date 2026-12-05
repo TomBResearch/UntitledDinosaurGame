@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x67f869e4
+const PROTOCOL_HASH: int = 0x236a0a4c
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -177,6 +177,27 @@ enum CombatNote {
 	ALREADY_DEAD = 1,
 }
 
+## What a Hunting action did, or why it was refused (hunt_message, docs/design/skills.md "Hunting").
+## `creature` is a creature id in data/creatures/; `amount` depends on the note.
+enum HuntNote {
+	## You got a task: kill `amount` of `creature`.
+	ASSIGNED = 0,
+	## You finished your task: `amount` Hunt points earned.
+	COMPLETED = 1,
+	## You skipped your task (`creature`) for `amount` Hunt points.
+	SKIPPED = 2,
+	## Skipping needs `amount` Hunt points and you have fewer.
+	SKIP_TOO_FEW_POINTS = 3,
+	## You already have a task: `amount` more `creature` to kill.
+	HAS_TASK = 4,
+	## You have no task (to check or skip).
+	NO_TASK = 5,
+	## No task fits your Hunting and combat levels yet.
+	NONE_ELIGIBLE = 6,
+	## You need Hunting level `amount` to damage `creature`: your attack didn't start.
+	LEVEL_TOO_LOW = 7,
+}
+
 ## Why a boost changed other than by drinking, sent only to you (boost_message).
 enum BoostNote {
 	## Every boost the potion (`item_id`) would give is smaller than one you already have: you kept it.
@@ -340,6 +361,8 @@ const MSG_QUESTS: int = 185
 const MSG_QUEST_CHANGED: int = 186
 const MSG_QUEST_COMPLETE: int = 187
 const MSG_QUEST_MESSAGE: int = 188
+const MSG_HUNT_STATE: int = 190
+const MSG_HUNT_MESSAGE: int = 191
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -785,6 +808,10 @@ static func new_message(id: int) -> Message:
 			return QuestComplete.new()
 		MSG_QUEST_MESSAGE:
 			return QuestMessage.new()
+		MSG_HUNT_STATE:
+			return HuntState.new()
+		MSG_HUNT_MESSAGE:
+			return HuntMessage.new()
 	return null
 
 
@@ -3437,3 +3464,68 @@ class QuestMessage extends Message:
 		skill = r.utf8(32)
 		level = r.u8()
 		need = r.utf8(48)
+
+
+## Your Hunting task and Hunt points (docs/design/skills.md, "Hunting"). Sent only to you, straight
+## after your skills when you join, and whenever any of it changes: a task given, a kill on it, one
+## finished or skipped.
+class HuntState extends Message:
+	## The task's creature id in data/creatures/, or empty for no task.
+	var creature: String = ""
+	var kills_left: int = 0
+	var points: int = 0
+	## Tasks finished in a row without a skip.
+	var streak: int = 0
+
+	func message_id() -> int:
+		return MSG_HUNT_STATE
+
+	func message_name() -> String:
+		return "hunt_state"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 42
+
+	func encode_body(w: Writer) -> void:
+		w.utf8(creature, 32)
+		w.u16(kills_left)
+		w.u32(points)
+		w.u16(streak)
+
+	func decode_body(r: Reader) -> void:
+		creature = r.utf8(32)
+		kills_left = r.u16()
+		points = r.u32()
+		streak = r.u16()
+
+
+## A Hunting action's result or refusal, for the chat box. Sent only to you.
+class HuntMessage extends Message:
+	var note: HuntNote = HuntNote.ASSIGNED
+	var creature: String = ""
+	var amount: int = 0
+
+	func message_id() -> int:
+		return MSG_HUNT_MESSAGE
+
+	func message_name() -> String:
+		return "hunt_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 39
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 8)
+		w.utf8(creature, 32)
+		w.u32(amount)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(8) as HuntNote
+		creature = r.utf8(32)
+		amount = r.u32()
