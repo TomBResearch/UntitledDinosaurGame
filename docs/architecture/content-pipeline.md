@@ -60,11 +60,12 @@ The exporter refuses a region with no player spawn, no respawn point, an empty n
 The M0 greybox is 200 m × 200 m with:
 - rolling hills, the tallest about 15 m
 - a 12 m plateau in the north-west, with a cliff on its south side and a walkable ramp on its east
-- a cave mouth in the cliff: a 5 m wide, 10 m deep alcove, the future exit to a cave region
+- Grug's cave in the cliff: 15 m wide and 24 m deep inside, with its roof 9 m up and its top level with the plateau (walkable as part of it). Its `Roof`, `WallWest` and `WallEast` are in the `camera_cutaway` group, so inside it the camera cuts away whichever is in its way ([client.md](client.md#camera-orbitcamera)). It's also the future exit to a cave region.
 - a river running north to south, with one ford near the middle
 - 32 boulders
 - M2's trees, rocks and dig sites, and a Stash Cave near the spawn
 - M3's fishing spots (two Muddy shallows on the west bank east of the spawn, a Deep pool downstream of the ford) and two camp fires (one beside the spawn, one by the shallows); M4's Knapping stone, 5 m from the spawn fire
+- M6's Grug's Cave Problem, under `Markers/GrugsCave`: Grug (an `NpcMarker`) just outside the cave mouth at (-50.5, -14), east of the middle and facing south; 3 small raptors spawned in the middle of the cave at (-55, -29), wandering 6 m; and the `QuestTrigger` `grugs_cave`, a 15 × 10 × 26 m box that is the inside of the cave and stops at the mouth
 
 Flat colours, no textures. The navmesh is one connected piece. `client/regions/test_greybox/build_greybox.gd` generated the scene and *overwrites* it when run, so once someone edits the region by hand, the scene is the only source. The terrain is a `HeightMapShape3D`; `heightmap_terrain.gd` draws it at load time, so the heights are stored once.
 
@@ -223,7 +224,7 @@ Each attack: `at` is `target` (the shape goes where the target stands; `leap` ma
 
 ### Quests
 
-A quest, `data/quests/<id>.json` (one per file, named after its id; the checks are in `server/internal/quest/quest.go`, the behaviour in [world-server.md](world-server.md#quests) and the design in [quests.md](../design/quests.md)). This one is the shape of the test quest `test_den` (`server/internal/quest/testdata/quests/`; `data/quests/` gets its first real quest in M6 wave 2):
+A quest, `data/quests/<id>.json` (one per file, named after its id; the checks are in `server/internal/quest/quest.go`, the behaviour in [world-server.md](world-server.md#quests) and the design in [quests.md](../design/quests.md)). This one is the test quest `test_den` (`server/internal/quest/testdata/quests/`), the shape of the first real quest, `data/quests/grugs_cave_problem.json`:
 
 ```json
 {
@@ -305,41 +306,50 @@ A drop table, `data/drops/<id>.json` (one per file, named after its id; server-o
 
 ### NPCs and dialogue
 
-An NPC type is `data/npcs/<id>.json`, and its conversation `data/dialogue/<id>.json` (one per file, named after its id; the checks are in `server/internal/dialogue`, the behaviour in [world-server.md](world-server.md#npcs-and-dialogue)). `data/npcs/dev_elder.json` is a dev-only example that no region places:
+An NPC type is `data/npcs/<id>.json`, and its conversation `data/dialogue/<id>.json` (one per file, named after its id; the checks are in `server/internal/dialogue`, the behaviour in [world-server.md](world-server.md#npcs-and-dialogue)). Grug, of Grug's Cave Problem:
 
 ```json
 {
-  "id": "dev_elder",
-  "name": "Dev Elder",
-  "examine": "A test caveman. He only turns up when a developer calls him.",
-  "dialogue": "dev_elder",
+  "id": "grug",
+  "name": "Grug",
+  "examine": "A sleepy caveman with a sore toe. His cave is just behind him.",
+  "dialogue": "grug",
   "model": {
     "shape": "caveman",
-    "look": { "bodyType": "lean", "skinTone": "tone_4", "hairStyle": "long", "hairColour": "grey", "beard": "long" },
-    "worn": ["pelt_loincloth"]
+    "look": { "bodyType": "broad", "skinTone": "tone_3", "hairStyle": "shaggy", "hairColour": "black", "beard": "short" },
+    "worn": ["pelt_loincloth", "fur_cape"]
   }
 }
 ```
 
 `model` is the placeholder look: the `caveman` shape, `data/appearance.json` ids (a part left out is the default) and worn item ids. The client gets the name, examine text and look in `client/data/npcs.json`.
 
-A dialogue is a start node and a map of nodes, each a line (`text`, then `options` or `next`) or a `branch`:
+A dialogue is a start node and a map of nodes, each a line (`text`, then `options` or `next`) or a `branch`. Part of Grug's (`data/dialogue/grug.json`):
 
 ```json
 {
-  "id": "dev_elder",
+  "id": "grug",
   "start": "start",
   "nodes": {
     "start": { "branch": [
-      { "if": [{ "item": "bones", "qty": 3 }], "node": "bones" },
+      { "if": [{ "quest": "grugs_cave_problem", "stage": 1 }], "node": "fish" },
+      { "if": [{ "quest": "grugs_cave_problem", "min": 255 }], "node": "done" },
       { "node": "hello" }
     ] },
     "hello": {
-      "text": "Hello, {player}. I'm the Dev Elder.",
+      "text": "Raptors in Grug's cave! Grug no sleep!",
       "options": [
-        { "text": "Can I have a fish?", "do": [{ "give": "lungfish" }], "next": "fish" },
-        { "text": "Teach me to chop.", "if": [{ "skill": "lumberjacking", "level": 5 }], "next": "chop" },
-        { "text": "Goodbye." }
+        { "id": "help", "text": "I'll clear them out for you.", "if": [{ "quest": "grugs_cave_problem", "stage": 0 }],
+          "do": [{ "start_quest": "grugs_cave_problem" }], "next": "plan" },
+        { "text": "Bye." }
+      ]
+    },
+    "done": {
+      "text": "Cave quiet. Grug sleep like rock.",
+      "options": [
+        { "text": "I lost my fur cape.", "if": [{ "item": "fur_cape", "qty": 1, "anywhere": true, "not": true }],
+          "do": [{ "give": "fur_cape" }], "next": "new_cape" },
+        { "text": "Bye." }
       ]
     }
   }

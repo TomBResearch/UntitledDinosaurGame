@@ -1,0 +1,19 @@
+{
+  "id": "grugs_cave_problem",
+  "name": "Grug's Cave Problem",
+  "premium": false,
+  "start": "Grug lives in the cave in the cliff, north-west of the camp where you start, and something is keeping him awake. Talk to him at the cave mouth.",
+  "requirements": { "skills": [], "quests": [] },
+  "stages": [
+    { "journal": "Small raptors have moved into Grug's cave, and he can't sleep. He has something for you before you go in: talk to Grug.",
+      "until": { "talk": { "npc": "grug", "option": "take_fish" } } },
+    { "journal": "Grug gave you 2 cooked Lungfish in case the raptors bite: if you're hurt, click one in your inventory to eat it. Kill the 3 small raptors in Grug's cave.",
+      "until": { "kill": { "creature": "small_raptor", "count": 3, "area": "grugs_cave" } } },
+    { "journal": "The cave is clear. Pick up the bones the raptors dropped, and bring Grug 3 Bones.",
+      "until": { "bring": { "npc": "grug", "items": [{ "item": "bones", "qty": 3 }] } } },
+    { "journal": "Grug has his bones. Talk to Grug.",
+      "until": { "talk": { "npc": "grug", "option": "finish" } } }
+  ],
+  "complete": "You cleared the small raptors out of Grug's cave and brought him their bones for his soup. Now he can sleep, and he gave you a Fur cape to keep you warm.",
+  "rewards": { "xp": [{ "skill": "crafting", "xp": 200 }], "items": [{ "item": "fur_cape", "qty": 1 }], "quest_points": 1 }
+}

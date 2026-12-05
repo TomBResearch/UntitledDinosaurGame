@@ -901,6 +901,15 @@
       }
     },
     {
+      "id": "fur_cape",
+      "name": "Fur cape",
+      "examine": "Grug's old fur, made into a cape. Warm, and only a little smelly.",
+      "stackable": false,
+      "tradeable": false,
+      "options": ["equip", "drop", "examine"],
+      "equip": { "slot": "back", "bonuses": { "defence": { "melee": 1, "ranged": 1, "voodoo": 1 } } }
+    },
+    {
       "id": "shell_ring",
       "name": "Shell ring",
       "examine": "A ring of polished shell. Pretty, and a little lucky.",

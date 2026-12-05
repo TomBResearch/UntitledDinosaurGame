@@ -1,7 +1,7 @@
 ---
 title: Inventory and equipment
 status: draft
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Inventory and equipment
@@ -30,7 +30,7 @@ Your equipment has a space for each part of you:
 |---|---|
 | Head | Hats and helmets |
 | Neck | Necklaces |
-| Back | Pelts and cloaks |
+| Back | Capes, like the **Fur cape** from [Grug's Cave Problem](grugs-cave-problem.md) |
 | Body | Tops |
 | Legs | Loincloths and leggings |
 | Hands | Gloves |

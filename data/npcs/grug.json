@@ -1,0 +1,12 @@
+{
+  "about": "Grug, who lives in the greybox's cave (Grug's Cave Problem, docs/design/quests.md). Placed by an NpcMarker at the cave mouth in client/regions/test_greybox/region.tscn.",
+  "id": "grug",
+  "name": "Grug",
+  "examine": "A sleepy caveman with a sore toe. His cave is just behind him.",
+  "dialogue": "grug",
+  "model": {
+    "shape": "caveman",
+    "look": { "bodyType": "broad", "skinTone": "tone_3", "hairStyle": "shaggy", "hairColour": "black", "beard": "short" },
+    "worn": ["pelt_loincloth", "fur_cape"]
+  }
+}

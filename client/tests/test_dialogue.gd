@@ -7,9 +7,10 @@ extends GutTest
 const GAME := preload("res://screens/game/game.tscn")
 ## welcome (Grug, entity 1048577), entity_enter Grug, entity_enter Ugg (from test_net_dispatch.gd).
 const WELCOME := "40138180400c746573745f67726579626f78e90a1444150081804000000447727567af09a402f015ff000c0044150080808001000003556767af09a402f015ff000c00"
-const ELDER := 11
-## The dev NPC in data/npcs/ (the only NPC type until M6 wave 2).
-const ELDER_ID := "dev_elder"
+const GRUG := 11
+## Grug, of Grug's Cave Problem (data/npcs/grug.json). The player in WELCOME is a caveman also
+## called Grug: the NPC is entity 11.
+const GRUG_ID := "grug"
 
 
 ## A NetClient that records the intents the game sends instead of opening a socket.
@@ -40,27 +41,27 @@ func _frame(messages: Array) -> PackedByteArray:
 	return w.buf
 
 
-func _elder_enter() -> Proto.EntityEnter:
+func _grug_enter() -> Proto.EntityEnter:
 	var m := Proto.EntityEnter.new()
-	m.entity = ELDER
+	m.entity = GRUG
 	m.kind = Proto.EntityKind.NPC
-	m.type_id = ELDER_ID
-	m.name = "Dev Elder"
+	m.type_id = GRUG_ID
+	m.name = "Grug"
 	m.position = Vector3i(-600, 146, 1600)
 	return m
 
 
 func _facing(yaw: int) -> Proto.NPCFacing:
 	var m := Proto.NPCFacing.new()
-	m.entity = ELDER
+	m.entity = GRUG
 	m.yaw = yaw
 	return m
 
 
 func _line(step: int, text: String, options: Array[String]) -> Proto.Dialogue:
 	var m := Proto.Dialogue.new()
-	m.npc = ELDER
-	m.name = "Dev Elder"
+	m.npc = GRUG
+	m.name = "Grug"
 	m.step = step
 	m.text = text
 	m.options = options
@@ -74,7 +75,7 @@ func _key(code: Key) -> InputEventKey:
 	return e
 
 
-## A game screen in the world with the dev elder in view.
+## A game screen in the world with Grug the NPC in view.
 func _game() -> Array:
 	var g: GameScreen = GAME.instantiate()
 	add_child_autofree(g)
@@ -83,36 +84,36 @@ func _game() -> Array:
 	opts.name = "Grug"
 	g.start(opts, net)
 	net.handle_frame(WELCOME.hex_decode(), NetClient.now_ms())
-	net.handle_frame(_frame([_elder_enter(), _facing(64)]), NetClient.now_ms())
+	net.handle_frame(_frame([_grug_enter(), _facing(64)]), NetClient.now_ms())
 	return [g, net]
 
 
 func test_the_catalog_has_names_and_looks_but_no_dialogue() -> void:
 	var c := NpcCatalog.shared()
-	assert_true(c.has(ELDER_ID))
-	assert_eq(c.name_of(ELDER_ID), "Dev Elder")
-	assert_ne(c.examine_of(ELDER_ID), "")
-	assert_eq(JsonRead.text(c.look_of(ELDER_ID), "hairColour"), "grey")
-	assert_eq(c.worn_of(ELDER_ID), ["pelt_loincloth"] as Array[String])
-	assert_eq(c.menu_labels(ELDER_ID), PackedStringArray(["Talk-to Dev Elder", "Examine Dev Elder", "Cancel"]))
+	assert_true(c.has(GRUG_ID))
+	assert_eq(c.name_of(GRUG_ID), "Grug")
+	assert_ne(c.examine_of(GRUG_ID), "")
+	assert_eq(JsonRead.text(c.look_of(GRUG_ID), "hairColour"), "black")
+	assert_eq(c.worn_of(GRUG_ID), ["pelt_loincloth", "fur_cape"] as Array[String])
+	assert_eq(c.menu_labels(GRUG_ID), PackedStringArray(["Talk-to Grug", "Examine Grug", "Cancel"]))
 	assert_eq(c.name_of("nobody"), "nobody", "an NPC this client doesn't know is named by its id")
 	var text := FileAccess.get_file_as_string(NpcCatalog.PATH)
 	assert_false(text.contains("\"dialogue\""), "the client data gives away which dialogue")
-	assert_false(FileAccess.file_exists("res://data/dialogue/dev_elder.json"), "dialogue stays on the server")
+	assert_false(FileAccess.file_exists("res://data/dialogue/grug.json"), "dialogue stays on the server")
 
 
 func test_an_npc_view_has_a_name_a_look_and_a_click_shape() -> void:
 	var v := NpcView.new()
-	v.setup(_elder_enter(), NpcCatalog.shared())
+	v.setup(_grug_enter(), NpcCatalog.shared())
 	add_child_autofree(v)
 	assert_eq(v.position, Vector3(-6.0, 1.46, 16.0))
-	assert_eq(v.label_text(), "Dev Elder")
-	assert_eq(JsonRead.text(v.model().look, "hairColour"), "grey")
-	assert_eq(JsonRead.text(v.model().look, "bodyType"), "lean")
-	assert_true(v.model().gear_showing().has("pelt_loincloth"))
+	assert_eq(v.label_text(), "Grug")
+	assert_eq(JsonRead.text(v.model().look, "hairColour"), "black")
+	assert_eq(JsonRead.text(v.model().look, "bodyType"), "broad")
+	assert_eq(v.model().gear_showing(), ["pelt_loincloth", "fur_cape"] as Array[String], "he wears his own Fur cape")
 	var click: StaticBody3D = v.get_node("Click")
 	assert_eq(click.collision_layer, 2, "NPCs are clicked on the node layer")
-	assert_eq(ResourceNodeView.entity_of(click), ELDER)
+	assert_eq(ResourceNodeView.entity_of(click), GRUG)
 	assert_true(NpcView.is_npc(click))
 	assert_false(CreatureView.is_creature(click))
 	v.set_facing(64)
@@ -124,16 +125,16 @@ func test_the_entity_manager_keeps_npcs() -> void:
 	var made := _game()
 	var g: GameScreen = made[0]
 	var net: FakeNet = made[1]
-	var n := g.entities().npc_view(ELDER)
+	var n := g.entities().npc_view(GRUG)
 	assert_not_null(n)
 	assert_eq(g.entities().npc_count(), 1)
 	assert_almost_eq(n.facing(), PI / 2.0, 0.0001, "npc_facing turned it")
-	var at: Vector3 = g.entities().position_of(ELDER)
+	var at: Vector3 = g.entities().position_of(GRUG)
 	assert_eq(at, n.position)
 	var leave := Proto.EntityLeave.new()
-	leave.entity = ELDER
+	leave.entity = GRUG
 	net.handle_frame(_frame([leave]), NetClient.now_ms())
-	assert_null(g.entities().npc_view(ELDER))
+	assert_null(g.entities().npc_view(GRUG))
 
 
 func test_a_left_click_talks_and_the_label_says_so() -> void:
@@ -141,28 +142,28 @@ func test_a_left_click_talks_and_the_label_says_so() -> void:
 	var g: GameScreen = made[0]
 	var net: FakeNet = made[1]
 	var p := GameScreen.Picked.new()
-	p.npc = ELDER
+	p.npc = GRUG
 	assert_eq(g.left_click_action(p), GameScreen.LeftClick.TALK)
-	assert_eq(g.left_click_label(p), "Talk-to Dev Elder")
-	assert_eq(g.hover_text(p), "Talk-to Dev Elder")
+	assert_eq(g.left_click_label(p), "Talk-to Grug")
+	assert_eq(g.hover_text(p), "Talk-to Grug")
 	g.left_click(p)
-	assert_eq(net.sent, ["talk_to %d" % ELDER] as Array[String])
+	assert_eq(net.sent, ["talk_to %d" % GRUG] as Array[String])
 	g.begin_use(3, "bones")
-	assert_eq(g.left_click_label(p), "Use Bones on Dev Elder")
+	assert_eq(g.left_click_label(p), "Use Bones on Grug")
 	g.cancel_use()
 
 	# The right-click menu: Talk-to, Examine (no server), Cancel.
-	g.open_npc_menu(ELDER, Vector2(100, 100))
+	g.open_npc_menu(GRUG, Vector2(100, 100))
 	var menu: PopupMenu = g.get_node("Hud/NpcMenu")
 	assert_eq(menu.item_count, 3)
-	assert_eq(menu.get_item_text(0), "Talk-to Dev Elder")
-	assert_eq(menu.get_item_text(1), "Examine Dev Elder")
+	assert_eq(menu.get_item_text(0), "Talk-to Grug")
+	assert_eq(menu.get_item_text(1), "Examine Grug")
 	menu.id_pressed.emit(GameScreen.NPC_TALK)
 	menu.hide()
-	g.choose_npc_option(ELDER, GameScreen.NPC_EXAMINE)
-	assert_string_contains((g.get_node("Hud/ChatBox") as ChatBox).shown_text(), NpcCatalog.shared().examine_of(ELDER_ID))
+	g.choose_npc_option(GRUG, GameScreen.NPC_EXAMINE)
+	assert_string_contains((g.get_node("Hud/ChatBox") as ChatBox).shown_text(), NpcCatalog.shared().examine_of(GRUG_ID))
 	g.choose_npc_option(999, GameScreen.NPC_TALK)
-	assert_eq(net.sent, ["talk_to %d" % ELDER, "talk_to %d" % ELDER] as Array[String], "examine and an NPC out of view send nothing")
+	assert_eq(net.sent, ["talk_to %d" % GRUG, "talk_to %d" % GRUG] as Array[String], "examine and an NPC out of view send nothing")
 
 
 func test_the_dialogue_box_shows_lines_and_sends_answers() -> void:
@@ -174,7 +175,7 @@ func test_the_dialogue_box_shows_lines_and_sends_answers() -> void:
 	net.handle_frame(_frame([_line(4, "Hello, Grug.", ["Who are you?", "A fish?", "Goodbye."] as Array[String])]), NetClient.now_ms())
 	assert_true(box.visible)
 	assert_false(g.ability_bar.visible, "keys 1-4 answer while it's open")
-	assert_eq(box.name_text(), "Dev Elder")
+	assert_eq(box.name_text(), "Grug")
 	assert_eq(box.line_text(), "Hello, Grug.")
 	var buttons := box.option_buttons()
 	assert_eq(buttons.size(), 3)

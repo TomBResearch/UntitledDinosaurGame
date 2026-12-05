@@ -12,7 +12,7 @@ import (
 
 // The tests run on the real greybox region with the real data/ settings. Useful points on it (from the
 // greybox hand-over): the spawn (-6, 1.25, 14); the NE hill top (58, ~15.5, -52), about 92 m away and
-// out of view, reached over the river ford; the cave mouth (-55, ~1, -36).
+// out of view, reached over the river ford; Grug's cave, 15 m wide inside, from its mouth at z -16 back to the cliff at z -40, around x -55.
 var loadData = sync.OnceValues(func() (*content.Content, error) { return content.Load("../../../data") })
 
 func testData(t testing.TB) (*content.Content, *navmesh.Region) {
@@ -90,7 +90,7 @@ type harness struct {
 
 // newHarness is a region on the greybox without its resource nodes, creatures or NPCs, so tests of
 // movement, view and chat see only players. newNodesHarness keeps the nodes, newCreaturesHarness
-// the creatures, and both keep the NPCs (Krag at the spawn camp).
+// the creatures, and both keep the NPCs (Krag at the spawn camp, Grug at his cave).
 func newHarness(t testing.TB) *harness {
 	t.Helper()
 	c, rf := testData(t)
@@ -109,12 +109,31 @@ func newNodesHarness(t testing.TB) *harness {
 	return harnessFor(t, c, &nodes)
 }
 
+// newCreaturesHarness has the greybox's creatures on open ground: the raptors near the spawn, the
+// Protoceratops herd and the matriarch. The raptors in quest areas (Grug's cave) are left out:
+// grug_test.go plays them.
 func newCreaturesHarness(t testing.TB) *harness {
 	t.Helper()
 	c, rf := testData(t)
 	creatures := *rf
 	creatures.ResourceNodes = nil
+	creatures.CreatureSpawns = openSpawns(rf)
 	return harnessFor(t, c, &creatures)
+}
+
+// openSpawns are the region's creature spawns outside every quest area.
+func openSpawns(rf *navmesh.Region) []navmesh.CreatureSpawn {
+	var out []navmesh.CreatureSpawn
+spawns:
+	for _, s := range rf.CreatureSpawns {
+		for i := range rf.QuestAreas {
+			if rf.QuestAreas[i].Contains(s.Pos) {
+				continue spawns
+			}
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 func harnessFor(t testing.TB, c *content.Content, rf *navmesh.Region) *harness {

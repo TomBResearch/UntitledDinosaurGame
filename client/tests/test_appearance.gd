@@ -73,6 +73,17 @@ func test_the_caveman_shows_a_look() -> void:
 	assert_eq(model.showing("beard"), "none")
 
 
+func test_the_fur_cape_is_drawn_on_the_back() -> void:
+	var model: CavemanModel = CAVEMAN.instantiate()
+	add_child_autofree(model)
+	model.apply_worn(["pelt_loincloth", "fur_cape"] as Array[String])
+	assert_eq(model.gear_showing(), ["pelt_loincloth", "fur_cape"] as Array[String])
+	var cape: Node3D = model.get_node("Gear/fur_cape/Cape")
+	assert_gt(cape.position.z, 0.0, "behind him: he faces -Z")
+	model.apply_worn(["pelt_loincloth"] as Array[String])
+	assert_eq(model.gear_showing(), ["pelt_loincloth"] as Array[String], "taken off, it hides")
+
+
 func test_every_hair_style_and_beard_has_a_piece() -> void:
 	var c := _catalog()
 	var model: CavemanModel = CAVEMAN.instantiate()

@@ -63,4 +63,11 @@ The first quest: a tutorial-sized side quest that teaches talking to NPCs, comba
 
 **Rewards:** 200 Crafting XP, a **Fur cape** and 1 quest point. The cape goes in the Back slot with +1 defence and no requirement (a first guess). Lose it and Grug gives you another. Quest points show in the journal; nothing needs them yet.
 
+Built in M6 wave 2 (`data/quests/grugs_cave_problem.json`, `data/npcs/grug.json`, `data/dialogue/grug.json`):
+- **Stage 1** moves on when you take the fish (Grug's "Thanks, Grug." option, id `take_fish`), so walking off before then leaves you on it, and a full inventory refuses the fish and keeps you there.
+- **Stage 2** counts small raptors that die inside the `grugs_cave` area: the inside of the cave, up to its mouth. The raptors near the spawn don't count.
+- **Stage 3** takes the 3 Bones as you start talking to Grug; **stage 4** finishes when you pick "Glad to help, Grug." in that same conversation.
+- **The Fur cape** gives +1 defence against all three classes (melee, ranged and Voodoo), and isn't tradeable (a first guess: it's a quest reward Grug replaces for free).
+- **A new cape** is offered once the quest is done and you have none carried, worn or in the bank. One on the ground doesn't count.
+
 The first quest series opener was moved to a later milestone by the owner on 2026-12-04.

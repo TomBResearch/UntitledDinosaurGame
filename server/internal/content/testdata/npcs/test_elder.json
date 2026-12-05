@@ -1,0 +1,12 @@
+{
+  "about": "A test NPC for the NPC and dialogue checks in internal/content (npcs_test.go). Not game content.",
+  "id": "test_elder",
+  "name": "Test Elder",
+  "examine": "A test caveman. He only exists in tests.",
+  "dialogue": "test_elder",
+  "model": {
+    "shape": "caveman",
+    "look": { "bodyType": "lean", "skinTone": "tone_4", "hairStyle": "long", "hairColour": "grey", "beard": "long" },
+    "worn": ["pelt_loincloth"]
+  }
+}

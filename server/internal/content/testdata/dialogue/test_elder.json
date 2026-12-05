@@ -1,6 +1,6 @@
 {
-  "about": "The dev-only Dev Elder's dialogue (data/npcs/dev_elder.json): a tour of what dialogue can do without a quest engine. Placeholder wording, not game content.",
-  "id": "dev_elder",
+  "about": "Test Elder's dialogue (testdata/npcs/test_elder.json), for the checks in npcs_test.go. Not game content.",
+  "id": "test_elder",
   "start": "start",
   "nodes": {
     "start": {
@@ -10,7 +10,7 @@
       ]
     },
     "hello": {
-      "text": "Hello, {player}. I'm the Dev Elder. I'm here to test talking.",
+      "text": "Hello, {player}. I'm the Test Elder. I'm here to test talking.",
       "options": [
         { "text": "What can you do?", "next": "about" },
         { "text": "Can I have a fish?", "do": [{ "give": "lungfish" }], "next": "fish" },

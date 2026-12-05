@@ -1,7 +1,7 @@
 ---
 title: Small raptor
 status: draft
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # Small raptor
@@ -14,7 +14,7 @@ updated: 2026-12-02
 | Attacks | Bites and claws, about as often as a club swings |
 | Behaviour | Passive: it won't attack you first |
 | Drops | Bones, and often shells, small teeth or flint ([below](#drops)) |
-| Where | In a pack of three, a short walk south-west of where you start |
+| Where | In a pack of three, a short walk south-west of where you start, and three more in Grug's cave, north-west ([Grug's Cave Problem](grugs-cave-problem.md)) |
 
 Small raptors wander around their patch of grass. Hit one and it bites back, chasing you if you run. Go far enough and it gives up, trots home and heals. Kill it and it drops its **bones**, and often something else, for you: only you can see them, for 2 minutes ([The bank](bank.md#dropping-things)). Another one turns up after a while.
 

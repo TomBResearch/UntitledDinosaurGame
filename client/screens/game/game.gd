@@ -1236,7 +1236,7 @@ func choose_creature_option(entity: int, option: int) -> void:
 			_chat.add_info(CreatureCatalog.shared().examine_of(c.creature_id))
 
 
-## Opens the right-click menu for an NPC in view: "Talk-to Dev Elder", "Examine Dev Elder", "Cancel".
+## Opens the right-click menu for an NPC in view: "Talk-to Grug", "Examine Grug", "Cancel".
 func open_npc_menu(entity: int, at: Vector2) -> void:
 	var n := _entities.npc_view(entity)
 	if n == null:
