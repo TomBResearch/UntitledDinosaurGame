@@ -86,6 +86,20 @@ static func item_refused_text(m: Proto.ItemRefused, catalog: ItemCatalog) -> Str
 	return "You can't do that."
 
 
+## The English text for a dialogue_message.
+static func dialogue_text(m: Proto.DialogueMessage, catalog: ItemCatalog) -> String:
+	match m.note:
+		Proto.DialogueNote.CANT_REACH:
+			return "You can't reach them."
+		Proto.DialogueNote.INVENTORY_FULL:
+			return "You don't have enough inventory space."
+		Proto.DialogueNote.MISSING_ITEMS:
+			return "You don't have the %s any more." % catalog.name_of(m.item_id).to_lower()
+		Proto.DialogueNote.NOT_NOW:
+			return "You can't do that just now."
+	return "You can't do that."
+
+
 ## The English text for a gather_message, worded with the node's action and tool from data/nodes/.
 static func gather_text(m: Proto.GatherMessage, nodes: NodeCatalog, items: ItemCatalog) -> String:
 	var verb := nodes.action_of(m.node_id).to_lower()

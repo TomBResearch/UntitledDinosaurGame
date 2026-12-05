@@ -46,6 +46,8 @@ const (
 	ReasonDrink
 	// ReasonFired: ammo fired and not recovered (docs/design/combat.md, "Ranged").
 	ReasonFired
+	// ReasonDialogue: given or taken by an NPC in a conversation (data/dialogue/).
+	ReasonDialogue
 )
 
 func (r Reason) String() string {
@@ -70,6 +72,8 @@ func (r Reason) String() string {
 		return "drink"
 	case ReasonFired:
 		return "fired"
+	case ReasonDialogue:
+		return "dialogue"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }

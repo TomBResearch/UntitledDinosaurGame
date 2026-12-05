@@ -156,6 +156,12 @@ type entity struct {
 	rootUntil uint32
 	// Creatures only.
 	creature *creatureState
+	// NPCs only.
+	npc *npcState
+	// Players: their conversation with an NPC (dialogue.go), and the step of the last line they were
+	// sent, which counts up for as long as they're in the region.
+	talk     talkState
+	talkStep uint32
 
 	// Ground items only: the stack lying there, its owner's key, and the tick it disappears.
 	ground  item.Stack
