@@ -101,6 +101,14 @@ signal ability_used(msg: Proto.AbilityUsed)
 signal ability_message(msg: Proto.AbilityMessage)
 ## An attack is coming down on the ground: show its shape until it lands (ground_shape).
 signal ground_shape(msg: Proto.GroundShape)
+## A line of the conversation you're in: show the dialogue box (dialogue).
+signal dialogue(msg: Proto.Dialogue)
+## Your conversation ended: close the dialogue box (dialogue_closed).
+signal dialogue_closed
+## Why talking or an answer did nothing (dialogue_message).
+signal dialogue_message(msg: Proto.DialogueMessage)
+## Which way an NPC in view faces, straight after its entity_enter (npc_facing).
+signal npc_facing(msg: Proto.NPCFacing)
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
 signal disconnected(detail: String, was_kicked: bool)
@@ -287,6 +295,24 @@ func send_use_ability(key: int, target: int, point: Vector3i) -> void:
 func send_attack(entity: int) -> void:
 	var m := Proto.Attack.new()
 	m.entity = entity
+	_send(m)
+
+
+## Asks to talk to an NPC in view (its entity id): the server walks you there and opens the
+## conversation with dialogue.
+func send_talk_to(entity: int) -> void:
+	var m := Proto.TalkTo.new()
+	m.entity = entity
+	_send(m)
+
+
+## Answers the dialogue line with this step: option 0 continues a line with no options, 1-4 picks an
+## option; close ends the conversation (Esc).
+func send_dialogue_reply(step: int, option: int, close: bool = false) -> void:
+	var m := Proto.DialogueReply.new()
+	m.step = step
+	m.option = option
+	m.close = close
 	_send(m)
 
 
@@ -487,6 +513,14 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			rare_drop.emit(m as Proto.RareDrop)
 		Proto.MSG_CREATURE_CALL:
 			creature_call.emit(m as Proto.CreatureCall)
+		Proto.MSG_DIALOGUE:
+			dialogue.emit(m as Proto.Dialogue)
+		Proto.MSG_DIALOGUE_CLOSED:
+			dialogue_closed.emit()
+		Proto.MSG_DIALOGUE_MESSAGE:
+			dialogue_message.emit(m as Proto.DialogueMessage)
+		Proto.MSG_NPC_FACING:
+			npc_facing.emit(m as Proto.NPCFacing)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

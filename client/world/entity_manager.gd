@@ -1,6 +1,7 @@
 class_name EntityManager
 extends Node3D
-## Keeps a view for every entity the server says is in view, and moves each one to its place on
+## Keeps a view for every entity the server says is in view (players, creatures, resource nodes and
+## NPCs), and moves each one to its place on
 ## the estimated server clock every frame (docs/architecture/networking.md, "Clock sync" and
 ## "Movement playback"):
 ## - your own character at the current estimated tick, so your movement shows as soon as the path
@@ -23,6 +24,9 @@ var nodes_catalog: NodeCatalog = null
 ## Creatures in view, by entity id.
 var _creatures: Dictionary[int, CreatureView] = {}
 var creatures_catalog: CreatureCatalog = null
+## NPCs in view, by entity id. They never move.
+var _npcs: Dictionary[int, NpcView] = {}
+var npcs_catalog: NpcCatalog = null
 var _last_frame_ms: float = 0.0
 
 
@@ -46,6 +50,7 @@ func attach(client: NetClient) -> void:
 	net.combat_level_changed.connect(_on_combat_level)
 	net.projectile.connect(_on_projectile)
 	net.blast.connect(_on_blast)
+	net.npc_facing.connect(_on_npc_facing)
 
 
 ## Removes every view (on welcome and on disconnect).
@@ -59,6 +64,9 @@ func clear() -> void:
 	for c: CreatureView in _creatures.values():
 		c.queue_free()
 	_creatures.clear()
+	for npc: NpcView in _npcs.values():
+		npc.queue_free()
+	_npcs.clear()
 	self_view = null
 
 
@@ -89,7 +97,16 @@ func creature_count() -> int:
 	return _creatures.size()
 
 
-## Where an entity in view (player or creature) is drawn, or null.
+## An NPC in view, or null.
+func npc_view(entity: int) -> NpcView:
+	return _npcs.get(entity, null)
+
+
+func npc_count() -> int:
+	return _npcs.size()
+
+
+## Where an entity in view (player, creature or NPC) is drawn, or null.
 func position_of(entity: int) -> Variant:
 	var v := view(entity)
 	if v != null:
@@ -97,6 +114,9 @@ func position_of(entity: int) -> Variant:
 	var c := creature_view(entity)
 	if c != null:
 		return c.position
+	var npc := npc_view(entity)
+	if npc != null:
+		return npc.position
 	return null
 
 
@@ -138,8 +158,11 @@ func _on_entity_entered(m: Proto.EntityEnter) -> void:
 	if m.kind == Proto.EntityKind.CREATURE:
 		_add_creature(m)
 		return
+	if m.kind == Proto.EntityKind.NPC:
+		_add_npc(m)
+		return
 	if m.kind != Proto.EntityKind.PLAYER:
-		return  # NPCs arrive in a later milestone.
+		return
 	_remove(m.entity)
 	var v: PlayerView = PLAYER_SCENE.instantiate()
 	v.setup(m, _tick_hz(), net != null and m.entity == net.entity_id)
@@ -202,6 +225,22 @@ func _add_creature(m: Proto.EntityEnter) -> void:
 	add_child(c)
 	_creatures[m.entity] = c
 	c.update_view(draw_tick(m.entity, net.server_tick_now()), 0.0)
+
+
+func _add_npc(m: Proto.EntityEnter) -> void:
+	_remove(m.entity)
+	if npcs_catalog == null:
+		npcs_catalog = NpcCatalog.shared()
+	var n := NpcView.new()
+	n.setup(m, npcs_catalog)
+	add_child(n)
+	_npcs[m.entity] = n
+
+
+func _on_npc_facing(m: Proto.NPCFacing) -> void:
+	var n := npc_view(m.entity)
+	if n != null:
+		n.set_facing(m.yaw)
 
 
 ## A hit: a splat and the HP bar over the target, and the attacker's swing.
@@ -324,6 +363,10 @@ func _on_gather_stopped(m: Proto.GatherStopped) -> void:
 
 
 func _remove(entity: int) -> void:
+	var npc := npc_view(entity)
+	if npc != null:
+		_npcs.erase(entity)
+		npc.queue_free()
 	var creature := creature_view(entity)
 	if creature != null:
 		_creatures.erase(entity)
