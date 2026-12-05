@@ -152,7 +152,8 @@ const goodRegion = `{
   "format": 2, "region_id": "tiny", "source_hash": "` + "abababababababababababababababababababababababababababababababab" + `",
   "navmesh": {"vertices": [[0,0,0],[4,0,0],[4,0,4],[0,0,4]], "polygons": [[0,1,2,3]]},
   "player_spawns": [{"pos": [1,0,1]}], "respawn_points": [],
-  "stations": [{"station": "camp_fire", "pos": [2,0,2]}, {"station": "knapping_stone", "pos": [3,0,1]}, {"station": "camp_fire", "pos": [1,0,3]}], "creature_spawns": [], "resource_nodes": [], "exits": [], "entry_points": [],
+  "stations": [{"station": "camp_fire", "pos": [2,0,2]}, {"station": "knapping_stone", "pos": [3,0,1]}, {"station": "camp_fire", "pos": [1,0,3]}], "creature_spawns": [], "resource_nodes": [],
+  "npcs": [{"npc_id": "elder", "pos": [2,0,1], "yaw": 1.571}], "exits": [], "entry_points": [],
   "quest_areas": [{"id": "den", "shape": "box", "pos": [2,0,2], "size": [2,2,4], "yaw": 0.785}, {"id": "pool", "shape": "cylinder", "pos": [10,1,10], "radius": 3, "height": 2}]
 }`
 
@@ -170,6 +171,9 @@ func TestParseRegion(t *testing.T) {
 	}
 	if got := r.StationsOf("knapping_stone"); len(got) != 1 || got[0] != (Vec3{3, 0, 1}) {
 		t.Errorf("knapping stones %v", got)
+	}
+	if len(r.NPCs) != 1 || r.NPCs[0] != (NPC{NPCID: "elder", Pos: Vec3{2, 0, 1}, Yaw: 1.571}) {
+		t.Errorf("npcs %+v", r.NPCs)
 	}
 	if len(r.QuestAreas) != 2 || r.QuestArea("den") == nil || r.QuestArea("pool") == nil || r.QuestArea("nope") != nil {
 		t.Fatalf("quest areas %+v", r.QuestAreas)
@@ -223,6 +227,9 @@ func TestRejectsBadRegionFiles(t *testing.T) {
 		{"bad id", `"tiny"`, `"Tiny Region"`, "bad region_id"},
 		{"bad hash", `"abab`, `"zzab`, "source_hash"},
 		{"spawn off the mesh", `[1,0,1]`, `[1,0,20]`, "player_spawns[0]"},
+		{"npc off the mesh", `[2,0,1]`, `[2,0,20]`, "npcs[0]"},
+		{"npc with no type", `"npc_id": "elder"`, `"npc_id": ""`, "npcs[0] has no npc_id"},
+		{"npc yaw out of range", `"yaw": 1.571`, `"yaw": 9`, "npcs[0]: yaw"},
 		{"no navmesh", `"navmesh"`, `"navmesh_old"`, "unknown field"},
 		{"trailing data", "\n}", "\n} {}", "after top-level value"},
 		{"bad area id", `"den"`, `"Den"`, "quest_areas[0] has a bad id"},

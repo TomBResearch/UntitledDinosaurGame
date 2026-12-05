@@ -8,6 +8,7 @@ const ResourceNodeScript := preload("res://regions/markers/resource_node.gd")
 const EntryPointScript := preload("res://regions/markers/entry_point.gd")
 const RegionExitScript := preload("res://regions/markers/region_exit.gd")
 const BankMarkerScript := preload("res://regions/markers/bank_marker.gd")
+const NpcMarkerScript := preload("res://regions/markers/npc_marker.gd")
 const QuestTriggerScript := preload("res://regions/markers/quest_trigger.gd")
 
 
@@ -83,6 +84,12 @@ func test_builds_a_full_region() -> void:
 		"wander_radius": 8.0, "respawn_s": 45.0,
 	}])
 	_eq(data, "resource_nodes", [{"pos": [0.0, 0.0, 0.0], "node_id": "oak_tree"}])
+	var npcs: Array = data["npcs"]
+	assert_eq(npcs.size(), 1)
+	var npc: Dictionary = npcs[0]
+	_eq(npc, "npc_id", "elder")
+	_eq(npc, "pos", [3.0, 0.0, -2.0])
+	assert_almost_eq(_at(npc, "yaw") as float, -PI / 2.0, 0.0001, "an NPC faces the way its marker turns")
 	var entries: Array = data["entry_points"]
 	var entry: Dictionary = entries[0]
 	_eq(entry, "entry_id", "from_cave")
@@ -235,8 +242,9 @@ func test_markers_missing_ids_are_refused() -> void:
 	(root.find_child("Creature", true, false) as SpawnPoint).creature_id = ""
 	(root.find_child("Tree", true, false) as ResourceNode).node_id = ""
 	(root.find_child("Exit", true, false) as RegionExit).target_entry = ""
+	(root.find_child("Elder", true, false) as NpcMarker).npc_id = ""
 	var errors := RegionExport.build(root, "r", "h").errors
-	assert_eq(errors.size(), 3, str(errors))
+	assert_eq(errors.size(), 4, str(errors))
 
 
 func test_duplicate_entry_ids_are_refused() -> void:
@@ -295,6 +303,12 @@ func _region() -> Node3D:
 	tree.name = "Tree"
 	tree.set("node_id", "oak_tree")
 	root.add_child(tree)
+
+	var elder := _marker(NpcMarkerScript, Vector3(2.0, 0.0, -2.0))
+	elder.name = "Elder"
+	elder.rotation.y = -PI / 2.0
+	elder.set("npc_id", "elder")
+	group.add_child(elder)
 
 	var entry := _marker(EntryPointScript, Vector3(0.0, 0.0, -10.0))
 	entry.rotation.y = PI / 2.0

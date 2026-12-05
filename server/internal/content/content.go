@@ -18,6 +18,7 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/dialogue"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
@@ -121,6 +122,11 @@ type Content struct {
 	// Drops is data/drops/*.json: the creature drop tables. Server only; the wiki shows them, rare
 	// chances as "rare" (EmitWiki).
 	Drops *drops.Catalog
+	// Dialogue is data/npcs/*.json and data/dialogue/*.json: the NPC types and their conversations.
+	// The client gets only the NPCs' names, examine text and looks (npcs.json, made by EmitClient);
+	// the dialogue stays on the server, which runs every conversation.
+	Dialogue *dialogue.Catalog
+
 	// Quests is data/quests/*.json. The client gets only what the journal shows (quests.json, made by
 	// EmitClient): names, journal text, requirements and rewards, but not what moves a stage on.
 	Quests *quest.Catalog
@@ -199,6 +205,14 @@ func Load(dir string) (*Content, error) {
 		problems = append(problems, err)
 	}
 	dropFiles, err := readDir[drops.File](c, dir, "drops")
+	if err != nil {
+		problems = append(problems, err)
+	}
+	npcFiles, err := readDir[dialogue.NPCFile](c, dir, "npcs")
+	if err != nil {
+		problems = append(problems, err)
+	}
+	dialogueFiles, err := readDir[dialogue.File](c, dir, "dialogue")
 	if err != nil {
 		problems = append(problems, err)
 	}
@@ -351,6 +365,9 @@ func Load(dir string) (*Content, error) {
 			}
 		}
 	}
+	if c.SkillSet != nil && c.Items != nil && len(problems) == 0 {
+		problems = append(problems, c.loadDialogue(npcFiles, dialogueFiles)...)
+	}
 	var regionProblems []error
 	c.Regions, regionProblems = loadRegions(dir)
 	problems = append(problems, regionProblems...)
@@ -399,6 +416,15 @@ func Load(dir string) (*Content, error) {
 			for i, n := range r.ResourceNodes {
 				if c.Nodes.Get(n.NodeID) == nil {
 					problems = append(problems, fmt.Errorf("regions/%s.region.json: resource_nodes[%d] is unknown node %q", r.ID, i, n.NodeID))
+				}
+			}
+		}
+	}
+	if c.Dialogue != nil {
+		for _, r := range c.Regions {
+			for i, n := range r.NPCs {
+				if c.Dialogue.NPC(n.NPCID) == nil {
+					problems = append(problems, fmt.Errorf("regions/%s.region.json: npcs[%d] is unknown NPC %q", r.ID, i, n.NPCID))
 				}
 			}
 		}
@@ -535,6 +561,9 @@ func (c *Content) EmitClient(dir string) error {
 		}
 	}
 	if err := c.emitCreatures(dir); err != nil {
+		return err
+	}
+	if err := c.emitNPCs(dir); err != nil {
 		return err
 	}
 	if err := c.emitQuests(dir); err != nil {

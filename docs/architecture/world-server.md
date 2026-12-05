@@ -123,6 +123,7 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
   "stations": [{"station": "camp_fire", "pos": [x, y, z]}, {"station": "knapping_stone", "pos": [x, y, z]}],
   "creature_spawns": [],
   "creature_spawns": [{"count": 3, "creature_id": "small_raptor", "pos": [x, y, z], "respawn_s": 0.0, "wander_radius": 0.0}],
+  "npcs": [{"npc_id": "grug", "pos": [x, y, z], "yaw": 0.0}],
   "resource_nodes": [],
   "exits": [],
   "entry_points": [],
@@ -138,6 +139,7 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
   - Adjacency isn't stored. Two polygons are linked only if they share both vertices of an edge (within 1 cm), so a T-junction (one long edge against two short ones) isn't linked. A normal single-pass Godot bake shouldn't produce them.
 - **Spawn and respawn points, and banks,** must be within 5 m of the navmesh. A bank's `pos` is where players stand to use it; the region snaps it onto the mesh. At most 256 (`bank_open` names one with a byte). So must **stations**, where `station` is a `data/stations.json` id and `pos` is the station itself (not snapped). The region numbers each kind separately, in file order, and refuses an unknown kind; at most 256 of each kind (`station_use` names one with a byte). Format 2 (M4) replaced format 1's `camp_fires` list with `stations`, so new kinds of station need no new field.
 - **Creature spawns** are read into `navmesh.CreatureSpawn`: a creature id, `count` (1–50), and the marker's own `wander_radius` (m) and `respawn_s`, where 0 means the creature's own from `data/creatures/`. The spawn must be within 5 m of the navmesh; `dataval` checks the creature exists and that the wander radius is inside its leash.
+- **NPCs** (M6) are read into `navmesh.NPC`: a `data/npcs/` id, where it stands and which way it faces (`yaw`, as below). The list is optional, so older files without it still load. Each must be within 5 m of the navmesh, with a yaw within ±2π; `dataval` checks the NPC type exists ([NPCs and dialogue](#npcs-and-dialogue)).
 - **Quest areas** (M6) are read into `navmesh.QuestArea`: an id (lower-case, unique in the region; `dataval` also checks it's in no other region), and a box (`pos` its centre, `size` its full size, `yaw` about +Y) or an upright cylinder (`pos` its centre, `radius`, `height`), each up to 500 m. `QuestArea.Contains` says whether a point is inside. The field may be missing (older exports): no areas. They're placed as `QuestTrigger` areas ([content-pipeline.md](content-pipeline.md#building-a-region-godot)).
 - **Markers:** `exits` and `entry_points` are kept raw (`json.RawMessage`) for the tasks that use them. The exporter writes these shapes (and `resource_nodes` as below):
   - resource node: `{"node_id", "pos"}`
@@ -236,9 +238,10 @@ For trying features before what drives them exists, `cmd/world -dev-commands` le
 | `::xp <skill id or all> <amount>` | Grants XP, for example `::xp lumberjacking 500` |
 | `::hp <amount>` | Sets your HP (1 to your maximum), for example `::hp 5` to try dying |
 | `::lucky` | The next creature whose loot is yours drops its rarest drop ([Drop tables](#drop-tables)), to see a rare drop without 100 kills |
+| `::npc <npc id>` | Puts an NPC of that `data/npcs/` type 1.5 m north of you, facing you, until the world restarts (at most 16 a region), for example `::npc dev_elder` to try talking ([NPCs and dialogue](#npcs-and-dialogue)) |
 | `::quest start <id>` | Starts a quest, if you meet its requirements (dev players never have Premium) |
 | `::quest stage <id> <n\|done>` | Moves a quest you've started forward to stage n, or finishes it (with its rewards) |
-| `::quest talk <npc> [option]` | Reports that you talked to an NPC (and picked an option), as dialogue will: talk and bring stages for it move on |
+| `::quest talk <npc> [option]` | Reports that you talked to an NPC (and picked an option) without a conversation, as dialogue does: talk and bring stages for it move on |
 | `::shape <circle\|cone\|line\|ring> [warn ms]` | Casts a test ground shape facing +X near you, landing after the warning (at least `min_warn_ms`) for 10 damage on every player in it, from nobody ([Ground shapes](#ground-shapes)). Try dashing out of it. |
 
 ## Shutdown
@@ -478,10 +481,52 @@ The rules are in [herbology.md](../design/herbology.md#boost-rules). The code: t
 
 ## Walking up to things
 
-`server/internal/region/interact.go`. Using a bank, picking up an item, gathering from a resource node, using a station, or using an item on a creature or node for a quest (and later talking to NPCs) means walking up to it first, all on the server:
+`server/internal/region/interact.go`. Using a bank, picking up an item, gathering from a resource node, using a station, talking to an NPC, or using an item on an NPC, creature or node for a quest means walking up to it first, all on the server:
 - The intent names the target. If the player is already within reach (`data/progression.json` `interact.reach_m`, 2 m, 3D), they stop and use it at once.
 - Otherwise the region walks them to it, like a click on the ground (`move_to`'s path finding, in the same tick), and remembers the goal. When the walk ends it checks reach again: in reach, it acts; out of reach (the walk couldn't get there), `item_refused(cant_reach)` (`gather_message(cant_reach)` for a node, `make_message(cant_reach)` for a station); the target gone, `item_refused(gone)`. A resource node or a station is walked to `gathering.stand_m` from it rather than into it.
 - A `move_to`, or another target, replaces the goal, so a click elsewhere cancels it.
+
+## NPCs and dialogue
+
+`server/internal/dialogue` (the content) and `server/internal/region/dialogue.go` (conversations). Design: [quests.md](../design/quests.md#dialogue).
+- **NPC types** are `data/npcs/<id>.json`: a name, examine text, a placeholder look (`model`: the caveman shape with appearance ids and worn item ids, checked against `data/appearance.json` and the items) and the id of its dialogue. `dataval` emits the name, examine text and look to `client/data/npcs.json`. **Dialogue is never sent to the client** whole: only the line being shown.
+- **NPCs** are entities of kind `npc`, made when the region starts from the region file's `npcs` (the scene's `NpcMarker`s). They stand still. Straight after an NPC's `entity_enter` comes `npc_facing` (its yaw in 256ths of a turn), so `entity_enter` didn't change. `data/npcs/dev_elder.json` is a dev-only NPC that no region places; `::npc dev_elder` puts one next to you ([Dev commands](#dev-commands)).
+- **Dialogues** are `data/dialogue/<id>.json`: a start node and a map of nodes. A **line** node has the NPC's text (up to 400 characters once filled in; `{player}` is your name, and `{<name>}` a text another engine registers) and either up to 4 options or a `next` (none: continuing ends the conversation). A **branch** node has no text: it goes to the first target whose conditions hold, and the last target has none, so it always goes somewhere. An **option** has text (up to 80 characters), an optional id (its number if not set), conditions (`if`: it's only offered while they all hold), effects (`do`) and a `next` (none: it ends the conversation).
+  - **Conditions**, each one of: a quest's stage (exactly `stage`, or between `min` and `max`; 0 is not started), having `qty` of an item (in the inventory, or `anywhere` including what's worn and the bank), a skill's level (not boosted), or a named `check` another engine registers. `not` turns it round.
+  - **Effects**, each one of: `give` or `take` an item, `start_quest`, `set_stage` (1–1,000), or a named `action` another engine registers.
+  - **Validation** (`dataval`, so the fast check) refuses unknown fields, ids, items and skills, a branch whose last target has conditions (or any other has none), branch loops, nodes nothing reaches, lines that are too long, unknown placeholders, more than 4 options, both options and `next`, and a dialogue no NPC uses. When the region starts, it refuses any check, action, text or quest hook that a dialogue uses and nobody registered.
+- **Talking:** `talk_to` names an NPC within click range (150 m). The player stops what they were doing and walks up to it ([Walking up to things](#walking-up-to-things)); `dialogue_message(cant_reach)` if they can't get there. In reach, listeners hear `Talked`, the start node is resolved through branches, and the player gets `dialogue`: the NPC, its name, a **step** number, the text, and the options whose conditions hold, numbered 1 to however many there are.
+- **Answering:** `dialogue_reply` names the step and continue (0, only on a line with no options), an option as numbered, or close.
+  - An answer to an older step, or with no conversation, is ignored (late, not unfair: a double press). Continuing a line that has options, or naming an option past those offered, is invalid.
+  - The option's conditions are checked again: if one changed since the line was shown, the player gets `dialogue_message(not_now)` and the line again.
+  - The effects happen **all or nothing**: `CanStart` for each quest start and `CanDo` for each action first, then every item taken and given in one `item.Holder.Make` (reason `dialogue`, so the ledger sees it), then the quest changes and actions in data order. Missing items (`missing_items`, with the item) or no room (`inventory_full`) refuse the option and show the line again.
+  - Then listeners hear `Chose` (the NPC, dialogue, node and option id), and the conversation goes to the option's `next`, or ends with `dialogue_closed`.
+- **Ending:** walking away (beyond `interact.reach_m`, checked every tick), dying, fighting, the NPC going, `close`, or any intent other than answering, chat, the combat settings and rearranging the inventory ends it, with `dialogue_closed`.
+- **Hooks** are how other engines take part, all on the tick goroutine, with `p` the player's entity id (`region.DialogueHooks`: given in `Config.Hooks`, or added to `Region.hooks` in `New` before `checkDialogueHooks` by an engine in this package):
+
+  ```go
+  type QuestHooks interface {
+      Stage(p EntityID, quest string) int           // 0: not started
+      CanStart(p EntityID, quest string) bool       // asked before any effect happens
+      Start(p EntityID, quest string)
+      SetStage(p EntityID, quest string, stage int) // 1..1000
+  }
+  type DialogueListener interface {
+      Talked(p EntityID, npc string)       // a conversation started, before its first line
+      Chose(p EntityID, c DialogueChoice)  // an option was picked, after its effects
+  }
+  type DialogueHooks struct {
+      Quests    QuestHooks
+      Listeners []DialogueListener
+      Checks    map[string]func(p EntityID) bool   // {"check": name}
+      Actions   map[string]DialogueAction          // {"action": name}: CanDo, then Do
+      Texts     map[string]func(p EntityID) string // {name} in a line
+  }
+  ```
+
+  A `CanStart` or `CanDo` that says no should tell the player why with its own message. Wave 2's Hunting master registers its checks, actions and texts (`hunting_has_task`, `hunting_assign`, `{hunting_task}`) the same way.
+- `Stats.Talks`, `TalksEnded`, `DialogueLines`, `DialogueChoices`, `DialogueRefused`, `DialogueStale`, `DialogueInvalid` and `TalkInvalid` count them.
+- **Tests** (`internal/dialogue`, `internal/content/npcs_test.go`, `internal/region/dialogue_test.go`, tick-stepped with a fake quest engine): NPCs from the region file and their facing; walking up and talking; branches by quest stage, items, skill and checks; giving and taking items with the ledger; a full inventory refusing an option and changing nothing; starting a quest and setting stages, with `CanStart` saying no; actions and texts; the listener events; walking away, closing, using an item, being pushed out of reach and dying ending it while chat and moving items don't; forged, stale and out-of-range answers; talking from too far; a region refusing to start with a hook missing; and `::npc`.
 
 ## The bank
 

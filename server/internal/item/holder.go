@@ -49,6 +49,8 @@ const (
 	// ReasonQuest: a quest's reward items, or items a quest took (brought to an NPC, or used up on
 	// something).
 	ReasonQuest
+	// ReasonDialogue: given or taken by an NPC in a conversation (data/dialogue/).
+	ReasonDialogue
 )
 
 func (r Reason) String() string {
@@ -75,6 +77,8 @@ func (r Reason) String() string {
 		return "fired"
 	case ReasonQuest:
 		return "quest"
+	case ReasonDialogue:
+		return "dialogue"
 	}
 	return fmt.Sprintf("Reason(%d)", uint8(r))
 }

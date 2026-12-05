@@ -110,7 +110,7 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "abilities.json,appearance.json,content_hash.txt,creatures.json,items.json,nodes,progression.json,quests.json,recipes,skills.json,stations.json" {
+	if strings.Join(names, ",") != "abilities.json,appearance.json,content_hash.txt,creatures.json,items.json,nodes,npcs.json,progression.json,quests.json,recipes,skills.json,stations.json" {
 		t.Errorf("unexpected client files: %v", names)
 	}
 	// The client knows a creature's name, look and level, never its stats (ADR 0008).

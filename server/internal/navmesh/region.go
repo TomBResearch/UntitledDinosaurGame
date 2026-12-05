@@ -35,6 +35,10 @@ type Region struct {
 	// CreatureSpawns are where creatures live: a creature type (data/creatures/), how many, and the
 	// spawn's own wander radius and respawn time (0: the creature's).
 	CreatureSpawns []CreatureSpawn
+	// NPCs are the people placed in the region: an NPC type (data/npcs/) at a point within the snap
+	// radius of the navmesh, facing Yaw.
+	NPCs []NPC
+
 	// QuestAreas are the QuestTrigger areas: named boxes and cylinders that quests use for "reach a
 	// place" and "kill inside a place" (docs/design/quests.md). Ids are unique in the region.
 	QuestAreas []QuestArea
@@ -73,6 +77,14 @@ type CreatureSpawn struct {
 	WanderRadius, RespawnS float64
 }
 
+// NPC is an NPC marker: which NPC type stands where, facing which way.
+type NPC struct {
+	NPCID string
+	Pos   Vec3
+	// Yaw is the rotation about +Y in radians, 0 facing -Z, counter-clockwise seen from above.
+	Yaw float64
+}
+
 // MaxCreaturesPerSpawn is the most creatures one spawn marker can have.
 const MaxCreaturesPerSpawn = 50
 
@@ -90,9 +102,11 @@ type regionFileV1 struct {
 	Stations       []stationV1       `json:"stations"`
 	CreatureSpawns []creatureSpawnV1 `json:"creature_spawns"`
 	ResourceNodes  []resourceNodeV1  `json:"resource_nodes"`
-	QuestAreas     []questAreaV1     `json:"quest_areas"`
-	Exits          []json.RawMessage `json:"exits"`
-	EntryPoints    []json.RawMessage `json:"entry_points"`
+	NPCs           []npcV1           `json:"npcs"`
+
+	QuestAreas  []questAreaV1     `json:"quest_areas"`
+	Exits       []json.RawMessage `json:"exits"`
+	EntryPoints []json.RawMessage `json:"entry_points"`
 }
 
 type spawnV1 struct {
@@ -115,6 +129,12 @@ type creatureSpawnV1 struct {
 	Count        int       `json:"count"`
 	WanderRadius float64   `json:"wander_radius"`
 	RespawnS     float64   `json:"respawn_s"`
+}
+
+type npcV1 struct {
+	NPCID string    `json:"npc_id"`
+	Pos   []float64 `json:"pos"`
+	Yaw   float64   `json:"yaw"`
 }
 
 type resourceNodeV1 struct {
@@ -312,6 +332,18 @@ func ParseRegion(raw []byte) (*Region, error) {
 		p := points(fmt.Sprintf("resource_nodes[%d]", i), []spawnV1{{Pos: n.Pos}})
 		if len(p) == 1 {
 			r.ResourceNodes = append(r.ResourceNodes, ResourceNode{NodeID: n.NodeID, Pos: p[0]})
+		}
+	}
+	for i, n := range f.NPCs {
+		if n.NPCID == "" {
+			bad("npcs[%d] has no npc_id", i)
+		}
+		if !(n.Yaw >= -2*math.Pi && n.Yaw <= 2*math.Pi) {
+			bad("npcs[%d]: yaw must be within a turn either way, got %v", i, n.Yaw)
+		}
+		p := points(fmt.Sprintf("npcs[%d]", i), []spawnV1{{Pos: n.Pos}})
+		if len(p) == 1 {
+			r.NPCs = append(r.NPCs, NPC{NPCID: n.NPCID, Pos: p[0], Yaw: n.Yaw})
 		}
 	}
 	for i, c := range f.CreatureSpawns {

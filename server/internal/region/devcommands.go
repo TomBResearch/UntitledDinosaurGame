@@ -21,10 +21,10 @@ import (
 //	::shape <circle|cone|line|ring> [warn ms]
 //	                               a ground shape you're standing in, landing after the minimum warning
 //	                               (or longer) for devShapeDamage, from nobody: practice dashing out
+//	::npc <npc id>                 an NPC of that type (data/npcs/) 1.5 m north of you, to talk to
 //	::quest start <id>             start a quest, if you meet its requirements
 //	::quest stage <id> <n|done>    move a quest you're on forward to stage n, or finish it
-//	::quest talk <npc> [option]    as if you'd talked to an NPC (and picked an option): for quests until
-//	                               dialogue does it
+//	::quest talk <npc> [option]    as if you'd talked to an NPC (and picked an option)
 
 // devCommand runs a dev command line (without its "::"). It reports whether the line was one.
 func (r *Region) devCommand(e *entity, text []rune) bool {
@@ -57,6 +57,9 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 	}
 	if len(args) == 1 && args[0] == "lucky" {
 		e.devLucky = true
+	}
+	if len(args) == 2 && args[0] == "npc" {
+		r.devNPC(e, args[1])
 	}
 	if (len(args) == 2 || len(args) == 3) && args[0] == "shape" && !e.dead {
 		r.devShape(e, args[1:])

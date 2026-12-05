@@ -3,9 +3,9 @@ extends Node3D
 ## The in-world screen: the region, every entity in view (players and resource nodes), your items
 ## on the ground, your camera and the click marker, plus a HUD with connection status, the chat box,
 ## the inventory, equipment, skills and combat panels, your HP, the bank panel, the make-X dialogue,
-## XP drops, the ability bar and attacks' shapes on the ground. It sends intents (move_to, gather,
-## attack, set_stance, chat_say, item_action, item_move, the bank's, ground_take, station_use, make,
-## use_ability) and draws what the server sends; nothing here decides an outcome (CLAUDE.md rule 2).
+## XP drops, the ability bar, the dialogue box and attacks' shapes on the ground. It sends intents
+## (move_to, gather, attack, set_stance, chat_say, item_action, item_move, the bank's, ground_take,
+## station_use, make, use_ability, talk_to, dialogue_reply) and draws what the server sends; nothing here decides an outcome (CLAUDE.md rule 2).
 
 ## The server refused the dev name: main goes back to the name box with this message.
 signal name_refused(message: String)
@@ -37,6 +37,9 @@ const STATION_EXAMINE := 1
 ## A creature menu entry: attack it (what a left click does), or examine it.
 const CREATURE_ATTACK := 0
 const CREATURE_EXAMINE := 1
+## An NPC menu entry: talk to it (what a left click does), or examine it.
+const NPC_TALK := 0
+const NPC_EXAMINE := 1
 ## The hover label looks again this often while the mouse is still, since things walk under it.
 const HOVER_REFRESH_S := 0.15
 
@@ -45,6 +48,7 @@ const HOVER_REFRESH_S := 0.15
 enum LeftClick {
 	WALK, ## plain ground: walk there (no hover label)
 	ATTACK, ## a creature
+	TALK, ## an NPC
 	TAKE, ## an item on the ground
 	GATHER, ## a resource node
 	USE_STATION, ## a station, with nothing in hand
@@ -66,6 +70,7 @@ class Picked:
 	extends RefCounted
 	var point := Vector3.ZERO
 	var creature: int = 0
+	var npc: int = 0
 	var node: int = 0
 	var ground_item: GroundItemView = null
 	var station_kind: int = -1
@@ -119,6 +124,11 @@ var _use_label := Label.new()
 ## The right-click menu for a creature, and the creature it's open for.
 var _creature_menu := ContextMenu.new()
 var _menu_creature: int = 0
+## The right-click menu for an NPC, and the NPC it's open for.
+var _npc_menu := ContextMenu.new()
+var _menu_npc: int = 0
+## The dialogue box: the line of the conversation you're in.
+var dialogue_box := DialogueBox.new()
 ## Your HP and maximum, as the server last said.
 var hp: int = 0
 var max_hp: int = 0
@@ -226,6 +236,9 @@ func _ready() -> void:
 	$Hud.add_child(_use_label)
 	_creature_menu.id_pressed.connect(func(id: int) -> void: choose_creature_option(_menu_creature, id))
 	$Hud.add_child(_creature_menu)
+	_npc_menu.name = "NpcMenu"
+	_npc_menu.id_pressed.connect(func(id: int) -> void: choose_npc_option(_menu_npc, id))
+	$Hud.add_child(_npc_menu)
 	hover_label.name = "HoverLabel"
 	$Hud.add_child(hover_label)
 	# Bottom centre, 10 px up, growing out from there to fit its keys.
@@ -249,6 +262,27 @@ func _ready() -> void:
 	$Hud.add_child(_aim_label)
 	ground_shapes.name = "GroundShapes"
 	add_child(ground_shapes)
+	# At the bottom, just right of the chat box (which ends at x 470) and over the ability bar (keys
+	# 1-4 answer while it's open), growing up to fit. Clear of the side panels on the narrowest canvas
+	# (1280 wide).
+	dialogue_box.anchor_left = 0.0
+	dialogue_box.anchor_right = 0.0
+	dialogue_box.anchor_top = 1.0
+	dialogue_box.anchor_bottom = 1.0
+	dialogue_box.offset_left = 482.0
+	dialogue_box.offset_right = 482.0 + DialogueBox.WIDTH
+	dialogue_box.offset_top = -10.0
+	dialogue_box.offset_bottom = -10.0
+	dialogue_box.grow_horizontal = Control.GROW_DIRECTION_END
+	dialogue_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	dialogue_box.reply_requested.connect(func(step: int, option: int) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_dialogue_reply(step, option))
+	dialogue_box.close_requested.connect(func(step: int) -> void:
+		ability_bar.visible = true
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_dialogue_reply(step, 0, true))
+	$Hud.add_child(dialogue_box)
 	quest_complete_box.name = "QuestComplete"
 	$Hud.add_child(quest_complete_box)
 	quest_complete_box.place_at_top(80.0)
@@ -321,6 +355,10 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.rooted.connect(_on_rooted)
 	net.ability_message.connect(func(m: Proto.AbilityMessage) -> void: _chat.add_system(ChatLog.ability_text(m.note)))
 	ground_shapes.attach(net)
+	net.dialogue.connect(_on_dialogue)
+	net.dialogue_closed.connect(close_dialogue)
+	net.dialogue_message.connect(func(m: Proto.DialogueMessage) -> void:
+		_chat.add_system(ChatLog.dialogue_text(m, ItemCatalog.shared())))
 	_chat.submitted.connect(_on_chat_submitted)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
@@ -382,6 +420,7 @@ func _on_welcomed(w: Proto.Welcome) -> void:
 	skills.tick_hz = w.tick_hz
 	ability_bar.tick_hz = w.tick_hz
 	cancel_dash_aim()
+	close_dialogue()
 	var none: Array[Proto.Boost] = []
 	skills.set_boosts(none)
 	_draw_boosts()
@@ -613,6 +652,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_station_menu(p.station_kind, p.station, button.position)
 	elif p.creature != 0:
 		open_creature_menu(p.creature, button.position)
+	elif p.npc != 0:
+		open_npc_menu(p.npc, button.position)
 	elif p.ground_item != null:
 		open_ground_menu(p.ground_item, button.position)
 	elif p.node != 0:
@@ -635,6 +676,9 @@ func pick(screen_point: Vector2) -> Picked:
 	if CreatureView.is_creature(collider):
 		p.creature = p.node
 		p.node = 0
+	elif NpcView.is_npc(collider):
+		p.npc = p.node
+		p.node = 0
 	var station := _station_of(collider)
 	var kind := RecipeCatalog.shared().kind_of(station.station_id) if station != null else -1
 	if kind >= 0:
@@ -644,10 +688,14 @@ func pick(screen_point: Vector2) -> Picked:
 	return p
 
 
-## Keys 1-4 use the abilities; Escape stops aiming a dash. A focused chat box gets keys first, so
+## Keys 1-4 use the abilities; Escape stops aiming a dash. While the dialogue box is open, 1-4
+## answer, Space continues and Escape closes it instead. A focused chat box gets keys first, so
 ## typing never uses one.
 func _on_key(key: InputEventKey) -> void:
 	if not key.pressed or key.echo:
+		return
+	if dialogue_box.handle_key(key.keycode):
+		get_viewport().set_input_as_handled()
 		return
 	var n := -1
 	match key.keycode:
@@ -741,7 +789,7 @@ func left_click_action(p: Picked) -> LeftClick:
 	if use_item != "":
 		if p.station >= 0:
 			return LeftClick.USE_ITEM_ON_STATION
-		if p.creature != 0 or p.node != 0:
+		if p.creature != 0 or p.npc != 0 or p.node != 0:
 			return LeftClick.USE_ITEM_ON_OTHER
 		if p.ground_item != null or p.bank >= 0:
 			return LeftClick.USE_ITEM_ON_NOTHING
@@ -751,6 +799,8 @@ func left_click_action(p: Picked) -> LeftClick:
 		return LeftClick.WALK
 	if p.creature != 0:
 		return LeftClick.ATTACK
+	if p.npc != 0:
+		return LeftClick.TALK
 	if p.ground_item != null:
 		return LeftClick.TAKE
 	if p.node != 0:
@@ -771,6 +821,9 @@ func left_click_label(p: Picked) -> String:
 		LeftClick.ATTACK:
 			var c := _entities.creature_view(p.creature)
 			return CreatureCatalog.shared().menu_labels(c.creature_id)[0] if c != null else ""
+		LeftClick.TALK:
+			var n := _entities.npc_view(p.npc)
+			return NpcCatalog.shared().menu_labels(n.npc_id)[0] if n != null else ""
 		LeftClick.TAKE:
 			return ground_menu_labels(p.ground_item)[0] if is_instance_valid(p.ground_item) else ""
 		LeftClick.GATHER:
@@ -797,6 +850,9 @@ func _name_of(p: Picked) -> String:
 	if p.creature != 0:
 		var c := _entities.creature_view(p.creature)
 		return CreatureCatalog.shared().name_of(c.creature_id) if c != null else ""
+	if p.npc != 0:
+		var n := _entities.npc_view(p.npc)
+		return NpcCatalog.shared().name_of(n.npc_id) if n != null else ""
 	if p.ground_item != null:
 		return ItemCatalog.shared().name_of(p.ground_item.item_id) if is_instance_valid(p.ground_item) else ""
 	if p.node != 0:
@@ -816,6 +872,8 @@ func left_click(p: Picked) -> void:
 	match action:
 		LeftClick.ATTACK:
 			choose_creature_option(p.creature, CREATURE_ATTACK)
+		LeftClick.TALK:
+			choose_npc_option(p.npc, NPC_TALK)
 		LeftClick.TAKE:
 			take_ground_item(p.ground_item)
 		LeftClick.GATHER:
@@ -827,7 +885,7 @@ func left_click(p: Picked) -> void:
 		LeftClick.USE_ITEM_ON_STATION:
 			use_station(p.station_kind, p.station, p.point, slot, used)
 		LeftClick.USE_ITEM_ON_OTHER:
-			use_item_on(slot, used, p.creature if p.creature != 0 else p.node)
+			use_item_on(slot, used, p.creature if p.creature != 0 else (p.npc if p.npc != 0 else p.node))
 		LeftClick.USE_ITEM_HERE:
 			use_item_on(slot, used, 0)
 		LeftClick.USE_ITEM_ON_NOTHING:
@@ -1155,6 +1213,53 @@ func choose_creature_option(entity: int, option: int) -> void:
 			_chat.add_info(CreatureCatalog.shared().examine_of(c.creature_id))
 
 
+## Opens the right-click menu for an NPC in view: "Talk-to Dev Elder", "Examine Dev Elder", "Cancel".
+func open_npc_menu(entity: int, at: Vector2) -> void:
+	var n := _entities.npc_view(entity)
+	if n == null:
+		return
+	_menu_npc = entity
+	_npc_menu.clear()
+	var labels := NpcCatalog.shared().menu_labels(n.npc_id)
+	for i in labels.size():
+		_npc_menu.add_item(labels[i], i)
+	_npc_menu.reset_size()
+	_npc_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+
+
+## Does an NPC menu entry: talk sends the intent (the server walks you there and opens the
+## conversation), examine shows its examine text without asking the server.
+func choose_npc_option(entity: int, option: int) -> void:
+	var n := _entities.npc_view(entity)
+	if n == null:
+		return
+	match option:
+		NPC_TALK:
+			if net == null or net.state != NetClient.State.IN_WORLD:
+				return
+			_marker.clear()
+			var me := _entities.self_view
+			if me != null:
+				me.face_point(n.position)
+			net.send_talk_to(entity)
+		NPC_EXAMINE:
+			_chat.add_info(NpcCatalog.shared().examine_of(n.npc_id))
+
+
+## A line of the conversation you're in: the dialogue box shows it, over the ability bar.
+func _on_dialogue(m: Proto.Dialogue) -> void:
+	var n := _entities.npc_view(m.npc)
+	dialogue_box.show_line(m, NpcCatalog.shared().name_of(n.npc_id) if n != null else "")
+	ability_bar.visible = false
+	make_dialog.close_dialog()
+
+
+## The conversation ended (or the connection went): the box closes and the ability bar is back.
+func close_dialogue() -> void:
+	dialogue_box.hide_box()
+	ability_bar.visible = true
+
+
 func _on_stance_requested(stance: Proto.Stance) -> void:
 	if net != null and net.state == NetClient.State.IN_WORLD:
 		net.send_set_stance(stance)
@@ -1309,6 +1414,7 @@ func _on_kicked(reason: Proto.KickReason) -> void:
 
 func _on_disconnected(detail: String, was_kicked: bool) -> void:
 	cancel_dash_aim()
+	close_dialogue()
 	_entities.clear()
 	_ground.clear()
 	items.clear()

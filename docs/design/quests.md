@@ -48,6 +48,8 @@ Starting a quest says so in chat ("You've started a new quest: …"). Finishing 
 
 Decided by the owner on 2026-12-04: a box at the bottom of the screen with the NPC's name and line. Options are clicked or pressed 1–4, Space continues to the next line, and walking away or Esc closes it. The server runs the conversation; the client only shows the lines and sends the option picked.
 
+Built in M6 wave 1: the data format (`data/dialogue/<id>.json`, with conditions and effects) is in [content-pipeline.md](../architecture/content-pipeline.md#npcs-and-dialogue), and how the server runs it, with the hooks the quest engine and Hunting fill in, in [world-server.md](../architecture/world-server.md#npcs-and-dialogue).
+
 ## Grug's Cave Problem (owner, 2026-12-04)
 
 The first quest: a tutorial-sized side quest that teaches talking to NPCs, combat, picking up drops and eating food. Free, with no requirements.

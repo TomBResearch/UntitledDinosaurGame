@@ -77,9 +77,9 @@ Checked by the server per player; a message over its limit is dropped and counte
 
 | What | Limit | Where |
 |---|---|---|
-| `move_to`, `gather`, `attack` and `use_ability` | 10 a second, burst 10, shared | region, counted in ticks so tests are exact |
+| `move_to`, `gather`, `attack`, `use_ability` and `talk_to` | 10 a second, burst 10, shared | region, counted in ticks so tests are exact |
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
-| `item_action`, `item_move`, the bank intents, `ground_take`, `set_stance` and `set_auto_retaliate` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
+| `item_action`, `item_move`, the bank intents, `ground_take`, `set_stance`, `set_auto_retaliate` and `dialogue_reply` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
 | Upload | 4 KB/s, burst 16 KB; over it disconnects | session |
 | `move_to` further than 150 m from you | invalid | region |
@@ -133,7 +133,8 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `make` **(M3)** | a recipe id and how many (2,147,483,647 for all), at the station whose `make_menu` you got | 10/s with the item intents |
 | `item_use_on` **(M6)** | inventory slot, the item id shown there, and a target: an NPC, creature or resource node entity id, or 0 for the ground where you stand. The server walks you there and says what happens (a quest stage moves on, or `quest_message`) ([world-server.md](world-server.md#quests)). | 10/s with the item intents |
 | `chat_say` **(M0)** | text (up to 120 characters, counted in code points after cleaning) | 1/s, burst 3 |
-| `dialogue_choice` | dialogue id, option | 5/s |
+| `talk_to` **(M6)** | an NPC's entity id. The server walks you up to it and starts the conversation with `dialogue` ([world-server.md](world-server.md#npcs-and-dialogue)). | 10/s with `move_to` |
+| `dialogue_reply` **(M6)** | the step of the line you're answering, an option (0 to continue a line with no options, 1–4 as numbered) and close. An answer to an older step is ignored. | 10/s with the item intents |
 | `logout` | – | – |
 
 ### Server → client (events)
@@ -185,11 +186,14 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `boost_message` **(M4)** | `worn_off` (with the skill) or `already_stronger` (with the tonic you kept). Only to you. |
 | `chat` **(M0)** | sender entity, name, role badge, text. Sent to every player within 40 m of the speaker, the speaker included. |
 | `system_message` **(M0)** | key (the client localises it) and `seconds`, for keys that count down. Keys: `chat_muted`; `idle_warning` (you'll be logged out in `seconds`); `shutdown_warning` (the world restarts in `seconds`). |
+| `npc_facing` **(M6)** | an NPC, which way it faces (yaw in 256ths of a turn, 0 facing −Z, counter-clockwise). Straight after the NPC's `entity_enter`. |
+| `dialogue` **(M6)** | the NPC, its name, the step, the line (up to 400 characters, placeholders filled in) and the options you can pick now (up to 4, each up to 80 characters; none: Space or a click continues). Only to you. |
+| `dialogue_closed` **(M6)** | your conversation ended: it finished, you closed it, walked away or did something else. Only to you. |
+| `dialogue_message` **(M6)** | why an answer didn't work: `cant_reach` (you couldn't get to the NPC), `inventory_full`, `missing_items` (with the item) or `not_now` (something changed since the line was shown). Only to you. |
 | `quests` **(M6)** | every quest you've started or finished (its id, stage 1–50 or 255 for complete, and progress: kills so far on a kill stage), and your quest points. Only to you, once, after `abilities`. |
 | `quest_changed` **(M6)** | one quest's id, stage and progress: it started, moved on, counted a kill, or was completed. Only to you. |
 | `quest_complete` **(M6)** | the quest finished, your quest points now, and whether some reward items went to your bank or the ground (your inventory was full). Only to you, after its `quest_changed` and the rewards' `xp_gained` and `inventory_changed`. |
 | `quest_message` **(M6)** | `nothing_happens`: an item you used on something wasn't wanted by any quest. Only to you. |
-| `dialogue` | NPC, text key, options |
 | `pong` **(M0)** | see clock sync |
 | `kick` **(M0)** | reason: `refresh`, `bad_ticket`, `shutdown`, `misbehaving`, `idle`, `already_online` or `unavailable` (see [Connection lifecycle](#connection-lifecycle)) |
 
