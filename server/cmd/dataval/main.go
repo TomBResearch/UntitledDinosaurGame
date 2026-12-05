@@ -53,5 +53,5 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	fmt.Printf("data/ ok: %d skills, %d items, %d nodes, %d creatures, max level %d, %d regions, content hash %s\n", len(c.Skills), len(c.Items.All()), len(c.Nodes.All()), len(c.Creatures.All()), c.Progression.MaxLevel, len(c.Regions), c.Hash[:12])
+	fmt.Printf("data/ ok: %d skills, %d items, %d nodes, %d creatures, %d NPCs, max level %d, %d regions, content hash %s\n", len(c.Skills), len(c.Items.All()), len(c.Nodes.All()), len(c.Creatures.All()), len(c.Dialogue.NPCs()), c.Progression.MaxLevel, len(c.Regions), c.Hash[:12])
 }

@@ -23,6 +23,8 @@ const (
 	goalGather
 	// goalStation opens the make menu at goal.station (for goal.with, if they used an item on it).
 	goalStation
+	// goalTalk starts a conversation with the NPC goal.target.
+	goalTalk
 )
 
 // goal is what a player is walking to, to use when they get there.
@@ -53,7 +55,7 @@ func (r *Region) approach(e *entity, g goal, at navmesh.Vec3) {
 		r.pending = append(r.pending, e.id)
 	}
 	e.moveTarget = at
-	if g.kind == goalGather || g.kind == goalStation {
+	if g.kind == goalGather || g.kind == goalStation || g.kind == goalTalk {
 		e.moveTarget = r.standPoint(e, at)
 	}
 }
@@ -76,6 +78,8 @@ func (r *Region) arrived(e *entity) {
 		r.endGathering(e, proto.GatherMessage{Note: proto.GatherNoteCantReach, NodeID: r.get(g.target).typeID})
 	case g.kind == goalStation && !r.inReach(e, at):
 		r.makeMessage(e, proto.MakeMessage{Note: proto.MakeNoteCantReach})
+	case g.kind == goalTalk && (!ok || !r.inReach(e, at)):
+		r.dialogueMessage(e, proto.DialogueMessage{Note: proto.DialogueNoteCantReach})
 	case !ok:
 		r.refuseItem(e, proto.ItemRefused{Reason: proto.ItemRefusalGone})
 	case !r.inReach(e, at):
@@ -100,6 +104,10 @@ func (r *Region) goalPos(e *entity, g goal) (navmesh.Vec3, bool) {
 		}
 	case goalStation:
 		return r.stationPos(g.station.kind, g.station.index)
+	case goalTalk:
+		if n := r.get(g.target); n != nil && n.npc != nil {
+			return n.pos, true
+		}
 	}
 	return navmesh.Vec3{}, false
 }
@@ -115,5 +123,7 @@ func (r *Region) use(e *entity, g goal) {
 		r.startGathering(e, r.get(g.target))
 	case goalStation:
 		r.openMenu(e, g.station, g.with)
+	case goalTalk:
+		r.startTalk(e, r.get(g.target))
 	}
 }

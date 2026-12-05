@@ -1,0 +1,36 @@
+{
+  "about": "The dev-only Dev Elder's dialogue (data/npcs/dev_elder.json): a tour of what dialogue can do without a quest engine. Placeholder wording, not game content.",
+  "id": "dev_elder",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "branch": [
+        { "if": [{ "item": "bones", "qty": 3 }], "node": "bones" },
+        { "node": "hello" }
+      ]
+    },
+    "hello": {
+      "text": "Hello, {player}. I'm the Dev Elder. I'm here to test talking.",
+      "options": [
+        { "text": "What can you do?", "next": "about" },
+        { "text": "Can I have a fish?", "do": [{ "give": "lungfish" }], "next": "fish" },
+        { "text": "Teach me to chop.", "if": [{ "skill": "lumberjacking", "level": 5 }], "next": "chop" },
+        { "text": "Goodbye." }
+      ]
+    },
+    "about": {
+      "text": "I say lines. You press Space to go on, or 1 to 4 to answer. Bring me three bones and I'll say something else.",
+      "next": "hello"
+    },
+    "fish": { "text": "Here's a lungfish. Eat it when you're hurt." },
+    "chop": { "text": "You know enough already: try the bigger trees." },
+    "bones": {
+      "text": "Three bones! Will you swap them for a stone axe?",
+      "options": [
+        { "text": "Yes, swap.", "do": [{ "take": "bones", "qty": 3 }, { "give": "stone_axe" }], "next": "swapped" },
+        { "text": "No, keep talking.", "next": "hello" }
+      ]
+    },
+    "swapped": { "text": "A fair trade. Off you go." }
+  }
+}
