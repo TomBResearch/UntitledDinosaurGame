@@ -101,6 +101,14 @@ signal ability_used(msg: Proto.AbilityUsed)
 signal ability_message(msg: Proto.AbilityMessage)
 ## An attack is coming down on the ground: show its shape until it lands (ground_shape).
 signal ground_shape(msg: Proto.GroundShape)
+## Every quest you've started or finished, and your quest points (on joining).
+signal quests_received(msg: Proto.Quests)
+## A quest was started, moved on a stage, counted a kill, or was finished.
+signal quest_changed(msg: Proto.QuestChanged)
+## A quest was finished: show its rewards (quest_complete).
+signal quest_completed(msg: Proto.QuestComplete)
+## Using an item on something did nothing (quest_message).
+signal quest_message(msg: Proto.QuestMessage)
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
 signal disconnected(detail: String, was_kicked: bool)
@@ -197,6 +205,16 @@ func send_item_action(container: Proto.ItemContainer, slot: int, item_id: String
 	m.slot = slot
 	m.item_id = item_id
 	m.option = option
+	_send(m)
+
+
+## Asks to use an inventory item on an NPC, creature or resource node in view (its entity id), or on
+## the ground where you stand (target 0).
+func send_item_use_on(slot: int, item_id: String, target: int) -> void:
+	var m := Proto.ItemUseOn.new()
+	m.slot = slot
+	m.item_id = item_id
+	m.target = target
 	_send(m)
 
 
@@ -487,6 +505,14 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			rare_drop.emit(m as Proto.RareDrop)
 		Proto.MSG_CREATURE_CALL:
 			creature_call.emit(m as Proto.CreatureCall)
+		Proto.MSG_QUESTS:
+			quests_received.emit(m as Proto.Quests)
+		Proto.MSG_QUEST_CHANGED:
+			quest_changed.emit(m as Proto.QuestChanged)
+		Proto.MSG_QUEST_COMPLETE:
+			quest_completed.emit(m as Proto.QuestComplete)
+		Proto.MSG_QUEST_MESSAGE:
+			quest_message.emit(m as Proto.QuestMessage)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

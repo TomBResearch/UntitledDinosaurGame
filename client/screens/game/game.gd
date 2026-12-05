@@ -50,8 +50,14 @@ enum LeftClick {
 	USE_STATION, ## a station, with nothing in hand
 	OPEN_BANK, ## a Stash Cave
 	USE_ITEM_ON_STATION, ## a station, after Use on an item
-	USE_ITEM_ON_OTHER, ## anything else you can click, after Use: "Nothing interesting happens."
+	USE_ITEM_ON_OTHER, ## a creature or resource node, after Use: the server says what happens
+	USE_ITEM_HERE, ## the ground at your feet, after Use: the server says what happens
+	USE_ITEM_ON_NOTHING, ## an item on the ground or a Stash Cave, after Use: "Nothing interesting happens."
 }
+
+## After Use on an item, a click on the ground this close to you (metres) uses it where you stand
+## (for quests that want an item used in a place).
+const USE_HERE_M := 2.0
 
 
 ## What's under a point on the screen, sorted into what the game knows about. Empty fields (0, -1,
@@ -83,6 +89,10 @@ var _run_time: float = 0.0
 var _overlay_action: Callable = Callable()
 ## Your XP in every skill, as the server sends it (shown in the skills panel).
 var skills: PlayerSkills = null
+## Your quests, as the server sends them (shown in the quest journal).
+var quests := PlayerQuests.new(QuestCatalog.shared())
+## The "Quest complete!" message.
+var quest_complete_box := QuestCompleteBox.new()
 var _rng := RandomNumberGenerator.new()
 ## Your inventory and equipment, as the server sent them.
 var items := PlayerItems.new()
@@ -152,6 +162,8 @@ var _aim_label := Label.new()
 @onready var _skills_panel: SkillsPanel = $Hud/Items/SkillsPanel
 @onready var _combat_tab: Button = $Hud/Items/Tabs/Combat
 @onready var _combat_panel: CombatPanel = $Hud/Items/CombatPanel
+@onready var _quests_tab: Button = $Hud/Items/Tabs/Quests
+@onready var _quest_panel: QuestPanel = $Hud/Items/QuestPanel
 @onready var _hp_label: Label = $Hud/Items/HP
 @onready var _boosts_label: Label = $Hud/Items/Boosts
 @onready var _xp_drops: XPDrops = $Hud/XPDrops
@@ -169,6 +181,7 @@ func _ready() -> void:
 	_equipment_tab.toggled.connect(_on_tab_toggled.bind(_equipment_tab))
 	_skills_tab.toggled.connect(_on_tab_toggled.bind(_skills_tab))
 	_combat_tab.toggled.connect(_on_tab_toggled.bind(_combat_tab))
+	_quests_tab.toggled.connect(_on_tab_toggled.bind(_quests_tab))
 	_combat_panel.bind(catalog)
 	_combat_panel.stance_requested.connect(_on_stance_requested)
 	_combat_panel.retaliate_requested.connect(func(on: bool) -> void:
@@ -179,6 +192,8 @@ func _ready() -> void:
 	skills = PlayerSkills.load_default()
 	_skills_panel.bind(skills)
 	_skills_panel.tick_source = _now_tick
+	_quest_panel.skill_name = skill_name
+	_quest_panel.bind(quests)
 	_bank_panel.bind(bank, catalog)
 	_bank_panel.withdraw_requested.connect(_on_withdraw)
 	_bank_panel.deposit_all_requested.connect(_on_deposit_all)
@@ -234,6 +249,9 @@ func _ready() -> void:
 	$Hud.add_child(_aim_label)
 	ground_shapes.name = "GroundShapes"
 	add_child(ground_shapes)
+	quest_complete_box.name = "QuestComplete"
+	$Hud.add_child(quest_complete_box)
+	quest_complete_box.place_at_top(80.0)
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -255,6 +273,10 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.chat_received.connect(_on_chat)
 	net.system_message_received.connect(_on_system_message)
 	net.skills_received.connect(_on_skills)
+	net.quests_received.connect(_on_quests)
+	net.quest_changed.connect(_on_quest_changed)
+	net.quest_completed.connect(_on_quest_completed)
+	net.quest_message.connect(func(m: Proto.QuestMessage) -> void: _chat.add_info(ChatLog.quest_text(m.note)))
 	net.xp_gained.connect(_on_xp_gained)
 	net.levelled_up.connect(_on_level_up)
 	net.inventory_changed.connect(items.apply_inventory)
@@ -454,7 +476,7 @@ func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String,
 		var used := use_item
 		cancel_use()
 		if container == Proto.ItemContainer.INVENTORY and not (slot == use_slot and item_id == used):
-			_chat.add_info("Nothing interesting happens.")
+			_chat.add_info(ChatLog.quest_text(Proto.QuestNote.NOTHING_HAPPENS))
 		return
 	var opt: Proto.ItemOption
 	match option:
@@ -515,13 +537,14 @@ func _on_item_move(from: int, to: int) -> void:
 ## closes it.
 func _on_tab_toggled(on: bool, tab: Button) -> void:
 	if on:
-		for other: Button in [_inventory_tab, _equipment_tab, _skills_tab, _combat_tab]:
+		for other: Button in [_inventory_tab, _equipment_tab, _skills_tab, _combat_tab, _quests_tab]:
 			if other != tab:
 				other.set_pressed_no_signal(false)
 	_inventory.visible = _inventory_tab.button_pressed
 	_equipment.visible = _equipment_tab.button_pressed
 	_skills_panel.visible = _skills_tab.button_pressed
 	_combat_panel.visible = _combat_tab.button_pressed
+	_quest_panel.visible = _quests_tab.button_pressed
 
 
 ## Every mouse motion comes here first: until _unhandled_input hears it too, the mouse is taken to
@@ -718,8 +741,13 @@ func left_click_action(p: Picked) -> LeftClick:
 	if use_item != "":
 		if p.station >= 0:
 			return LeftClick.USE_ITEM_ON_STATION
-		if p.creature != 0 or p.node != 0 or p.ground_item != null or p.bank >= 0:
+		if p.creature != 0 or p.node != 0:
 			return LeftClick.USE_ITEM_ON_OTHER
+		if p.ground_item != null or p.bank >= 0:
+			return LeftClick.USE_ITEM_ON_NOTHING
+		var me := _entities.self_view
+		if me != null and p.point.distance_to(me.global_position) <= USE_HERE_M:
+			return LeftClick.USE_ITEM_HERE
 		return LeftClick.WALK
 	if p.creature != 0:
 		return LeftClick.ATTACK
@@ -752,7 +780,9 @@ func left_click_label(p: Picked) -> String:
 			return RecipeCatalog.shared().station_menu_labels(p.station_kind)[0]
 		LeftClick.OPEN_BANK:
 			return "Use %s" % BankMarker.NAME
-		LeftClick.USE_ITEM_ON_STATION, LeftClick.USE_ITEM_ON_OTHER:
+		LeftClick.USE_ITEM_HERE:
+			return "Use %s here" % ItemCatalog.shared().name_of(use_item)
+		LeftClick.USE_ITEM_ON_STATION, LeftClick.USE_ITEM_ON_OTHER, LeftClick.USE_ITEM_ON_NOTHING:
 			var target := _name_of(p)
 			if target == "":
 				return ""
@@ -797,7 +827,11 @@ func left_click(p: Picked) -> void:
 		LeftClick.USE_ITEM_ON_STATION:
 			use_station(p.station_kind, p.station, p.point, slot, used)
 		LeftClick.USE_ITEM_ON_OTHER:
-			_chat.add_info("Nothing interesting happens.")
+			use_item_on(slot, used, p.creature if p.creature != 0 else p.node)
+		LeftClick.USE_ITEM_HERE:
+			use_item_on(slot, used, 0)
+		LeftClick.USE_ITEM_ON_NOTHING:
+			_chat.add_info(ChatLog.quest_text(Proto.QuestNote.NOTHING_HAPPENS))
 		_:
 			click_ground(p.point)
 
@@ -910,6 +944,54 @@ func choose_station_option(kind: int, index: int, option: int) -> void:
 			use_station(kind, index, stations[index].global_position)
 		STATION_EXAMINE:
 			_chat.add_info(RecipeCatalog.shared().station_examine(kind))
+
+
+## Uses an inventory item on an entity in view (an NPC, creature or resource node), or on the ground
+## where you stand (target 0). The server walks you over and says what happens.
+func use_item_on(slot: int, item_id: String, target: int) -> void:
+	if net == null or net.state != NetClient.State.IN_WORLD:
+		return
+	net.send_item_use_on(slot, item_id, target)
+	if target == 0:
+		_marker.clear()
+
+
+## A skill's name from its id ("lumberjacking" -> "Lumberjacking"), or the id if this client doesn't
+## know it.
+func skill_name(id: String) -> String:
+	var i := skills.ids.find(id) if skills != null else -1
+	return skills.names[i] if i >= 0 else id
+
+
+## The quest journal (tests).
+func quest_panel() -> QuestPanel:
+	return _quest_panel
+
+
+## Opens or closes the quest journal (the Quests button in the HUD's tab bar).
+func toggle_quests(on: bool) -> void:
+	_quests_tab.button_pressed = on
+
+
+func _on_quests(m: Proto.Quests) -> void:
+	quests.set_all(m.quests, m.quest_points)
+
+
+func _on_quest_changed(m: Proto.QuestChanged) -> void:
+	if quests.set_quest(m.quest) and m.quest.stage != PlayerQuests.DONE:
+		_chat.add_notice("You've started a new quest: %s." % quests.catalog.name_of(m.quest.quest_id))
+
+
+func _on_quest_completed(m: Proto.QuestComplete) -> void:
+	quests.set_points(m.quest_points)
+	var id := m.quest_id
+	var quest_name := quests.catalog.name_of(id)
+	quest_complete_box.show_quest(quest_name, quests.catalog.reward_lines(id, skill_name, ItemCatalog.shared()), m.bank, m.ground)
+	_chat.add_notice("Quest complete: %s! Quest points: %d." % [quest_name, m.quest_points])
+	if m.ground:
+		_chat.add_system(QuestCompleteBox.GROUND_NOTE)
+	elif m.bank:
+		_chat.add_system(QuestCompleteBox.BANK_NOTE)
 
 
 ## "Use" on an inventory item: the next click uses it on something.

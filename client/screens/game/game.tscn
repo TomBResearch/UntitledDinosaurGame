@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://screens/game/game.gd" id="1_game"]
 [ext_resource type="Script" path="res://world/entity_manager.gd" id="2_entities"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://world/ground_items.gd" id="10_ground"]
 [ext_resource type="PackedScene" path="res://ui/bank/bank_panel.tscn" id="11_bank"]
 [ext_resource type="PackedScene" path="res://ui/combat/combat_panel.tscn" id="12_combat"]
+[ext_resource type="PackedScene" path="res://ui/quests/quest_panel.tscn" id="13_quests"]
 
 [sub_resource type="StandardMaterial3D" id="MarkerMaterial"]
 transparency = 1
@@ -169,6 +170,11 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 8
 
+[node name="QuestPanel" parent="Hud/Items" instance=ExtResource("13_quests")]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+
 [node name="HP" type="Label" parent="Hud/Items"]
 layout_mode = 2
 mouse_filter = 2
@@ -213,6 +219,12 @@ layout_mode = 2
 focus_mode = 0
 toggle_mode = true
 text = "Combat"
+
+[node name="Quests" type="Button" parent="Hud/Items/Tabs"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Quests"
 
 [node name="BankPanel" parent="Hud" instance=ExtResource("11_bank")]
 visible = false

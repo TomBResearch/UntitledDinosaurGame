@@ -237,6 +237,14 @@ static func ability_text(note: Proto.AbilityNote) -> String:
 	return "You can't do that right now."
 
 
+## What using an item on something said, when no quest wanted it.
+static func quest_text(note: Proto.QuestNote) -> String:
+	match note:
+		Proto.QuestNote.NOTHING_HAPPENS:
+			return "Nothing interesting happens."
+	return "Nothing interesting happens."
+
+
 static func rare_drop_text(id: String, qty: int, catalog: ItemCatalog) -> String:
 	var item := catalog.name_of(id)
 	if qty > 1:

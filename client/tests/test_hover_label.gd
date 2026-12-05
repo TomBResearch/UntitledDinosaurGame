@@ -37,6 +37,9 @@ class FakeNet:
 	func send_station_use(station: Proto.StationKind, index: int, slot: int = 0, item_id: String = "") -> void:
 		sent.append("station_use %d %d %d %s" % [station, index, slot, item_id])
 
+	func send_item_use_on(slot: int, item_id: String, target: int) -> void:
+		sent.append("use_on %d %s %d" % [slot, item_id, target])
+
 
 func _frame(messages: Array) -> PackedByteArray:
 	var w := Proto.Writer.new()
@@ -155,9 +158,32 @@ func test_a_left_click_does_what_the_label_says() -> void:
 	g.left_click(_picked("workbench"))
 	assert_eq(net.sent[net.sent.size() - 1], "station_use %d 0 3 bones" % Proto.StationKind.WORKBENCH)
 	assert_eq(g.use_item, "", "the click used it")
+	# Use on a creature or a node asks the server, which says what happens (quests).
 	g.begin_use(3, "bones")
+	assert_eq(g.hover_text(_picked("raptor")), "Use Bones on Small raptor")
 	g.left_click(_picked("raptor"))
-	assert_eq(net.sent.size(), 7, "Use on a creature sends nothing")
+	g.begin_use(3, "bones")
+	g.left_click(_picked("tree"))
+	assert_eq(net.sent.slice(7), ["use_on 3 bones %d" % RAPTOR, "use_on 3 bones %d" % TREE] as Array[String])
+	# On the ground at your feet: used where you stand. Further off, the click walks.
+	var feet := _picked("")
+	feet.point = g._entities.self_view.global_position + Vector3(1.0, 0.0, 0.5)
+	g.begin_use(3, "bones")
+	assert_eq(g.hover_text(feet), "Use Bones here")
+	g.left_click(feet)
+	assert_eq(net.sent[net.sent.size() - 1], "use_on 3 bones 0")
+	var far := _picked("")
+	far.point = feet.point + Vector3(5.0, 0.0, 0.0)
+	g.begin_use(3, "bones")
+	assert_eq(g.hover_text(far), "")
+	g.left_click(far)
+	assert_eq(net.sent[net.sent.size() - 1], "move_to")
+	# On an item on the ground or a Stash Cave: nothing to ask.
+	g.begin_use(3, "bones")
+	g.left_click(shells)
+	g.begin_use(3, "bones")
+	g.left_click(_picked("bank"))
+	assert_eq(net.sent.size(), 11, "Use on a ground item or the bank sends nothing")
 	assert_string_contains((g.get_node("Hud/ChatBox") as ChatBox).shown_text(), "Nothing interesting happens.")
 
 
