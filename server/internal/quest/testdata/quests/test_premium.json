@@ -1,0 +1,12 @@
+{
+  "id": "test_premium",
+  "name": "Test premium",
+  "premium": true,
+  "start": "A Premium test quest. Talk to Test Grug.",
+  "requirements": {"skills": [], "quests": []},
+  "stages": [
+    {"journal": "Talk to Test Grug again.", "until": {"talk": {"npc": "test_grug"}}}
+  ],
+  "complete": "Done, with Premium.",
+  "rewards": {"xp": [], "items": [], "quest_points": 1}
+}
