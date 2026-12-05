@@ -150,7 +150,8 @@ How the pieces fit, as built in the M0 client core task. The wire rules are in [
 - Middle drag orbits; the wheel zooms. Pitch is clamped to 12–80° and distance to 4–30 m.
 - The arrow keys orbit at up to 120°/s (turn) and 70°/s (tilt), easing in and out over about a fifth of a second, so a tap nudges the view and a hold turns it smoothly. Left and right turn the same way as dragging the mouse.
 - The camera follows your character smoothly, and is pulled in front of any collision between it and you, so it never ends up underground.
-- **Roof cutaway:** a roof in the `camera_cutaway` group (a body with a box collision shape) is cut away while the point the camera looks at is under it: inside its footprint and below its underside. It's hidden and taken off the physics layers, so it neither pulls the camera in nor catches clicks, and it comes back when you walk out. The greybox's cave roof is one: the cave is 9 m high, but the default camera sits about 10 m above you, so without the cutaway it would crowd in. Presentation only; the server knows nothing of it.
+- **Cave cutaway:** a cave's roof and walls are in the `camera_cutaway` group, each a body with a box collision shape. While the point the camera looks at is under one of them (inside its footprint and below its underside, which only the roof allows), every one the line from that point to the camera passes through is cut away. It's hidden and taken off the physics layers, so it neither pulls the camera in nor catches clicks, and it comes back when it's out of the way or you walk out. Rock not in the way stays, so with the camera tilted low under the roof you see the roof.
+- The greybox's cave (Grug's) uses it. It's 9 m high, but the default camera sits about 10 m above you, over the roof. Near a wall, the default angle also puts the camera behind the wall. Without the cutaway, both pulled the camera right in on you. Presentation only; the server knows nothing of it.
 
 ### Chat
 

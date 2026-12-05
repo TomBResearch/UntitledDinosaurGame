@@ -493,7 +493,7 @@ material = SubResource("StandardMaterial3D_3m1ss")
 
 [node name="Cave" type="Node3D" parent="NavigationRegion3D" unique_id=538683715]
 
-[node name="WallWest" type="StaticBody3D" parent="NavigationRegion3D/Cave" unique_id=1520515021]
+[node name="WallWest" type="StaticBody3D" parent="NavigationRegion3D/Cave" unique_id=1520515021 groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64.5, 5.6740823, -32)
 
 [node name="Collision" type="CollisionShape3D" parent="NavigationRegion3D/Cave/WallWest" unique_id=1088068129]
@@ -509,7 +509,7 @@ vertices = PackedVector3Array(-2, 0, -16, 2, 0, -16, 2, 0, 16, -2, 0, 16)
 affect_navigation_mesh = true
 avoidance_enabled = false
 
-[node name="WallEast" type="StaticBody3D" parent="NavigationRegion3D/Cave" unique_id=1691545897]
+[node name="WallEast" type="StaticBody3D" parent="NavigationRegion3D/Cave" unique_id=1691545897 groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -45.5, 5.6740823, -32)
 
 [node name="Collision" type="CollisionShape3D" parent="NavigationRegion3D/Cave/WallEast" unique_id=1551767479]

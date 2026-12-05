@@ -120,18 +120,28 @@ func test_diagonal_keys_are_not_faster() -> void:
 	assert_lt(step, deg_to_rad(OrbitCamera.KEY_YAW_SPEED_DEG) * FRAME, "held diagonally, each axis is a bit slower")
 
 
-## A 20 x 2 x 20 m roof whose underside is 4 m up, over the origin, in the cutaway group.
-func _roof() -> StaticBody3D:
-	var roof := StaticBody3D.new()
-	roof.position = Vector3(0, 5, 0)
+## A box of cave rock in the cutaway group.
+func _rock(at: Vector3, size: Vector3) -> StaticBody3D:
+	var rock := StaticBody3D.new()
+	rock.position = at
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(20, 2, 20)
+	box.size = size
 	shape.shape = box
-	roof.add_child(shape)
-	roof.add_to_group(OrbitCamera.CUTAWAY_GROUP)
-	add_child_autofree(roof)
-	return roof
+	rock.add_child(shape)
+	rock.add_to_group(OrbitCamera.CUTAWAY_GROUP)
+	add_child_autofree(rock)
+	return rock
+
+
+## A 20 x 2 x 20 m roof whose underside is 4 m up, over the origin.
+func _roof() -> StaticBody3D:
+	return _rock(Vector3(0, 5, 0), Vector3(20, 2, 20))
+
+
+## The wall along the roof's +X side, 4 m thick and 6 m tall.
+func _wall() -> StaticBody3D:
+	return _rock(Vector3(12, 3, 0), Vector3(4, 6, 20))
 
 
 func _target(at: Vector3) -> Node3D:
@@ -180,3 +190,47 @@ func test_the_camera_is_not_pulled_under_a_cut_away_roof() -> void:
 	rig.follow(under)
 	var free := rig.camera.global_position.distance_to(under.global_position + Vector3.UP * OrbitCamera.FOCUS_HEIGHT_M)
 	assert_almost_eq(free, rig.distance, 0.01, "under it, the camera sits at its full distance")
+
+
+func test_crosses_is_a_segment_through_the_box() -> void:
+	var roof := _roof()
+	assert_true(OrbitCamera.crosses(roof, Vector3(0, 1, 0), Vector3(0, 9, 0)), "up through it")
+	assert_false(OrbitCamera.crosses(roof, Vector3(0, 1, 0), Vector3(0, 3.9, 0)), "stopping short")
+	assert_false(OrbitCamera.crosses(roof, Vector3(0, 1, 0), Vector3(15, 1, 0)), "out sideways under it")
+	assert_true(OrbitCamera.crosses(roof, Vector3(-30, 5, 1), Vector3(30, 5, 1)), "right through")
+
+
+func test_under_a_roof_a_wall_in_the_way_is_cut_away_and_one_out_of_it_stays() -> void:
+	var roof := _roof()
+	var wall := _wall()
+	var rig := _make_camera()
+	var target := _target(Vector3(8, 0, 0)) # under the roof, 2 m from the wall
+	rig.yaw = PI / 2.0 # the camera off to +X: beyond the wall
+	rig.follow(target)
+	assert_false(wall.visible, "the wall the camera is behind is cut away")
+	assert_eq(wall.collision_layer, 0)
+	assert_true(roof.visible, "the line leaves under the roof's edge, so the roof stays")
+	rig.yaw = -PI / 2.0 # off to -X, away from the wall
+	rig.follow(target)
+	assert_true(wall.visible, "a wall out of the way stays")
+	assert_eq(wall.collision_layer, 1)
+
+
+func test_walls_stay_when_the_target_is_not_under_the_roof() -> void:
+	_roof()
+	var wall := _wall()
+	var rig := _make_camera()
+	var outside := _target(Vector3(8, 0, 25)) # off the roof's footprint
+	rig.yaw = PI / 2.0
+	rig.follow(outside)
+	outside.global_position = Vector3(8, 0, 0)
+	assert_true(wall.visible, "nothing is cut away out in the open")
+
+
+func test_a_low_camera_under_the_roof_keeps_it() -> void:
+	var roof := _roof()
+	var rig := _make_camera()
+	rig.pitch = deg_to_rad(OrbitCamera.MIN_PITCH_DEG)
+	rig.distance = 6.0 # 1.25 m higher than the focus: still under the roof
+	rig.follow(_target(Vector3.ZERO))
+	assert_true(roof.visible, "the roof isn't in the way, so you see it")

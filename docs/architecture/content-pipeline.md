@@ -60,7 +60,7 @@ The exporter refuses a region with no player spawn, no respawn point, an empty n
 The M0 greybox is 200 m × 200 m with:
 - rolling hills, the tallest about 15 m
 - a 12 m plateau in the north-west, with a cliff on its south side and a walkable ramp on its east
-- Grug's cave in the cliff: 15 m wide and 24 m deep inside, with its roof 9 m up and its top level with the plateau (walkable as part of it). Its `Roof` is in the `camera_cutaway` group, so the camera cuts it away while you're under it ([client.md](client.md#camera-orbitcamera)). It's also the future exit to a cave region.
+- Grug's cave in the cliff: 15 m wide and 24 m deep inside, with its roof 9 m up and its top level with the plateau (walkable as part of it). Its `Roof`, `WallWest` and `WallEast` are in the `camera_cutaway` group, so inside it the camera cuts away whichever is in its way ([client.md](client.md#camera-orbitcamera)). It's also the future exit to a cave region.
 - a river running north to south, with one ford near the middle
 - 32 boulders
 - M2's trees, rocks and dig sites, and a Stash Cave near the spawn

@@ -2924,7 +2924,7 @@
     {"pos":[18.000,0.750,22.000]},
     {"pos":[-43.500,12.000,-57.000]}
   ],
-  "source_hash": "ee1a947e0c6f435f974fae4b0d0129898990c37b093a2e5207adc6ec20c1e4ab",
+  "source_hash": "443ca94ce6d502a6f83ff5c2ddd839b2d69a23aaf5730db746d2c67f651ceada",
   "stations": [
     {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
     {"pos":[20.000,0.688,22.500],"station":"camp_fire"},
