@@ -252,4 +252,19 @@ Built in M5's Voodoo task and approved by the owner on 2026-12-03 ([combat.md](c
 - Killing a creature on your task gives Hunting XP (based on the creature's HP), on top of your normal combat XP.
 - Finishing tasks earns **Hunt points**, spent on unlocks and rewards later.
 - Some creatures need a Hunting level to damage at all (for example tar-pit beasts need Hunting 40). Those creatures can drop exclusive items.
-- Details are designed in M6.
+
+### Hunting in M6 (owner, 2026-12-04)
+
+- **Hunt Master Krag** stands at the spawn camp and gives one task at a time, at random from the creatures you qualify for, all in `data/hunting.json`:
+
+  | Creature | Hunting | Combat level | Kills |
+  |---|---|---|---|
+  | Small raptor | 1 | 1 | 15–30 |
+  | Protoceratops | 1 | 1 | 15–30 |
+  | Raptor matriarch | 30 | 60 | 3–5 |
+
+- Each kill on your task gives **Hunting XP equal to the creature's max HP** (raptor 30, Protoceratops 40, matriarch 400), on top of combat XP. The kill counts for whoever gets the drops.
+- Finishing a task gives **10 Hunt points**, and **50** for every 10th task in a row.
+- You can **skip** a task for 30 Hunt points, which resets the streak. That's the only thing points buy in M6; a points shop comes later.
+- A small tracker shows the task and kills left.
+- Creatures that need a Hunting level to damage are built in the engine and proved with test data only. The first real one comes with a new region.

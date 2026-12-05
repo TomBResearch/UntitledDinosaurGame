@@ -102,7 +102,21 @@ Planned with the owner on 2026-12-03 ([open-questions.md](../open-questions.md#a
 
 ## M6: Quests and Hunting
 
-Dialogue system, quest engine, journal, "Grug's Cave Problem", the first quest series opener, Hunt Masters and tasks.
+Dialogue system, quest engine, journal, "Grug's Cave Problem", Hunt Masters and tasks.
+
+Planned with the owner on 2026-12-04 ([open-questions.md](../open-questions.md#answered)): Grug's Cave Problem as proposed but rewarding a Fur cape and 200 Crafting XP, Hunting as proposed ([skills.md](../design/skills.md#hunting)), and dialogue in a box at the bottom of the screen ([quests.md](../design/quests.md#dialogue)). The first quest series opener moves to a later milestone.
+
+Wave 1 builds the three engines in parallel; wave 2 puts the content on them once they're merged. Protocol numbers: NPCs and dialogue client 60–61 and server 180–183, quests client 62–63 and server 185–189, Hunting client 70–71 and server 190–194. Migrations: 0009 for quests, 0010 for Hunting.
+
+| Task | Done when |
+|---|---|
+| NPCs and dialogue **(wave 1)** | NPCs placed in Godot scenes and exported with the region (rule 4), shown in the client with a name and a left-click Talk-to (the hover label shows it). Dialogue is data: a small graph of NPC lines and player options, where options check conditions (quest stage, items, levels) and run effects (give or take items, set a quest stage) through hooks the quest engine fills. The server runs the conversation and the client only shows it: a box at the bottom of the screen with the NPC's name and line, options clicked or pressed 1–4, Space to continue, and walking away or Esc to close. Proved with a test NPC and tick-stepped tests. |
+| Quest engine and journal **(wave 1)** | Quests as `data/quests/<id>.json` ([quests.md](../design/quests.md)): requirements, numbered stages with journal text, moving on when you talk to an NPC, kill N of a creature (optionally inside an area), bring items, reach a `QuestTrigger` area placed in Godot, or use an item on something; rewards of XP, items and quest points. Saved in `character_quests` (migration 0009). A journal panel listing quests not started, in progress and complete, with the text so far, and your quest points. Proved with test quests. |
+| Hunting tasks **(wave 1)** | The Hunting skill as approved ([skills.md](../design/skills.md#hunting)): one task at a time picked from `data/hunting.json` by Hunting and combat level, Hunting XP equal to the creature's max HP for each task kill (to whoever gets the drops), 10 Hunt points a task and 50 for every 10th in a row, skipping for 30 points (resetting the streak), a small task tracker, and creatures that need a Hunting level to damage, proved with test data only. Saved by migration 0010. Until the Hunt Master exists, tasks are given by a dev command. Hunting wiki page. |
+| Grug's Cave Problem **(wave 2)** | The first quest, as approved ([quests.md](../design/quests.md#grugs-cave-problem-owner-2026-12-04)): Grug at the greybox cave mouth, three small raptors spawned inside his cave, bring him 3 bones, rewards of 200 Crafting XP, a Fur cape and 1 quest point. Its wiki page. |
+| Hunt Master Krag **(wave 2)** | Krag at the spawn camp, giving, checking and skipping Hunting tasks through dialogue. |
+
+**Acceptance:** finish Grug's Cave Problem from talking to Grug to wearing the Fur cape, see it complete in the journal, and finish a Hunting task from Krag.
 
 ## M7: Playtest readiness
 
