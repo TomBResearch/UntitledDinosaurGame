@@ -2,7 +2,8 @@ class_name OrbitCamera
 extends Node3D
 ## Third-person camera that orbits and follows a target (your character). Middle-drag orbits, the
 ## arrow keys orbit smoothly, and the wheel zooms. Pitch and distance are clamped, and the camera is
-## pulled in front of any terrain between it and the target so it never ends up underground.
+## pulled in front of any terrain between it and the target so it never ends up underground. A roof
+## the target is under is cut away (CUTAWAY_GROUP), so a cave doesn't crowd the camera.
 ## Right click is left free for the context menu.
 ## All of this is presentation only; the numbers are camera feel, not game rules.
 
@@ -24,6 +25,12 @@ const FOCUS_HEIGHT_M := 1.4
 const FOLLOW_RATE := 14.0
 ## Distance kept between the camera and terrain it would otherwise be behind.
 const WALL_MARGIN_M := 0.3
+## Roofs in this group are cut away while the focus is under them: hidden, and taken off the
+## physics layers so they neither pull the camera in nor catch clicks. Each is a CollisionObject3D
+## with a box CollisionShape3D child; "under" means inside the box's footprint and below its
+## underside. The greybox's cave roof is one, so the camera works inside the cave.
+const CUTAWAY_GROUP := &"camera_cutaway"
+const _CUTAWAY_LAYER_META := &"cutaway_layer"
 
 var target: Node3D = null
 var yaw: float = deg_to_rad(35.0)
@@ -121,6 +128,7 @@ func _place() -> void:
 	var offset := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
 	var eye := _focus + offset
 	if is_inside_tree():
+		cut_away_roofs()
 		var space := get_world_3d().direct_space_state
 		# Layer 1 only: the terrain and props, not resource nodes' click shapes.
 		var query := PhysicsRayQueryParameters3D.create(_focus, eye, 1)
@@ -131,3 +139,35 @@ func _place() -> void:
 	global_position = _focus
 	camera.global_position = eye
 	camera.look_at(_focus, Vector3.UP)
+
+
+## Hides each roof in CUTAWAY_GROUP that the focus is under and takes it off the physics layers;
+## shows the rest and puts their layers back.
+func cut_away_roofs() -> void:
+	for node in get_tree().get_nodes_in_group(CUTAWAY_GROUP):
+		var roof := node as CollisionObject3D
+		if roof == null:
+			continue
+		var under := is_under(roof, _focus)
+		if under == roof.has_meta(_CUTAWAY_LAYER_META):
+			continue
+		if under:
+			roof.set_meta(_CUTAWAY_LAYER_META, roof.collision_layer)
+			roof.collision_layer = 0
+		else:
+			roof.collision_layer = roof.get_meta(_CUTAWAY_LAYER_META)
+			roof.remove_meta(_CUTAWAY_LAYER_META)
+		roof.visible = not under
+
+
+## Whether point is under roof: inside its box's footprint and below its underside.
+static func is_under(roof: Node3D, point: Vector3) -> bool:
+	for child in roof.get_children():
+		var shape_node := child as CollisionShape3D
+		var box := shape_node.shape as BoxShape3D if shape_node != null else null
+		if box == null:
+			continue
+		var local := shape_node.global_transform.affine_inverse() * point
+		var half := box.size * 0.5
+		return absf(local.x) <= half.x and absf(local.z) <= half.z and local.y < -half.y
+	return false

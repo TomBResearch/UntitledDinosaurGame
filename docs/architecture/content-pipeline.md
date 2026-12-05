@@ -60,12 +60,12 @@ The exporter refuses a region with no player spawn, no respawn point, an empty n
 The M0 greybox is 200 m × 200 m with:
 - rolling hills, the tallest about 15 m
 - a 12 m plateau in the north-west, with a cliff on its south side and a walkable ramp on its east
-- a cave mouth in the cliff: a 5 m wide, 10 m deep alcove, the future exit to a cave region
+- Grug's cave in the cliff: 15 m wide and 24 m deep inside, with its roof 9 m up and its top level with the plateau (walkable as part of it). Its `Roof` is in the `camera_cutaway` group, so the camera cuts it away while you're under it ([client.md](client.md#camera-orbitcamera)). It's also the future exit to a cave region.
 - a river running north to south, with one ford near the middle
 - 32 boulders
 - M2's trees, rocks and dig sites, and a Stash Cave near the spawn
 - M3's fishing spots (two Muddy shallows on the west bank east of the spawn, a Deep pool downstream of the ford) and two camp fires (one beside the spawn, one by the shallows); M4's Knapping stone, 5 m from the spawn fire
-- M6's Grug's Cave Problem, under `Markers/GrugsCave`: Grug (an `NpcMarker`) just east of the cave mouth at (-50.5, -27), facing south; 3 small raptors spawned inside the cave at (-55, -35), wandering 2.5 m; and the `QuestTrigger` `grugs_cave`, a 7 × 5 × 14 m box over the cave and 3 m in front of its mouth, so a raptor that chases you just outside still counts
+- M6's Grug's Cave Problem, under `Markers/GrugsCave`: Grug (an `NpcMarker`) just outside the cave mouth at (-50.5, -14), east of the middle and facing south; 3 small raptors spawned in the middle of the cave at (-55, -29), wandering 6 m; and the `QuestTrigger` `grugs_cave`, a 15 × 10 × 26 m box that is the inside of the cave and stops at the mouth
 
 Flat colours, no textures. The navmesh is one connected piece. `client/regions/test_greybox/build_greybox.gd` generated the scene and *overwrites* it when run, so once someone edits the region by hand, the scene is the only source. The terrain is a `HeightMapShape3D`; `heightmap_terrain.gd` draws it at load time, so the heights are stored once.
 
