@@ -159,6 +159,10 @@ func questData(t *testing.T) string {
 	for _, n := range []string{"npcs/test_grug.json", "dialogue/test_grug.json"} {
 		write(t, dir, n, read(t, "../quest/testdata", n))
 	}
+	// Krag, whom the greybox places.
+	for _, n := range []string{"npcs/krag.json", "dialogue/krag.json"} {
+		write(t, dir, n, read(t, repoData, n))
+	}
 	for _, n := range []string{"creatures/protoceratops.json", "drops/protoceratops.json", "recipes/crafting.json", "recipes/weaponcrafting.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}

@@ -10,7 +10,16 @@ Take hunting tasks from a Hunt Master, track down the creatures they name, and e
 
 ## Getting a task
 
-**Hunt Master Krag** at the spawn camp gives you one task at a time: kill a number of one kind of creature. He picks it at random from the creatures you're ready for, by your Hunting level and your [combat level](combat.md#combat-level). Talk to him again to check how many are left, or to skip the task.
+**Hunt Master Krag** stands by the camp fire where you first arrive. Click him to talk, then pick **Give me a task.** He gives you one task at a time: kill a number of one kind of creature. He picks it at random from the creatures you're ready for, by your Hunting level and your [combat level](combat.md#combat-level), and tells you what and how many.
+
+Talk to him again to:
+
+- **Hear your task again:** ask for a task while you have one and he reminds you.
+- **Check how many are left:** ask **How many are left?**
+- **Skip your task:** from either of those, pick **Skip it.** He tells you the cost and how many Hunt points you have before you agree ([below](#hunt-points)).
+- **Learn about Hunting:** ask **What is Hunting?**
+
+You don't need to go back to him when you finish a task: your points come with the last kill. Go back for the next one.
 
 <!-- hunting-tasks: generated from data/hunting.json and data/creatures/ by dataval -emit-wiki. Don't edit by hand. -->
 | Creature | Hunting level | Combat level | Kills | Hunting XP a kill |
