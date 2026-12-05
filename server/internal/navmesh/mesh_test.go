@@ -152,7 +152,8 @@ const goodRegion = `{
   "format": 2, "region_id": "tiny", "source_hash": "` + "abababababababababababababababababababababababababababababababab" + `",
   "navmesh": {"vertices": [[0,0,0],[4,0,0],[4,0,4],[0,0,4]], "polygons": [[0,1,2,3]]},
   "player_spawns": [{"pos": [1,0,1]}], "respawn_points": [],
-  "stations": [{"station": "camp_fire", "pos": [2,0,2]}, {"station": "knapping_stone", "pos": [3,0,1]}, {"station": "camp_fire", "pos": [1,0,3]}], "creature_spawns": [], "resource_nodes": [], "exits": [], "entry_points": []
+  "stations": [{"station": "camp_fire", "pos": [2,0,2]}, {"station": "knapping_stone", "pos": [3,0,1]}, {"station": "camp_fire", "pos": [1,0,3]}], "creature_spawns": [], "resource_nodes": [], "exits": [], "entry_points": [],
+  "quest_areas": [{"id": "den", "shape": "box", "pos": [2,0,2], "size": [2,2,4], "yaw": 0.785}, {"id": "pool", "shape": "cylinder", "pos": [10,1,10], "radius": 3, "height": 2}]
 }`
 
 func TestParseRegion(t *testing.T) {
@@ -169,6 +170,39 @@ func TestParseRegion(t *testing.T) {
 	}
 	if got := r.StationsOf("knapping_stone"); len(got) != 1 || got[0] != (Vec3{3, 0, 1}) {
 		t.Errorf("knapping stones %v", got)
+	}
+	if len(r.QuestAreas) != 2 || r.QuestArea("den") == nil || r.QuestArea("pool") == nil || r.QuestArea("nope") != nil {
+		t.Fatalf("quest areas %+v", r.QuestAreas)
+	}
+}
+
+func TestQuestAreaContains(t *testing.T) {
+	r, err := ParseRegion([]byte(goodRegion))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The den is 2 m wide (local x) and 4 m deep (local z), turned 45° (0.785 rad) about +Y: its long
+	// axis runs from the centre towards (+x, +z) and (-x, -z).
+	den, pool := r.QuestArea("den"), r.QuestArea("pool")
+	for _, tc := range []struct {
+		a    *QuestArea
+		p    Vec3
+		want bool
+	}{
+		{den, Vec3{2, 0, 2}, true},
+		{den, Vec3{3.3, 0, 3.3}, true},  // 1.84 m along the long axis
+		{den, Vec3{3.6, 0, 3.6}, false}, // 2.26 m along it
+		{den, Vec3{2.8, 0, 1.2}, false}, // 1.13 m along the short axis
+		{den, Vec3{2.6, 0, 1.4}, true},  // 0.85 m along it
+		{den, Vec3{2, 1.1, 2}, false},   // above it
+		{pool, Vec3{12.9, 1, 10}, true},
+		{pool, Vec3{12.2, 1, 12.2}, false},
+		{pool, Vec3{10, 2.1, 10}, false},
+		{pool, Vec3{10, -0.0, 10}, true},
+	} {
+		if got := tc.a.Contains(tc.p); got != tc.want {
+			t.Errorf("%s contains %v: %v, want %v", tc.a.ID, tc.p, got, tc.want)
+		}
 	}
 }
 
@@ -191,6 +225,13 @@ func TestRejectsBadRegionFiles(t *testing.T) {
 		{"spawn off the mesh", `[1,0,1]`, `[1,0,20]`, "player_spawns[0]"},
 		{"no navmesh", `"navmesh"`, `"navmesh_old"`, "unknown field"},
 		{"trailing data", "\n}", "\n} {}", "after top-level value"},
+		{"bad area id", `"den"`, `"Den"`, "quest_areas[0] has a bad id"},
+		{"duplicate area", `"pool"`, `"den"`, "quest_areas[1]: duplicate id"},
+		{"box without size", `"size": [2,2,4], `, ``, "a box needs a size"},
+		{"box too big", `[2,2,4]`, `[2,2,900]`, "a box needs a size"},
+		{"cylinder with size", `"radius": 3`, `"radius": 3, "size": [1,1,1]`, "a cylinder needs"},
+		{"unknown shape", `"cylinder"`, `"sphere"`, "shape must be box or cylinder"},
+		{"area pos", `"pos": [10,1,10]`, `"pos": [10,1]`, "quest_areas[1].pos has 2"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

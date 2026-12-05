@@ -8,6 +8,7 @@ const ResourceNodeScript := preload("res://regions/markers/resource_node.gd")
 const EntryPointScript := preload("res://regions/markers/entry_point.gd")
 const RegionExitScript := preload("res://regions/markers/region_exit.gd")
 const BankMarkerScript := preload("res://regions/markers/bank_marker.gd")
+const QuestTriggerScript := preload("res://regions/markers/quest_trigger.gd")
 
 
 func test_numbers_are_millimetres_with_fixed_decimals() -> void:
@@ -92,6 +93,38 @@ func test_builds_a_full_region() -> void:
 	_eq(exit_data, "target_entry", "from_outside")
 	_eq(exit_data, "pos", [0.0, 1.0, -20.0])
 	_eq(exit_data, "size", [4.0, 2.0, 1.0])
+	var areas: Array = data["quest_areas"]
+	assert_eq(areas.size(), 2)
+	_eq(areas[0] as Dictionary, "id", "den")
+	_eq(areas[0] as Dictionary, "shape", "box")
+	_eq(areas[0] as Dictionary, "pos", [-5.0, 0.5, 2.0])
+	_eq(areas[0] as Dictionary, "size", [6.0, 3.0, 8.0])
+	assert_almost_eq(_at(areas[0] as Dictionary, "yaw") as float, 0.5, 0.0001)
+	_eq(areas[1] as Dictionary, "id", "pool")
+	_eq(areas[1] as Dictionary, "shape", "cylinder")
+	_eq(areas[1] as Dictionary, "pos", [3.0, 0.0, 3.0])
+	_eq(areas[1] as Dictionary, "radius", 2.5)
+	_eq(areas[1] as Dictionary, "height", 4.0)
+
+
+func test_quest_triggers_need_an_id_a_shape_and_no_tilt() -> void:
+	var root := _region()
+	(root.find_child("Den", true, false) as QuestTrigger).area_id = "pool"
+	var tilted := _quest_trigger("tilted", Vector3.ZERO, BoxShape3D.new())
+	tilted.rotation.x = 0.3
+	root.add_child(tilted)
+	var shapeless := Area3D.new()
+	shapeless.set_script(QuestTriggerScript)
+	shapeless.set("area_id", "shapeless")
+	root.add_child(shapeless)
+	var nameless := _quest_trigger("", Vector3.ZERO, BoxShape3D.new())
+	root.add_child(nameless)
+	var errors := RegionExport.build(root, "r", "h").errors
+	assert_eq(errors.size(), 4, str(errors))
+	assert_string_contains(errors[0], "duplicate area_id")
+	assert_string_contains(errors[1], "only be rotated about +Y")
+	assert_string_contains(errors[2], "needs a CollisionShape3D")
+	assert_string_contains(errors[3], "no area_id")
 
 
 func test_marker_order_follows_the_scene_tree() -> void:
@@ -280,7 +313,29 @@ func _region() -> Node3D:
 	box.shape = shape
 	exit.add_child(box)
 	root.add_child(exit)
+
+	var den_box := BoxShape3D.new()
+	den_box.size = Vector3(6.0, 3.0, 8.0)
+	var den := _quest_trigger("den", Vector3(-6.0, 0.5, 2.0), den_box)
+	den.name = "Den"
+	den.rotation.y = 0.5
+	group.add_child(den)
+	var pool_shape := CylinderShape3D.new()
+	pool_shape.radius = 2.5
+	pool_shape.height = 4.0
+	root.add_child(_quest_trigger("pool", Vector3(3.0, 0.0, 3.0), pool_shape))
 	return root
+
+
+func _quest_trigger(id: String, at: Vector3, shape: Shape3D) -> Area3D:
+	var area := Area3D.new()
+	area.set_script(QuestTriggerScript)
+	area.set("area_id", id)
+	area.position = at
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	area.add_child(collision)
+	return area
 
 
 ## A Dictionary value as a typed Variant (for casts).

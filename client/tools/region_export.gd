@@ -41,6 +41,8 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 	var entry_points: Array[Dictionary] = []
 	var banks: Array[Dictionary] = []
 	var stations: Array[Dictionary] = []
+	var quest_areas: Array[Dictionary] = []
+	var area_ids := {}
 	var nav_regions: Array[NavigationRegion3D] = []
 	var entry_ids := {}
 
@@ -93,6 +95,16 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 			entry_ids[entry.entry_id] = true
 			var xf := region_transform(entry, root)
 			entry_points.append({"pos": vec3(xf.origin), "yaw": yaw_of(xf.basis), "entry_id": entry.entry_id})
+		elif node is QuestTrigger:
+			var trigger := node as QuestTrigger
+			if trigger.area_id == "":
+				result.errors.append("%s: quest trigger has no area_id" % where)
+			elif area_ids.has(trigger.area_id):
+				result.errors.append("%s: duplicate area_id \"%s\"" % [where, trigger.area_id])
+			area_ids[trigger.area_id] = true
+			var area_data := _quest_area(trigger, root, where, result.errors)
+			if not area_data.is_empty():
+				quest_areas.append(area_data)
 		elif node is RegionExit:
 			var exit_data := _exit(node as RegionExit, root, where, result.errors)
 			if not exit_data.is_empty():
@@ -121,6 +133,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 		"resource_nodes": resource_nodes,
 		"exits": exits,
 		"entry_points": entry_points,
+		"quest_areas": quest_areas,
 	}
 	return result
 
@@ -187,6 +200,40 @@ static func _exit(exit: RegionExit, root: Node, where: String, errors: PackedStr
 		"yaw": yaw_of(xf.basis),
 		"target_region": exit.target_region,
 		"target_entry": exit.target_entry,
+	}
+
+
+## A QuestTrigger's shape: {"id", "shape": "box", "pos", "size", "yaw"} or
+## {"id", "shape": "cylinder", "pos", "radius", "height"}. pos is the shape's centre.
+static func _quest_area(trigger: QuestTrigger, root: Node, where: String, errors: PackedStringArray) -> Dictionary:
+	var collision: CollisionShape3D = null
+	for child in trigger.get_children():
+		if child is CollisionShape3D and ((child as CollisionShape3D).shape is BoxShape3D or (child as CollisionShape3D).shape is CylinderShape3D):
+			collision = child as CollisionShape3D
+			break
+	if collision == null:
+		errors.append("%s: quest trigger needs a CollisionShape3D child with a BoxShape3D or CylinderShape3D" % where)
+		return {}
+	var xf := region_transform(collision, root)
+	var up := xf.basis.y.normalized()
+	if not up.is_equal_approx(Vector3.UP) or not xf.basis.get_scale().is_equal_approx(Vector3.ONE):
+		errors.append("%s: quest trigger shape may only be rotated about +Y, and not scaled" % where)
+		return {}
+	if collision.shape is BoxShape3D:
+		return {
+			"id": trigger.area_id,
+			"shape": "box",
+			"pos": vec3(xf.origin),
+			"size": vec3((collision.shape as BoxShape3D).size),
+			"yaw": yaw_of(xf.basis),
+		}
+	var cylinder := collision.shape as CylinderShape3D
+	return {
+		"id": trigger.area_id,
+		"shape": "cylinder",
+		"pos": vec3(xf.origin),
+		"radius": cylinder.radius,
+		"height": cylinder.height,
 	}
 
 

@@ -2868,6 +2868,7 @@
   "player_spawns": [
     {"pos":[-6.000,1.250,14.000]}
   ],
+  "quest_areas": [],
   "region_id": "test_greybox",
   "resource_nodes": [
     {"node_id":"fern_tree","pos":[-22.000,0.900,6.000]},

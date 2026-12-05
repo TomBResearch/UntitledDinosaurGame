@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"regexp"
 )
@@ -34,6 +35,9 @@ type Region struct {
 	// CreatureSpawns are where creatures live: a creature type (data/creatures/), how many, and the
 	// spawn's own wander radius and respawn time (0: the creature's).
 	CreatureSpawns []CreatureSpawn
+	// QuestAreas are the QuestTrigger areas: named boxes and cylinders that quests use for "reach a
+	// place" and "kill inside a place" (docs/design/quests.md). Ids are unique in the region.
+	QuestAreas []QuestArea
 	// Markers whose fields are read by the tasks that use them, so they're kept raw here. Their shapes are
 	// in docs/architecture/world-server.md.
 	Exits       []json.RawMessage
@@ -86,6 +90,7 @@ type regionFileV1 struct {
 	Stations       []stationV1       `json:"stations"`
 	CreatureSpawns []creatureSpawnV1 `json:"creature_spawns"`
 	ResourceNodes  []resourceNodeV1  `json:"resource_nodes"`
+	QuestAreas     []questAreaV1     `json:"quest_areas"`
 	Exits          []json.RawMessage `json:"exits"`
 	EntryPoints    []json.RawMessage `json:"entry_points"`
 }
@@ -115,6 +120,67 @@ type creatureSpawnV1 struct {
 type resourceNodeV1 struct {
 	NodeID string    `json:"node_id"`
 	Pos    []float64 `json:"pos"`
+}
+
+type questAreaV1 struct {
+	ID     string    `json:"id"`
+	Shape  string    `json:"shape"`
+	Pos    []float64 `json:"pos"`
+	Size   []float64 `json:"size"`
+	Yaw    float64   `json:"yaw"`
+	Radius float64   `json:"radius"`
+	Height float64   `json:"height"`
+}
+
+// QuestAreaShape is a quest area's shape.
+type QuestAreaShape uint8
+
+const (
+	// QuestAreaBox is a box, rotated about +Y only.
+	QuestAreaBox QuestAreaShape = iota + 1
+	// QuestAreaCylinder is an upright cylinder.
+	QuestAreaCylinder
+)
+
+// QuestArea is a QuestTrigger area: Pos is the shape's centre. A box has Size (full width, height and
+// depth) and Yaw (radians about +Y, 0 facing -Z); a cylinder has Radius and Height.
+type QuestArea struct {
+	ID     string
+	Shape  QuestAreaShape
+	Pos    Vec3
+	Size   Vec3
+	Yaw    float64
+	Radius float64
+	Height float64
+}
+
+// MaxQuestAreaM is the largest a quest area can be across (metres).
+const MaxQuestAreaM = 500
+
+// Contains reports whether p is inside the area (on its edge counts).
+func (a *QuestArea) Contains(p Vec3) bool {
+	d := p.Sub(a.Pos)
+	switch a.Shape {
+	case QuestAreaBox:
+		sin, cos := math.Sincos(a.Yaw)
+		// The box's own axes: x is (cos, 0, -sin) and z is (sin, 0, cos) for a turn of Yaw about +Y.
+		x := d.X*cos - d.Z*sin
+		z := d.X*sin + d.Z*cos
+		return math.Abs(x) <= a.Size.X/2 && math.Abs(d.Y) <= a.Size.Y/2 && math.Abs(z) <= a.Size.Z/2
+	case QuestAreaCylinder:
+		return d.X*d.X+d.Z*d.Z <= a.Radius*a.Radius && math.Abs(d.Y) <= a.Height/2
+	}
+	return false
+}
+
+// QuestArea is the quest area with this id, or nil.
+func (r *Region) QuestArea(id string) *QuestArea {
+	for i := range r.QuestAreas {
+		if r.QuestAreas[i].ID == id {
+			return &r.QuestAreas[i]
+		}
+	}
+	return nil
 }
 
 // ResourceNode is a resource node marker: which node type stands where.
@@ -264,6 +330,36 @@ func ParseRegion(raw []byte) (*Region, error) {
 			r.CreatureSpawns = append(r.CreatureSpawns, CreatureSpawn{CreatureID: c.CreatureID, Pos: p[0], Count: c.Count,
 				WanderRadius: c.WanderRadius, RespawnS: c.RespawnS})
 		}
+	}
+	areaIDs := map[string]bool{}
+	for i, a := range f.QuestAreas {
+		qa := QuestArea{ID: a.ID, Yaw: a.Yaw, Radius: a.Radius, Height: a.Height}
+		ok := func(v float64) bool { return v > 0 && v <= MaxQuestAreaM }
+		switch {
+		case !regionIDPattern.MatchString(a.ID):
+			bad("quest_areas[%d] has a bad id %q (lower-case letters, digits, underscores)", i, a.ID)
+		case areaIDs[a.ID]:
+			bad("quest_areas[%d]: duplicate id %q", i, a.ID)
+		case len(a.Pos) != 3:
+			bad("quest_areas[%d].pos has %d coordinates, want 3", i, len(a.Pos))
+		case a.Shape == "box" && (len(a.Size) != 3 || !ok(a.Size[0]) || !ok(a.Size[1]) || !ok(a.Size[2]) || a.Radius != 0 || a.Height != 0):
+			bad("quest_areas[%d]: a box needs a size of 3 numbers in 0..%d m, and no radius or height", i, MaxQuestAreaM)
+		case a.Shape == "box" && !(a.Yaw >= -2*math.Pi && a.Yaw <= 2*math.Pi):
+			bad("quest_areas[%d]: yaw must be within ±2π", i)
+		case a.Shape == "cylinder" && (len(a.Size) != 0 || a.Yaw != 0 || !ok(a.Radius) || !ok(a.Height)):
+			bad("quest_areas[%d]: a cylinder needs a radius and height in 0..%d m, and no size or yaw", i, MaxQuestAreaM)
+		case a.Shape != "box" && a.Shape != "cylinder":
+			bad("quest_areas[%d]: shape must be box or cylinder, got %q", i, a.Shape)
+		default:
+			qa.Pos = Vec3{a.Pos[0], a.Pos[1], a.Pos[2]}
+			if a.Shape == "box" {
+				qa.Shape, qa.Size = QuestAreaBox, Vec3{a.Size[0], a.Size[1], a.Size[2]}
+			} else {
+				qa.Shape = QuestAreaCylinder
+			}
+			r.QuestAreas = append(r.QuestAreas, qa)
+		}
+		areaIDs[a.ID] = true
 	}
 	if len(problems) > 0 {
 		return nil, errors.Join(problems...)
