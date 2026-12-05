@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 )
 
 // MemStore is Store in memory, with the same rules as the Postgres store, for fast tests. Characters
@@ -32,10 +33,19 @@ type MemCharacter struct {
 	Bank       []byte // nil until first saved
 	Stance     string // "" until first saved
 	Retaliate  *bool  // nil until first saved
+	// Quests by id, each with when it was completed (zero while in progress), and the quest points.
+	Quests      map[string]MemQuest
+	QuestPoints int
 	World      int    // 0: no lease
 	LeaseUntil time.Time
 	Lease      string
 	LastPlayed time.Time
+}
+
+// MemQuest is a character_quests row as MemStore holds it.
+type MemQuest struct {
+	Quest
+	CompletedAt time.Time
 }
 
 // MemRareDrop is a rare drop audit row as MemStore holds it.
@@ -90,6 +100,11 @@ func (m *MemStore) Get(id string) (MemCharacter, bool) {
 		out.Pos = &p
 	}
 	out.XP = maps.Clone(c.XP)
+	out.Quests = map[string]MemQuest{}
+	for k, q := range c.Quests {
+		q.Flags = maps.Clone(q.Flags)
+		out.Quests[k] = q
+	}
 	return out, true
 }
 
@@ -184,6 +199,12 @@ func (m *MemStore) Claim(ctx context.Context, c Claim) (Character, error) {
 		p := *row.Pos
 		out.Pos = &p
 	}
+	out.QuestPoints = row.QuestPoints
+	for _, id := range slices.Sorted(maps.Keys(row.Quests)) {
+		q := row.Quests[id].Quest
+		q.Flags = maps.Clone(q.Flags)
+		out.Quests = append(out.Quests, q)
+	}
 	return out, nil
 }
 
@@ -228,6 +249,23 @@ func (m *MemStore) Write(ctx context.Context, world int, saves []Save, now, unti
 			}
 			on := s.AutoRetaliate
 			row.Retaliate = &on
+			if s.Quests != nil {
+				if row.Quests == nil {
+					row.Quests = map[string]MemQuest{}
+				}
+				for _, q := range s.Quests {
+					mq := MemQuest{Quest: q, CompletedAt: row.Quests[q.Quest].CompletedAt}
+					mq.Flags = maps.Clone(q.Flags)
+					switch {
+					case q.Stage != quest.Done:
+						mq.CompletedAt = time.Time{}
+					case mq.CompletedAt.IsZero():
+						mq.CompletedAt = now
+					}
+					row.Quests[q.Quest] = mq
+				}
+				row.QuestPoints = s.QuestPoints
+			}
 		}
 		if s.Release {
 			row.World, row.LeaseUntil, row.Lease = 0, time.Time{}, ""

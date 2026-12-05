@@ -237,6 +237,12 @@ enum RangedNote {
   wrong_ammo = 2
 }
 
+# Why using an item on something did nothing for your quests (quest_message).
+enum QuestNote {
+  # Nothing interesting happens: no quest you're on is waiting for that item there.
+  nothing_happens = 0
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -306,6 +312,17 @@ struct AbilityKey {
   cooldown_ticks: u32
   # Key 4 only: your special will strike as soon as you're in range of your target.
   armed: bool
+}
+
+# Where you are in one quest (docs/design/quests.md). The journal text comes from the client's quest
+# data: every stage's text up to this one.
+struct QuestState {
+  # The quest's id in data/quests/.
+  quest_id: string<48>
+  # 1 to the quest's stage count: the stage in progress. 255: complete.
+  stage: u8
+  # Progress towards this stage: kills so far, for a "kill N" stage. 0 otherwise.
+  progress: u16
 }
 
 ## Client -> server (intents) ##
@@ -450,6 +467,17 @@ message use_ability = 50 client {
   target: u32
   # Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
   position: pos
+}
+
+# Use an inventory item on something in view, for a quest: an NPC, a creature or a resource node
+# (target is its entity id), or the ground where you stand (target 0). item_id must be what the client
+# shows in the slot. The server walks you there, then, if a quest you're on is waiting for that, the
+# quest moves on (quest_changed); otherwise you get quest_message(nothing_happens). Clicking to walk
+# anywhere else cancels it. Shares item_action's rate limit.
+message item_use_on = 62 client {
+  slot: u8
+  item_id: string<48>
+  target: u32
 }
 
 ## Server -> client (events) ##
@@ -867,4 +895,34 @@ message blast = 161 server {
 # who can see it. The creatures it called appear just after (entity_enter).
 message creature_call = 170 server {
   entity: u32
+}
+
+# Every quest you've started or finished, and your quest points (docs/design/quests.md). Sent only to
+# you, once, just after you join. Quests that aren't in the list aren't started.
+message quests = 185 server {
+  quests: list<QuestState, 400>
+  quest_points: u16
+}
+
+# A quest of yours started, moved to another stage, finished, or made progress (a kill counted).
+# Sent only to you.
+message quest_changed = 186 server {
+  quest: QuestState
+}
+
+# You finished a quest, and got its rewards (in the client's quest data): its XP (xp_gained follows),
+# items and quest points. Sent only to you, after quest_changed. Items that didn't fit in your
+# inventory went to your bank (`bank`), or, if it was full too, to the ground at your feet
+# (`ground`), where only you can see them.
+message quest_complete = 187 server {
+  quest_id: string<48>
+  # Your quest points now.
+  quest_points: u16
+  bank: bool
+  ground: bool
+}
+
+# Something quest-related didn't happen. Sent only to you.
+message quest_message = 188 server {
+  note: QuestNote
 }

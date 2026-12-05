@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xb577a9d7
+const PROTOCOL_HASH: int = 0x3ef5d4cb
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -229,6 +229,12 @@ enum RangedNote {
 	WRONG_AMMO = 2,
 }
 
+## Why using an item on something did nothing for your quests (quest_message).
+enum QuestNote {
+	## Nothing interesting happens: no quest you're on is waiting for that item there.
+	NOTHING_HAPPENS = 0,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -248,6 +254,7 @@ const MSG_ATTACK: int = 20
 const MSG_SET_STANCE: int = 21
 const MSG_SET_AUTO_RETALIATE: int = 22
 const MSG_USE_ABILITY: int = 50
+const MSG_ITEM_USE_ON: int = 62
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -301,6 +308,10 @@ const MSG_RANGED_MESSAGE: int = 151
 const MSG_ROOTED: int = 160
 const MSG_BLAST: int = 161
 const MSG_CREATURE_CALL: int = 170
+const MSG_QUESTS: int = 185
+const MSG_QUEST_CHANGED: int = 186
+const MSG_QUEST_COMPLETE: int = 187
+const MSG_QUEST_MESSAGE: int = 188
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -618,6 +629,8 @@ static func new_message(id: int) -> Message:
 			return SetAutoRetaliate.new()
 		MSG_USE_ABILITY:
 			return UseAbility.new()
+		MSG_ITEM_USE_ON:
+			return ItemUseOn.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -724,6 +737,14 @@ static func new_message(id: int) -> Message:
 			return Blast.new()
 		MSG_CREATURE_CALL:
 			return CreatureCall.new()
+		MSG_QUESTS:
+			return Quests.new()
+		MSG_QUEST_CHANGED:
+			return QuestChanged.new()
+		MSG_QUEST_COMPLETE:
+			return QuestComplete.new()
+		MSG_QUEST_MESSAGE:
+			return QuestMessage.new()
 	return null
 
 
@@ -879,6 +900,27 @@ class AbilityKey extends RefCounted:
 		ready_tick = r.u32()
 		cooldown_ticks = r.u32()
 		armed = (f & (1 << 0)) != 0
+
+
+## Where you are in one quest (docs/design/quests.md). The journal text comes from the client's quest
+## data: every stage's text up to this one.
+class QuestState extends RefCounted:
+	## The quest's id in data/quests/.
+	var quest_id: String = ""
+	## 1 to the quest's stage count: the stage in progress. 255: complete.
+	var stage: int = 0
+	## Progress towards this stage: kills so far, for a "kill N" stage. 0 otherwise.
+	var progress: int = 0
+
+	func encode_body(w: Writer) -> void:
+		w.utf8(quest_id, 48)
+		w.u8(stage)
+		w.u16(progress)
+
+	func decode_body(r: Reader) -> void:
+		quest_id = r.utf8(48)
+		stage = r.u8()
+		progress = r.u16()
 
 
 ## The first message on a connection. Its id and first field never change, so a server can
@@ -1383,6 +1425,39 @@ class UseAbility extends Message:
 		key = r.u8()
 		target = r.u32()
 		position = r.vec3()
+
+
+## Use an inventory item on something in view, for a quest: an NPC, a creature or a resource node
+## (target is its entity id), or the ground where you stand (target 0). item_id must be what the client
+## shows in the slot. The server walks you there, then, if a quest you're on is waiting for that, the
+## quest moves on (quest_changed); otherwise you get quest_message(nothing_happens). Clicking to walk
+## anywhere else cancels it. Shares item_action's rate limit.
+class ItemUseOn extends Message:
+	var slot: int = 0
+	var item_id: String = ""
+	var target: int = 0
+
+	func message_id() -> int:
+		return MSG_ITEM_USE_ON
+
+	func message_name() -> String:
+		return "item_use_on"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 55
+
+	func encode_body(w: Writer) -> void:
+		w.u8(slot)
+		w.utf8(item_id, 48)
+		w.u32(target)
+
+	func decode_body(r: Reader) -> void:
+		slot = r.u8()
+		item_id = r.utf8(48)
+		target = r.u32()
 
 
 ## Reply to hello once the ticket is accepted.
@@ -2994,3 +3069,130 @@ class CreatureCall extends Message:
 
 	func decode_body(r: Reader) -> void:
 		entity = r.u32()
+
+
+## Every quest you've started or finished, and your quest points (docs/design/quests.md). Sent only to
+## you, once, just after you join. Quests that aren't in the list aren't started.
+class Quests extends Message:
+	var quests: Array[QuestState] = []
+	var quest_points: int = 0
+
+	func message_id() -> int:
+		return MSG_QUESTS
+
+	func message_name() -> String:
+		return "quests"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 20804
+
+	func encode_body(w: Writer) -> void:
+		if w.list_len(quests.size(), 400):
+			for item in quests:
+				if item == null:
+					w.fail("quests has a null element")
+				else:
+					item.encode_body(w)
+		w.u16(quest_points)
+
+	func decode_body(r: Reader) -> void:
+		for _i in range(r.list_len(400)):
+			var item := QuestState.new()
+			item.decode_body(r)
+			quests.append(item)
+		quest_points = r.u16()
+
+
+## A quest of yours started, moved to another stage, finished, or made progress (a kill counted).
+## Sent only to you.
+class QuestChanged extends Message:
+	var quest: QuestState = QuestState.new()
+
+	func message_id() -> int:
+		return MSG_QUEST_CHANGED
+
+	func message_name() -> String:
+		return "quest_changed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 52
+
+	func encode_body(w: Writer) -> void:
+		if quest == null:
+			w.fail("quest is null")
+		else:
+			quest.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		quest = QuestState.new()
+		quest.decode_body(r)
+
+
+## You finished a quest, and got its rewards (in the client's quest data): its XP (xp_gained follows),
+## items and quest points. Sent only to you, after quest_changed. Items that didn't fit in your
+## inventory went to your bank (`bank`), or, if it was full too, to the ground at your feet
+## (`ground`), where only you can see them.
+class QuestComplete extends Message:
+	var quest_id: String = ""
+	## Your quest points now.
+	var quest_points: int = 0
+	var bank: bool = false
+	var ground: bool = false
+
+	func message_id() -> int:
+		return MSG_QUEST_COMPLETE
+
+	func message_name() -> String:
+		return "quest_complete"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 52
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if bank:
+			f |= 1 << 0
+		if ground:
+			f |= 1 << 1
+		w.flags(f, 1)
+		w.utf8(quest_id, 48)
+		w.u16(quest_points)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 2)
+		quest_id = r.utf8(48)
+		quest_points = r.u16()
+		bank = (f & (1 << 0)) != 0
+		ground = (f & (1 << 1)) != 0
+
+
+## Something quest-related didn't happen. Sent only to you.
+class QuestMessage extends Message:
+	var note: QuestNote = QuestNote.NOTHING_HAPPENS
+
+	func message_id() -> int:
+		return MSG_QUEST_MESSAGE
+
+	func message_name() -> String:
+		return "quest_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 1)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(1) as QuestNote

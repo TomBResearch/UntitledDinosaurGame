@@ -14,7 +14,12 @@ import (
 	"time"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 )
+
+// Quest is one of a character's quests as saved in character_quests: its stage (quest.Done when
+// complete), the progress towards it, and its flags.
+type Quest = quest.Entry
 
 // HPFull is the HP of a character at full health. Maximum HP comes with combat (M3); until then
 // nothing changes HP, and the database stores full HP as null.
@@ -49,6 +54,10 @@ type Character struct {
 	Stance string
 	// AutoRetaliate is whether auto-retaliate is on, or nil if it was never saved (on).
 	AutoRetaliate *bool
+	// Quests are every quest the character has started or finished (nil for none), and QuestPoints
+	// their quest points.
+	Quests      []Quest
+	QuestPoints int
 }
 
 // Claim asks for a character's online lease.
@@ -85,9 +94,15 @@ type Save struct {
 	// as it is). Items and the bank are written in the same statement, so a deposit can't be saved
 	// half done.
 	Bank []byte
+	// Quests are the character's quests, or nil if none changed since the last save (they're left as
+	// they are). Each is written (added or replaced); a quest that isn't listed is left alone. A quest
+	// saved as complete for the first time gets its completed_at (now). QuestPoints is written with
+	// them.
+	Quests      []Quest
+	QuestPoints int
 	// Release ends the lease after saving: the character is offline.
 	Release bool
-	// LeaseOnly releases the lease without writing Region, Pos, HP, Stance, XP, Items or Bank: a lease taken for a
+	// LeaseOnly releases the lease without writing Region, Pos, HP, Stance, XP, Items, Bank or Quests: a lease taken for a
 	// player who then never joined a region (the world was stopping).
 	LeaseOnly bool
 }

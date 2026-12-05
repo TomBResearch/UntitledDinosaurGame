@@ -26,7 +26,8 @@ const (
 	MaxJournal     = 600 // characters of journal text in one stage
 	MaxQuestPoints = 50  // one quest's reward
 	MaxCount       = 1000
-	MaxFlags       = 32 // flags one quest keeps for a player
+	MaxFlags       = 32  // flags one quest keeps for a player
+	MaxQuests      = 400 // quests in all: the quests message lists at most this many
 )
 
 // File is one data/quests/<id>.json.
@@ -331,6 +332,9 @@ func NewCatalog(files []NamedFile, refs Refs) (*Catalog, []error) {
 		if c.needs(q, q, map[*Quest]bool{}) {
 			problems = append(problems, fmt.Errorf("quests/%s.json: requirements: it needs itself (through earlier quests)", q.ID))
 		}
+	}
+	if len(c.quests) > MaxQuests {
+		problems = append(problems, fmt.Errorf("quests: %d quests, more than %d", len(c.quests), MaxQuests))
 	}
 	if refs.MaxPoints > 0 && total > refs.MaxPoints {
 		problems = append(problems, fmt.Errorf("quests: %d quest points in all, more than %d", total, refs.MaxPoints))
