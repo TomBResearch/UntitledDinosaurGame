@@ -11,7 +11,7 @@
 [ext_resource type="Script" path="res://regions/markers/station_marker.gd" id="9_0jkfa"]
 [ext_resource type="PackedScene" path="res://regions/markers/brewing_pot.tscn" id="9_brew"]
 [ext_resource type="PackedScene" path="res://regions/markers/workbench.tscn" id="10_bench"]
-[ext_resource type="Script" path="res://regions/markers/npc_marker.gd" id="11_grug"]
+[ext_resource type="Script" path="res://regions/markers/npc_marker.gd" id="11_npc"]
 [ext_resource type="Script" path="res://regions/markers/quest_trigger.gd" id="12_grug"]
 
 [sub_resource type="Environment" id="Environment_kv5do"]
@@ -2190,11 +2190,16 @@ station_id = "camp_fire"
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.5, 12, -57)
 script = ExtResource("3_kel8p")
 
+[node name="HuntMasterKrag" type="Marker3D" parent="Markers" unique_id=728723412]
+transform = Transform3D(0.29819047, 0, 0.9545064, 0, 1, 0, -0.9545064, 0, 0.29819047, 2, 1.65, 16.5)
+script = ExtResource("11_npc")
+npc_id = "krag"
+
 [node name="GrugsCave" type="Node3D" parent="Markers" unique_id=1830442301]
 
 [node name="Grug" type="Marker3D" parent="Markers/GrugsCave" unique_id=1830442302]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -50.5, 0.85, -14)
-script = ExtResource("11_grug")
+script = ExtResource("11_npc")
 npc_id = "grug"
 
 [node name="CaveRaptors" type="Marker3D" parent="Markers/GrugsCave" unique_id=1830442303]

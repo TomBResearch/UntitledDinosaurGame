@@ -582,6 +582,7 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, err
 	}
 	r.registerQuestHooks()
+	r.registerHuntingHooks()
 	// Engines that register dialogue hooks do it above this line.
 	if err := r.checkDialogueHooks(); err != nil {
 		return nil, err

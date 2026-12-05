@@ -496,7 +496,7 @@ func TestDialogueNeedsItsHooks(t *testing.T) {
 	cfg.Dialogue = testDialogue(t)
 	cfg.Quests = nil // no quest engine, so nothing registers QuestHooks
 	bare := *rf
-	bare.NPCs = nil // the greybox's own NPCs aren't in the test dialogue
+	bare.NPCs = nil // the greybox's NPCs aren't in the test dialogue
 	_, err := New(&bare, cfg)
 	for _, want := range []string{"uses quests", `check "test_secret"`, `action "test_bonus"`, "text {task}"} {
 		if err == nil || !strings.Contains(err.Error(), want) {

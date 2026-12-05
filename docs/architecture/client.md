@@ -295,8 +295,8 @@ What the player sees of [Hunting](world-server.md#hunting); the server owns the 
 
 - **Task tracker** (`ui/hunting/hunt_tracker.gd`, `HuntTracker`, made by the game screen at the top left, under the debug line): "Hunting task", the creature and the kills left ("Small raptor: 17 left"), and "Hunt points: 40 · streak 3", from each `hunt_state`. Hidden without a task. It ignores the mouse and touches, so it never blocks a click on the world.
 - **Skills panel:** the same points line below the totals (`SkillsPanel.set_hunt`), so the points show without a task.
-- **Chat lines** for each `hunt_message` (`ChatLog.hunt_text`): a task given, checked, finished (a notice), skipped or refused, and "You need Hunting level 40 to hurt the small raptor." Hunting XP shows as an XP drop like any other.
-- **Trying it locally:** start the world with `-dev-tickets -dev-commands` and type `::task` (and `::task skip`) in chat as a dev player.
+- **Chat lines** for each `hunt_message` (`ChatLog.hunt_text`): a task finished (a notice), a skip refused, and "You need Hunting level 40 to hurt the small raptor." Lines for a task given, checked or skipped are there too, but the server words those in Krag's dialogue now. Hunting XP shows as an XP drop like any other.
+- **Getting a task:** talk to Hunt Master Krag by the spawn camp fire ([world-server.md](world-server.md#hunting)); his lines come in the dialogue box like any NPC's.
 - **Tests** (`tests/test_hunting.gd`): the net signals, the tracker showing and hiding, every chat line, and the game screen putting them together.
 
 ### Quests

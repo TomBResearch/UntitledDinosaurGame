@@ -1,0 +1,12 @@
+{
+  "about": "Hunt Master Krag, at the spawn camp. He gives, checks and skips Hunting tasks (docs/design/skills.md, Hunting) through the hooks Hunting registers (server/internal/region/hunting.go).",
+  "id": "krag",
+  "name": "Hunt Master Krag",
+  "examine": "A scarred hunter with a tooth necklace. He keeps count of every kill.",
+  "dialogue": "krag",
+  "model": {
+    "shape": "caveman",
+    "look": { "bodyType": "broad", "skinTone": "tone_5", "hairStyle": "topknot", "hairColour": "black", "beard": "short" },
+    "worn": ["hide_tunic", "hide_leggings", "tooth_necklace", "flint_spear"]
+  }
+}

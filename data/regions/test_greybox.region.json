@@ -2874,6 +2874,7 @@
     ]
   },
   "npcs": [
+    {"npc_id":"krag","pos":[2.000,1.650,16.500],"yaw":1.268},
     {"npc_id":"grug","pos":[-50.500,0.850,-14.000],"yaw":3.142}
   ],
   "player_spawns": [
@@ -2924,7 +2925,7 @@
     {"pos":[18.000,0.750,22.000]},
     {"pos":[-43.500,12.000,-57.000]}
   ],
-  "source_hash": "443ca94ce6d502a6f83ff5c2ddd839b2d69a23aaf5730db746d2c67f651ceada",
+  "source_hash": "8023dea4bf2a8aa490a2a9668af29373f51ee875cf90d2ec15ae7ad82620faaf",
   "stations": [
     {"pos":[-1.000,1.281,19.000],"station":"camp_fire"},
     {"pos":[20.000,0.688,22.500],"station":"camp_fire"},
