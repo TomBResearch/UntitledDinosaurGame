@@ -1,7 +1,7 @@
 ---
 title: Controls
 status: draft
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 
 # Controls
@@ -19,6 +19,7 @@ You play with the mouse, and the keyboard for chat and abilities.
 | Change stance | Open the **Combat** tab and pick **Attack** or **Defend** ([Combat](combat.md#stances)) |
 | Use an ability | Press **1**–**4**, or click or tap its button on the ability bar. **1** dashes towards the mouse; from the button, tap where to dash. Press **Esc** to stop aiming ([Abilities](abilities.md)). |
 | Fight back on your own | Turn **Auto retaliate** on or off in the **Combat** tab ([Combat](combat.md#auto-retaliate)) |
+| Talk to someone | Left-click them, or right-click for **Talk-to** or **Examine**. Their words show in a box at the bottom of the screen: click an answer or press **1**–**4**, and click the box or press **Space** to carry on. Press **Esc**, or walk away, to stop talking. |
 | Fish | Left-click a fishing spot in the river, or right-click it to choose **Fish** ([Angling](angling.md)) |
 | Cook | Left-click a camp fire, or pick **Use** on a raw fish and then click the fire ([Cooking](cooking.md)) |
 | Eat | Left-click cooked food in your inventory ([Cooking](cooking.md#eating)) |

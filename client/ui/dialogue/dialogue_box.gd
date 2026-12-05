@@ -12,7 +12,7 @@ signal reply_requested(step: int, option: int)
 ## The player closed the box (Esc or ×): end the conversation.
 signal close_requested(step: int)
 
-const WIDTH := 560.0
+const WIDTH := 450.0
 const NAME_COLOR := Color(1.0, 0.85, 0.35)
 const CONTINUE_TEXT := "Click here or press Space to continue"
 const MAX_OPTIONS := 4

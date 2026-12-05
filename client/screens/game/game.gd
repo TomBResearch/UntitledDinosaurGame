@@ -247,14 +247,18 @@ func _ready() -> void:
 	$Hud.add_child(_aim_label)
 	ground_shapes.name = "GroundShapes"
 	add_child(ground_shapes)
-	# Bottom centre, over the ability bar (keys 1-4 answer while it's open), growing up to fit.
-	dialogue_box.anchor_left = 0.5
-	dialogue_box.anchor_right = 0.5
+	# At the bottom, just right of the chat box (which ends at x 470) and over the ability bar (keys
+	# 1-4 answer while it's open), growing up to fit. Clear of the side panels on the narrowest canvas
+	# (1280 wide).
+	dialogue_box.anchor_left = 0.0
+	dialogue_box.anchor_right = 0.0
 	dialogue_box.anchor_top = 1.0
 	dialogue_box.anchor_bottom = 1.0
+	dialogue_box.offset_left = 482.0
+	dialogue_box.offset_right = 482.0 + DialogueBox.WIDTH
 	dialogue_box.offset_top = -10.0
 	dialogue_box.offset_bottom = -10.0
-	dialogue_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	dialogue_box.grow_horizontal = Control.GROW_DIRECTION_END
 	dialogue_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	dialogue_box.reply_requested.connect(func(step: int, option: int) -> void:
 		if net != null and net.state == NetClient.State.IN_WORLD:
