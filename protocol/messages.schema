@@ -258,6 +258,20 @@ enum RangedNote {
   wrong_ammo = 2
 }
 
+# Why talking to an NPC or answering it did nothing, sent only to you (dialogue_message).
+enum DialogueNote {
+  # You couldn't get close enough to them.
+  cant_reach = 0
+  # Your inventory hasn't room for what they'd give you: the conversation stays where it was.
+  inventory_full = 1
+  # You haven't got the items that answer needs (`item_id`) any more: the line is shown again with
+  # the answers you can pick now.
+  missing_items = 2
+  # That answer can't be picked just now (something changed since the line was shown): the line is
+  # shown again with the answers you can pick now.
+  not_now = 3
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -471,6 +485,24 @@ message use_ability = 50 client {
   target: u32
   # Key 1: the point on the ground to dash towards (the mouse). Ignored for the other keys.
   position: pos
+}
+
+# Talk to an NPC in view: walk up to it, then start a conversation (dialogue) once you're in reach.
+# Clicking to walk anywhere else cancels it. Rate limited with move_to.
+message talk_to = 60 client {
+  # The NPC's entity id.
+  entity: u32
+}
+
+# Answer the dialogue line you were sent. An answer to an older line than the one you're on is
+# ignored, so a double press can't answer the next line too. Shares item_action's rate limit.
+message dialogue_reply = 61 client {
+  # The step of the line you're answering (dialogue.step).
+  step: u32
+  # 0: continue a line with no options (Space or a click). 1-4: the option, as dialogue numbered it.
+  option: u8
+  # You closed the box (Esc): the conversation ends. option is ignored.
+  close: bool
 }
 
 ## Server -> client (events) ##
@@ -888,6 +920,42 @@ message blast = 161 server {
 # who can see it. The creatures it called appear just after (entity_enter).
 message creature_call = 170 server {
   entity: u32
+}
+
+# A line of the conversation you're in (docs/design/quests.md, "Dialogue"): the client shows the
+# box at the bottom of the screen with the NPC's name and line, and the options. Sent only to you,
+# when the conversation starts and after each answer that leads to another line.
+message dialogue = 180 server {
+  # The NPC you're talking to.
+  npc: u32
+  # The NPC's name, for the box.
+  name: string<64>
+  # Counts up through the conversation: answer with this step (dialogue_reply).
+  step: u32
+  # What they say (at most 400 characters, data/dialogue/).
+  text: string<1600>
+  # Your answers, numbered 1 up (keys 1-4). Empty: Space or a click continues (option 0).
+  options: list<string<320>, 4>
+}
+
+# Your conversation ended: it finished, or you walked away, closed it, or did something else. The
+# client closes the dialogue box. Sent only to you.
+message dialogue_closed = 181 server {
+}
+
+# Why talking or an answer did nothing. Sent only to you.
+message dialogue_message = 182 server {
+  note: DialogueNote
+  # For missing_items: the item. Empty otherwise.
+  item_id: string<48>
+}
+
+# Which way an NPC in view faces, sent straight after its entity_enter (NPCs stand still, facing
+# the way the region scene placed them).
+message npc_facing = 183 server {
+  entity: u32
+  # Rotation about +Y in 256ths of a turn, counter-clockwise seen from above; 0 faces -Z.
+  yaw: u8
 }
 
 # Your Hunting task and Hunt points (docs/design/skills.md, "Hunting"). Sent only to you, straight

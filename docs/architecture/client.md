@@ -79,8 +79,9 @@ With a platform session, `main.gd`'s `_on_signed_in()` goes: character list → 
 | Left click on an entity | Its default option (attack a creature, chop a tree, talk to an NPC, take an item) |
 | Hover over an entity | A [hover label](#hover-label) by the mouse says what a left click would do |
 | Right click | Context menu of every option, like RuneScape (see [right-click menus](#right-click-menus)) |
-| Keys 1–4 (or the keypad) | Abilities ([below](#abilities-and-ground-shapes)): 1 Dash towards the ground under the mouse, 2 the utility (melee: Leap at the creature under the mouse, or the one you're attacking), 3 Brace, 4 the weapon special. The ability bar's buttons do the same by click or tap. |
-| Esc | Stops aiming a dash |
+| Keys 1–4 (or the keypad) | Abilities ([below](#abilities-and-ground-shapes)): 1 Dash towards the ground under the mouse, 2 the utility (melee: Leap at the creature under the mouse, or the one you're attacking), 3 Brace, 4 the weapon special. The ability bar's buttons do the same by click or tap. While the dialogue box is open they pick its options instead. |
+| Esc | Closes the dialogue box, or stops aiming a dash |
+| Space | Continues a line in the dialogue box ([NPCs and dialogue](#npcs-and-dialogue)) |
 | Middle drag | Orbit the camera (third person, following you). Right click is kept for the context menu. |
 | Arrow keys | Orbit the camera smoothly: left and right turn it, up raises it to look down more, down lowers it. Ignored while a text field (chat) has the keyboard. |
 | Mouse wheel | Camera zoom |
@@ -99,9 +100,9 @@ Every right-click menu (ground items, nodes, stations and creatures in the game 
 
 ### Hover label
 
-A small label (`HoverLabel`, `ui/hover_label/`, added to `Hud` by the game screen) follows the mouse and says what a left click would do: "Chop Fern tree", "Attack Small raptor (level 6)", "Take Shells", "Craft Workbench", "Use Stash Cave", and after Use on an item, "Use Bones on Workbench". Nothing is sent to the server.
+A small label (`HoverLabel`, `ui/hover_label/`, added to `Hud` by the game screen) follows the mouse and says what a left click would do: "Chop Fern tree", "Attack Small raptor (level 6)", "Take Shells", "Craft Workbench", "Use Stash Cave", "Talk-to Dev Elder", and after Use on an item, "Use Bones on Workbench". Nothing is sent to the server.
 
-- **One answer for the click and the label:** `GameScreen.pick` sorts what's under a screen point into a `Picked` (creature, node, ground item, station, bank, point). `left_click_action` decides what a left click on it does (a `LeftClick`), and both `left_click` (which sends the intent) and `left_click_label` (the words) go by it. The words are the first entry of that thing's right-click menu, from the same catalog function. A bank has no menu, so its words are "Use " + `BankMarker.NAME`.
+- **One answer for the click and the label:** `GameScreen.pick` sorts what's under a screen point into a `Picked` (creature, NPC, node, ground item, station, bank, point). `left_click_action` decides what a left click on it does (a `LeftClick`), and both `left_click` (which sends the intent) and `left_click_label` (the words) go by it. The words are the first entry of that thing's right-click menu, from the same catalog function. A bank has no menu, so its words are "Use " + `BankMarker.NAME`.
 - **When it shows:** only over the world. Every mouse motion reaches `_input` first, and only reaches `_unhandled_input` if no panel took it, so the label hides over panels (controls that stop the mouse). It also hides over plain ground (a left click just walks), when the mouse leaves the window, and while a right-click menu or the make-X dialogue is open.
 - **Placement:** 16 px right of and 20 px below the pointer (`HoverLabel.OFFSET`), flipped to the left or above it near the right or bottom edge, so it stays on screen. It never takes clicks (`MOUSE_FILTER_IGNORE`).
 - **Cost:** at most one raycast a frame, and only when the mouse moved, the camera moved, or `HOVER_REFRESH_S` (0.15 s) has passed with the mouse still, since things walk under it. Otherwise it only moves the label (`hover_looks` counts the raycasts for tests).
@@ -261,6 +262,18 @@ The rules are the server's ([world-server.md](world-server.md#the-bank)).
 - **Depositing:** while the bank is open, the inventory panel's `banking` is set: a left click on an inventory item sends `bank_deposit` with the chosen amount, and its menu offers every amount instead of the item's own options. The inventory tab opens with the bank. Deposit inventory and Deposit worn items send `bank_deposit_all`.
 - **Ground items** (`GroundItems`): each `ground_item` becomes a `GroundItemView` (a small bundle with the item's name, and a stack's amount, over it, and a collider to click), removed on `entity_leave`, `welcome` or a disconnect. There are no item models yet.
 - **Tests** (`tests/test_bank.gd`, `tests/test_region_export.gd`): `PlayerBank`, the panel's grid, amounts, menus and buttons, depositing from the inventory, ground items coming and going, the game screen opening and closing the bank, dispatch of the new messages, and banks numbered the same way by the exporter and the client.
+
+### NPCs and dialogue
+
+The rules are the server's ([world-server.md](world-server.md#npcs-and-dialogue)); the client never sees a dialogue file, only the line being shown.
+- **NPCs** (`entities/npc/npc_view.gd`, `NpcView`): an `entity_enter` of kind `npc` becomes the caveman placeholder (`CavemanModel`) in the look and worn items from `client/data/npcs.json` (`NpcCatalog`), with its name in yellow over it and a click shape (on `ResourceNodeView.CLICK_LAYER`, with the entity id in its meta). `npc_facing` turns it. `EntityManager` keeps them apart from players and creatures.
+- **Clicking:** a left click is Talk-to (`talk_to`), and the hover label says "Talk-to Dev Elder". The right-click menu has Talk-to, Examine (the examine text in chat) and Cancel.
+- **The dialogue box** (`ui/dialogue/dialogue_box.gd`, `DialogueBox`, in `Hud` at the bottom, just right of the chat box): the NPC's name and the line, then up to four numbered option buttons, or "Click here or press Space to continue". It opens on `dialogue` (replacing whatever line was there, and hiding the ability bar and closing the make-X dialogue), and closes on `dialogue_closed`, a new connection or a disconnect.
+  - Options are picked by clicking or tapping them, or with 1–4. Space or a click on the box continues. Esc or the × closes it (`dialogue_reply` with close). Each answer names the line's step, and the box sends at most one answer per line, so a double press can't skip a line.
+  - Touch: every action is a button or a tap on the box; nothing needs hover or a key.
+  - `dialogue_message` goes to chat: "You can't reach them.", "You don't have enough inventory space.", "You don't have the Bones any more." or "You can't do that just now." (`ChatLog.dialogue_text`).
+- **Trying it locally:** start the world with `-dev-tickets -dev-commands`, then type `::npc dev_elder` in chat as a dev player and click the Dev Elder ([world-server.md](world-server.md#dev-commands)).
+- **Tests** (`tests/test_dialogue.gd`): the NPC catalog, the view and its facing, the entity manager, left click and the hover label, the box's lines and answers (Space, 1–4, clicks, nothing after it's closed), Esc and ×, the chat lines, and a new connection closing the box. `tests/test_region_export.gd` covers exporting NPC markers.
 
 ### Skills
 

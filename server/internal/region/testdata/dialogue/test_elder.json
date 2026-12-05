@@ -1,0 +1,45 @@
+{
+  "about": "The test NPC's dialogue (dialogue_test.go): one of every condition and effect. Not game content.",
+  "id": "test_elder",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "branch": [
+        { "if": [{ "quest": "test_quest", "stage": 1 }], "node": "busy" },
+        { "if": [{ "quest": "test_quest", "min": 2 }], "node": "done" },
+        { "node": "hello" }
+      ]
+    },
+    "hello": {
+      "text": "Hello, {player}. Me Elder.",
+      "options": [
+        { "id": "who", "text": "Who are you?", "next": "who" },
+        { "id": "gift", "text": "Got a bone?", "do": [{ "give": "bones", "qty": 2 }], "next": "gave" },
+        { "id": "trade", "text": "Here, have a flint.", "if": [{ "item": "flint" }], "do": [{ "take": "flint" }, { "give": "stone", "qty": 3 }], "next": "thanks" },
+        { "id": "quest", "text": "Need help?", "if": [{ "quest": "test_quest", "stage": 0 }], "do": [{ "start_quest": "test_quest" }], "next": "started" }
+      ]
+    },
+    "who": { "text": "Me old. Strong arms, though.", "next": "who_more" },
+    "who_more": {
+      "text": "Want to learn to chop?",
+      "options": [
+        { "text": "Teach me.", "if": [{ "skill": "lumberjacking", "level": 10 }], "next": "taught" },
+        { "text": "Not now.", "if": [{ "item": "stone_axe", "anywhere": true, "not": true }] },
+        { "text": "Back.", "next": "hello" }
+      ]
+    },
+    "taught": { "text": "You already know. Go chop." },
+    "gave": { "text": "There. Two bones." },
+    "thanks": { "text": "Ooh, shiny. Have some stones." },
+    "started": { "text": "Kill raptors. Come back." },
+    "busy": {
+      "text": "Still busy? {task}",
+      "options": [
+        { "id": "finish", "text": "All done.", "do": [{ "set_stage": "test_quest", "stage": 2 }, { "action": "test_bonus" }], "next": "done" },
+        { "id": "secret", "text": "The secret word.", "if": [{ "check": "test_secret" }] },
+        { "text": "Bye." }
+      ]
+    },
+    "done": { "text": "Good work, {player}." }
+  }
+}

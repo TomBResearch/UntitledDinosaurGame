@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xb10daa95
+const ProtocolHash uint32 = 0x794639f3
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -42,6 +42,8 @@ const (
 	MsgSetStance            MsgID = 21
 	MsgSetAutoRetaliate     MsgID = 22
 	MsgUseAbility           MsgID = 50
+	MsgTalkTo               MsgID = 60
+	MsgDialogueReply        MsgID = 61
 	MsgWelcome              MsgID = 64
 	MsgPong                 MsgID = 65
 	MsgPathStarted          MsgID = 66
@@ -95,6 +97,10 @@ const (
 	MsgRooted               MsgID = 160
 	MsgBlast                MsgID = 161
 	MsgCreatureCall         MsgID = 170
+	MsgDialogue             MsgID = 180
+	MsgDialogueClosed       MsgID = 181
+	MsgDialogueMessage      MsgID = 182
+	MsgNPCFacing            MsgID = 183
 	MsgHuntState            MsgID = 190
 	MsgHuntMessage          MsgID = 191
 )
@@ -138,6 +144,10 @@ func (id MsgID) String() string {
 		return "set_auto_retaliate"
 	case MsgUseAbility:
 		return "use_ability"
+	case MsgTalkTo:
+		return "talk_to"
+	case MsgDialogueReply:
+		return "dialogue_reply"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -244,6 +254,14 @@ func (id MsgID) String() string {
 		return "blast"
 	case MsgCreatureCall:
 		return "creature_call"
+	case MsgDialogue:
+		return "dialogue"
+	case MsgDialogueClosed:
+		return "dialogue_closed"
+	case MsgDialogueMessage:
+		return "dialogue_message"
+	case MsgNPCFacing:
+		return "npc_facing"
 	case MsgHuntState:
 		return "hunt_state"
 	case MsgHuntMessage:
@@ -291,6 +309,10 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 1, true
 	case MsgUseAbility:
 		return FromClient, 21, true
+	case MsgTalkTo:
+		return FromClient, 5, true
+	case MsgDialogueReply:
+		return FromClient, 7, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -397,6 +419,14 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 12, true
 	case MsgCreatureCall:
 		return FromServer, 5, true
+	case MsgDialogue:
+		return FromServer, 2966, true
+	case MsgDialogueClosed:
+		return FromServer, 0, true
+	case MsgDialogueMessage:
+		return FromServer, 50, true
+	case MsgNPCFacing:
+		return FromServer, 6, true
 	case MsgHuntState:
 		return FromServer, 42, true
 	case MsgHuntMessage:
@@ -443,6 +473,10 @@ func newMessage(id MsgID) Message {
 		return &SetAutoRetaliate{}
 	case MsgUseAbility:
 		return &UseAbility{}
+	case MsgTalkTo:
+		return &TalkTo{}
+	case MsgDialogueReply:
+		return &DialogueReply{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -549,6 +583,14 @@ func newMessage(id MsgID) Message {
 		return &Blast{}
 	case MsgCreatureCall:
 		return &CreatureCall{}
+	case MsgDialogue:
+		return &Dialogue{}
+	case MsgDialogueClosed:
+		return &DialogueClosed{}
+	case MsgDialogueMessage:
+		return &DialogueMessage{}
+	case MsgNPCFacing:
+		return &NPCFacing{}
 	case MsgHuntState:
 		return &HuntState{}
 	case MsgHuntMessage:
@@ -884,6 +926,25 @@ const (
 )
 
 const rangedNoteCount = 3
+
+// Why talking to an NPC or answering it did nothing, sent only to you (dialogue_message).
+type DialogueNote uint8
+
+// DialogueNote values.
+const (
+	// You couldn't get close enough to them.
+	DialogueNoteCantReach DialogueNote = 0
+	// Your inventory hasn't room for what they'd give you: the conversation stays where it was.
+	DialogueNoteInventoryFull DialogueNote = 1
+	// You haven't got the items that answer needs (`item_id`) any more: the line is shown again with
+	// the answers you can pick now.
+	DialogueNoteMissingItems DialogueNote = 2
+	// That answer can't be picked just now (something changed since the line was shown): the line is
+	// shown again with the answers you can pick now.
+	DialogueNoteNotNow DialogueNote = 3
+)
+
+const dialogueNoteCount = 4
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -1438,6 +1499,55 @@ func (m *UseAbility) decode(d *decoder) {
 
 // MessageID returns MsgUseAbility.
 func (*UseAbility) MessageID() MsgID { return MsgUseAbility }
+
+// Talk to an NPC in view: walk up to it, then start a conversation (dialogue) once you're in reach.
+// Clicking to walk anywhere else cancels it. Rate limited with move_to.
+type TalkTo struct {
+	// The NPC's entity id.
+	Entity uint32
+}
+
+func (m *TalkTo) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *TalkTo) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgTalkTo.
+func (*TalkTo) MessageID() MsgID { return MsgTalkTo }
+
+// Answer the dialogue line you were sent. An answer to an older line than the one you're on is
+// ignored, so a double press can't answer the next line too. Shares item_action's rate limit.
+type DialogueReply struct {
+	// The step of the line you're answering (dialogue.step).
+	Step uint32
+	// 0: continue a line with no options (Space or a click). 1-4: the option, as dialogue numbered it.
+	Option uint8
+	// You closed the box (Esc): the conversation ends. option is ignored.
+	Close bool
+}
+
+func (m *DialogueReply) encode(e *encoder) {
+	var f uint64
+	if m.Close {
+		f |= 1 << 0
+	}
+	e.flags(f, 1)
+	e.u32(m.Step)
+	e.u8(m.Option)
+}
+
+func (m *DialogueReply) decode(d *decoder) {
+	f := d.flags(1, 1)
+	m.Step = d.u32()
+	m.Option = d.u8()
+	m.Close = f&(1<<0) != 0
+}
+
+// MessageID returns MsgDialogueReply.
+func (*DialogueReply) MessageID() MsgID { return MsgDialogueReply }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -2719,6 +2829,105 @@ func (m *CreatureCall) decode(d *decoder) {
 
 // MessageID returns MsgCreatureCall.
 func (*CreatureCall) MessageID() MsgID { return MsgCreatureCall }
+
+// A line of the conversation you're in (docs/design/quests.md, "Dialogue"): the client shows the
+// box at the bottom of the screen with the NPC's name and line, and the options. Sent only to you,
+// when the conversation starts and after each answer that leads to another line.
+type Dialogue struct {
+	// The NPC you're talking to.
+	NPC uint32
+	// The NPC's name, for the box.
+	Name string
+	// Counts up through the conversation: answer with this step (dialogue_reply).
+	Step uint32
+	// What they say (at most 400 characters, data/dialogue/).
+	Text string
+	// Your answers, numbered 1 up (keys 1-4). Empty: Space or a click continues (option 0).
+	Options []string
+}
+
+func (m *Dialogue) encode(e *encoder) {
+	e.u32(m.NPC)
+	e.str(m.Name, 64)
+	e.u32(m.Step)
+	e.str(m.Text, 1600)
+	if e.listLen(len(m.Options), 4) {
+		for i := range m.Options {
+			e.str(m.Options[i], 320)
+		}
+	}
+}
+
+func (m *Dialogue) decode(d *decoder) {
+	m.NPC = d.u32()
+	m.Name = d.str(64)
+	m.Step = d.u32()
+	m.Text = d.str(1600)
+	if n := d.listLen(4); n > 0 {
+		m.Options = make([]string, n)
+		for i := range m.Options {
+			m.Options[i] = d.str(320)
+		}
+	}
+}
+
+// MessageID returns MsgDialogue.
+func (*Dialogue) MessageID() MsgID { return MsgDialogue }
+
+// Your conversation ended: it finished, or you walked away, closed it, or did something else. The
+// client closes the dialogue box. Sent only to you.
+type DialogueClosed struct {
+}
+
+func (*DialogueClosed) encode(e *encoder) {
+}
+
+func (*DialogueClosed) decode(d *decoder) {
+}
+
+// MessageID returns MsgDialogueClosed.
+func (*DialogueClosed) MessageID() MsgID { return MsgDialogueClosed }
+
+// Why talking or an answer did nothing. Sent only to you.
+type DialogueMessage struct {
+	Note DialogueNote
+	// For missing_items: the item. Empty otherwise.
+	ItemID string
+}
+
+func (m *DialogueMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), dialogueNoteCount)
+	e.str(m.ItemID, 48)
+}
+
+func (m *DialogueMessage) decode(d *decoder) {
+	m.Note = DialogueNote(d.enum(dialogueNoteCount))
+	m.ItemID = d.str(48)
+}
+
+// MessageID returns MsgDialogueMessage.
+func (*DialogueMessage) MessageID() MsgID { return MsgDialogueMessage }
+
+// Which way an NPC in view faces, sent straight after its entity_enter (NPCs stand still, facing
+// the way the region scene placed them).
+type NPCFacing struct {
+	Entity uint32
+	// Rotation about +Y in 256ths of a turn, counter-clockwise seen from above; 0 faces -Z.
+	Yaw uint8
+}
+
+func (m *NPCFacing) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.u8(m.Yaw)
+}
+
+func (m *NPCFacing) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Yaw = d.u8()
+}
+
+// MessageID returns MsgNPCFacing.
+func (*NPCFacing) MessageID() MsgID { return MsgNPCFacing }
 
 // Your Hunting task and Hunt points (docs/design/skills.md, "Hunting"). Sent only to you, straight
 // after your skills when you join, and whenever any of it changes: a task given, a kill on it, one

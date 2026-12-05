@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xb10daa95
+const PROTOCOL_HASH: int = 0x794639f3
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -250,6 +250,20 @@ enum RangedNote {
 	WRONG_AMMO = 2,
 }
 
+## Why talking to an NPC or answering it did nothing, sent only to you (dialogue_message).
+enum DialogueNote {
+	## You couldn't get close enough to them.
+	CANT_REACH = 0,
+	## Your inventory hasn't room for what they'd give you: the conversation stays where it was.
+	INVENTORY_FULL = 1,
+	## You haven't got the items that answer needs (`item_id`) any more: the line is shown again with
+	## the answers you can pick now.
+	MISSING_ITEMS = 2,
+	## That answer can't be picked just now (something changed since the line was shown): the line is
+	## shown again with the answers you can pick now.
+	NOT_NOW = 3,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -269,6 +283,8 @@ const MSG_ATTACK: int = 20
 const MSG_SET_STANCE: int = 21
 const MSG_SET_AUTO_RETALIATE: int = 22
 const MSG_USE_ABILITY: int = 50
+const MSG_TALK_TO: int = 60
+const MSG_DIALOGUE_REPLY: int = 61
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -322,6 +338,10 @@ const MSG_RANGED_MESSAGE: int = 151
 const MSG_ROOTED: int = 160
 const MSG_BLAST: int = 161
 const MSG_CREATURE_CALL: int = 170
+const MSG_DIALOGUE: int = 180
+const MSG_DIALOGUE_CLOSED: int = 181
+const MSG_DIALOGUE_MESSAGE: int = 182
+const MSG_NPC_FACING: int = 183
 const MSG_HUNT_STATE: int = 190
 const MSG_HUNT_MESSAGE: int = 191
 
@@ -641,6 +661,10 @@ static func new_message(id: int) -> Message:
 			return SetAutoRetaliate.new()
 		MSG_USE_ABILITY:
 			return UseAbility.new()
+		MSG_TALK_TO:
+			return TalkTo.new()
+		MSG_DIALOGUE_REPLY:
+			return DialogueReply.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -747,6 +771,14 @@ static func new_message(id: int) -> Message:
 			return Blast.new()
 		MSG_CREATURE_CALL:
 			return CreatureCall.new()
+		MSG_DIALOGUE:
+			return Dialogue.new()
+		MSG_DIALOGUE_CLOSED:
+			return DialogueClosed.new()
+		MSG_DIALOGUE_MESSAGE:
+			return DialogueMessage.new()
+		MSG_NPC_FACING:
+			return NPCFacing.new()
 		MSG_HUNT_STATE:
 			return HuntState.new()
 		MSG_HUNT_MESSAGE:
@@ -1410,6 +1442,68 @@ class UseAbility extends Message:
 		key = r.u8()
 		target = r.u32()
 		position = r.vec3()
+
+
+## Talk to an NPC in view: walk up to it, then start a conversation (dialogue) once you're in reach.
+## Clicking to walk anywhere else cancels it. Rate limited with move_to.
+class TalkTo extends Message:
+	## The NPC's entity id.
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_TALK_TO
+
+	func message_name() -> String:
+		return "talk_to"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## Answer the dialogue line you were sent. An answer to an older line than the one you're on is
+## ignored, so a double press can't answer the next line too. Shares item_action's rate limit.
+class DialogueReply extends Message:
+	## The step of the line you're answering (dialogue.step).
+	var step: int = 0
+	## 0: continue a line with no options (Space or a click). 1-4: the option, as dialogue numbered it.
+	var option: int = 0
+	## You closed the box (Esc): the conversation ends. option is ignored.
+	var close: bool = false
+
+	func message_id() -> int:
+		return MSG_DIALOGUE_REPLY
+
+	func message_name() -> String:
+		return "dialogue_reply"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 7
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if close:
+			f |= 1 << 0
+		w.flags(f, 1)
+		w.u32(step)
+		w.u8(option)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		step = r.u32()
+		option = r.u8()
+		close = (f & (1 << 0)) != 0
 
 
 ## Reply to hello once the ticket is accepted.
@@ -3021,6 +3115,128 @@ class CreatureCall extends Message:
 
 	func decode_body(r: Reader) -> void:
 		entity = r.u32()
+
+
+## A line of the conversation you're in (docs/design/quests.md, "Dialogue"): the client shows the
+## box at the bottom of the screen with the NPC's name and line, and the options. Sent only to you,
+## when the conversation starts and after each answer that leads to another line.
+class Dialogue extends Message:
+	## The NPC you're talking to.
+	var npc: int = 0
+	## The NPC's name, for the box.
+	var name: String = ""
+	## Counts up through the conversation: answer with this step (dialogue_reply).
+	var step: int = 0
+	## What they say (at most 400 characters, data/dialogue/).
+	var text: String = ""
+	## Your answers, numbered 1 up (keys 1-4). Empty: Space or a click continues (option 0).
+	var options: Array[String] = []
+
+	func message_id() -> int:
+		return MSG_DIALOGUE
+
+	func message_name() -> String:
+		return "dialogue"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 2966
+
+	func encode_body(w: Writer) -> void:
+		w.u32(npc)
+		w.utf8(name, 64)
+		w.u32(step)
+		w.utf8(text, 1600)
+		if w.list_len(options.size(), 4):
+			for item in options:
+				w.utf8(item, 320)
+
+	func decode_body(r: Reader) -> void:
+		npc = r.u32()
+		name = r.utf8(64)
+		step = r.u32()
+		text = r.utf8(1600)
+		for _i in range(r.list_len(4)):
+			options.append(r.utf8(320))
+
+
+## Your conversation ended: it finished, or you walked away, closed it, or did something else. The
+## client closes the dialogue box. Sent only to you.
+class DialogueClosed extends Message:
+	func message_id() -> int:
+		return MSG_DIALOGUE_CLOSED
+
+	func message_name() -> String:
+		return "dialogue_closed"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 0
+
+	func encode_body(_w: Writer) -> void:
+		pass
+
+	func decode_body(_r: Reader) -> void:
+		pass
+
+
+## Why talking or an answer did nothing. Sent only to you.
+class DialogueMessage extends Message:
+	var note: DialogueNote = DialogueNote.CANT_REACH
+	## For missing_items: the item. Empty otherwise.
+	var item_id: String = ""
+
+	func message_id() -> int:
+		return MSG_DIALOGUE_MESSAGE
+
+	func message_name() -> String:
+		return "dialogue_message"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 50
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(note, 4)
+		w.utf8(item_id, 48)
+
+	func decode_body(r: Reader) -> void:
+		note = r.enum8(4) as DialogueNote
+		item_id = r.utf8(48)
+
+
+## Which way an NPC in view faces, sent straight after its entity_enter (NPCs stand still, facing
+## the way the region scene placed them).
+class NPCFacing extends Message:
+	var entity: int = 0
+	## Rotation about +Y in 256ths of a turn, counter-clockwise seen from above; 0 faces -Z.
+	var yaw: int = 0
+
+	func message_id() -> int:
+		return MSG_NPC_FACING
+
+	func message_name() -> String:
+		return "npc_facing"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 6
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.u8(yaw)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		yaw = r.u8()
 
 
 ## Your Hunting task and Hunt points (docs/design/skills.md, "Hunting"). Sent only to you, straight

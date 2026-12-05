@@ -41,6 +41,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 	var entry_points: Array[Dictionary] = []
 	var banks: Array[Dictionary] = []
 	var stations: Array[Dictionary] = []
+	var npcs: Array[Dictionary] = []
 	var nav_regions: Array[NavigationRegion3D] = []
 	var entry_ids := {}
 
@@ -84,6 +85,12 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 				"station": station.station_id,
 				"pos": vec3(region_transform(station, root).origin),
 			})
+		elif node is NpcMarker:
+			var npc := node as NpcMarker
+			if npc.npc_id == "":
+				result.errors.append("%s: NPC has no npc_id" % where)
+			var xf_npc := region_transform(npc, root)
+			npcs.append({"pos": vec3(xf_npc.origin), "yaw": yaw_of(xf_npc.basis), "npc_id": npc.npc_id})
 		elif node is EntryPoint:
 			var entry := node as EntryPoint
 			if entry.entry_id == "":
@@ -119,6 +126,7 @@ static func build(root: Node, region_id: String, source_hash: String) -> Result:
 		"stations": stations,
 		"creature_spawns": creature_spawns,
 		"resource_nodes": resource_nodes,
+		"npcs": npcs,
 		"exits": exits,
 		"entry_points": entry_points,
 	}

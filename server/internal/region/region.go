@@ -18,6 +18,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/dialogue"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/drops"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/gather"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/hunting"
@@ -210,6 +211,12 @@ type Config struct {
 	// Hunting is the Hunting tasks and Hunt points rules (data/hunting.json). Nil: no tasks, and no
 	// creature needs a Hunting level.
 	Hunting *hunting.Catalog
+	// Dialogue is the NPC types and their dialogue (data/npcs/, data/dialogue/). Required if the region
+	// file has NPCs.
+	Dialogue *dialogue.Catalog
+	// Hooks are dialogue's ways into the quest engine and other engines (dialogue.go). The region
+	// keeps a copy, which engines in this package add to in New.
+	Hooks DialogueHooks
 
 	// RareDrops gets an audit row for each rare drop a saved character gets (persist.Saver). Nil
 	// audits nothing.
@@ -262,6 +269,7 @@ func ConfigFor(c *content.Content) Config {
 	cfg.Creatures = c.Creatures
 	cfg.Abilities = c.Abilities
 	cfg.Hunting = c.Hunting
+	cfg.Dialogue = c.Dialogue
 	return cfg
 }
 
@@ -325,6 +333,12 @@ type Stats struct {
 	// Hunting: tasks given, finished and skipped, kills that counted for a task, and attacks refused
 	// for the player's Hunting level.
 	HuntTasksGiven, HuntTasksDone, HuntTasksSkipped, HuntKills, HuntGated uint64
+	// Dialogue: talk_to intents naming something that isn't an NPC in range (invalid), conversations
+	// started and ended, lines sent, options picked, replies that weren't fair (invalid: continuing a
+	// line with options, an option that wasn't offered), options refused (a condition stopped holding,
+	// or an effect couldn't happen), and replies that came too late (to an older line, or after the
+	// conversation ended).
+	TalkInvalid, Talks, TalksEnded, DialogueLines, DialogueChoices, DialogueInvalid, DialogueRefused, DialogueStale uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -364,6 +378,10 @@ type Region struct {
 	revived     []EntityID     // dead players who respawn this tick, and creature bodies that go
 	landing     []landing      // ground items to place this tick (ground.go)
 	shapes      []groundAttack // ground shapes waiting to land (shapes.go)
+	hooks       DialogueHooks  // dialogue's ways into other engines (dialogue.go)
+	devNPCs     int            // NPCs the "::npc" dev command added
+	takeBuf     []item.Stack   // a dialogue option's takes and gives, reused
+	giveBuf     []item.Stack
 	nextShapeID uint32
 	pathBuf     []navmesh.Vec3
 	scratch     []byte // one encoded message, appended to every player who should get it
@@ -429,6 +447,11 @@ type Region struct {
 	mShape       proto.GroundShape
 	mCall        proto.CreatureCall
 
+	mDialogue       proto.Dialogue
+	mDialogueClosed proto.DialogueClosed
+	mDialogueMsg    proto.DialogueMessage
+	mFacing         proto.NPCFacing
+
 	drops    []drops.Drop // a dying creature's drops, reused
 	blastBuf []EntityID   // the creatures a blast splashes, reused
 
@@ -469,6 +492,8 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, fmt.Errorf("region %s: stations but no recipes", rf.ID)
 	case len(rf.Stations) > 0 && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
 		return nil, fmt.Errorf("region %s: stations need 0 < stand < reach", rf.ID)
+	case (len(rf.NPCs) > 0 || cfg.Dialogue != nil) && !(cfg.StandM > 0 && cfg.StandM < cfg.Reach):
+		return nil, fmt.Errorf("region %s: NPCs need 0 < stand < reach", rf.ID)
 	case len(rf.PlayerSpawns) == 0:
 		return nil, fmt.Errorf("region %s: no player spawns", rf.ID)
 	case cfg.IdleTicks > 0 && (cfg.IdleWarnTicks == 0 || cfg.IdleWarnTicks >= cfg.IdleTicks || cfg.IdleWarnTicks/uint32(cfg.TickHz) > math.MaxUint16):
@@ -483,6 +508,7 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		speed:          uint32(math.Round(cfg.WalkSpeed * 100)),
 		ticksPerMinute: int64(cfg.TickHz) * 60,
 		sessions:       map[SessionID]EntityID{},
+		hooks:          cfg.Hooks,
 	}
 	seed := cfg.Seed
 	if seed == 0 {
@@ -530,6 +556,13 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		return nil, err
 	}
 	r.spawnCreatures()
+	if err := r.spawnNPCs(rf); err != nil {
+		return nil, err
+	}
+	// Engines that register dialogue hooks do it above this line.
+	if err := r.checkDialogueHooks(); err != nil {
+		return nil, err
+	}
 	r.clock.interval.Store(int64(1e9 / cfg.TickHz))
 	return r, nil
 }
@@ -750,6 +783,9 @@ func (r *Region) timers() {
 		}
 		r.regen(e)
 		r.expireBoosts(e)
+		if e.talk.npc != 0 {
+			r.checkTalk(e)
+		}
 		if r.cfg.IdleTicks > 0 {
 			idle := r.tick - e.lastInput
 			if idle >= r.cfg.IdleTicks {
@@ -823,6 +859,9 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 	// Any intent is input: it resets the idle logout (a click, chat, and later attacks, abilities and
 	// items). The client's pings and the browser's keepalive pongs aren't intents, so they don't.
 	e.lastInput, e.idleWarned = r.tick, false
+	if e.talk.npc != 0 && !keepsTalk(msg) {
+		r.endTalk(e, true) // doing something else ends a conversation
+	}
 	if e.dead {
 		// The dead can talk and change stance, and nothing else until they respawn.
 		switch msg.(type) {
@@ -888,6 +927,10 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.retaliateIntent(e, m)
 	case *proto.UseAbility:
 		r.abilityIntent(e, m)
+	case *proto.TalkTo:
+		r.talkIntent(e, m)
+	case *proto.DialogueReply:
+		r.replyIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -1005,6 +1048,9 @@ func (r *Region) sendEnter(to, e *entity) {
 	switch {
 	case e.node != nil:
 		r.sendNodeEnter(to, e)
+	case e.npc != nil:
+		r.mFacing = proto.NPCFacing{Entity: uint32(e.id), Yaw: e.npc.yaw}
+		to.out = mustAppend(to.out, &r.mFacing)
 	case e.gathering:
 		r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode)}
 		to.out = mustAppend(to.out, &r.mGatherStarted)
