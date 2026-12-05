@@ -119,6 +119,23 @@ func (b *Bank) commit(nb *bankContents) {
 	}
 }
 
+// Add creates qty of an item in the bank (a source): a quest reward that didn't fit in the
+// inventory. It adds all of them or none (ErrBankFull).
+func (b *Bank) Add(d *Def, qty int32, r Reason, l Ledger) error {
+	if d == nil || qty < 1 {
+		return invalid("bank add %d of %v", qty, d)
+	}
+	nb := b.bankContents
+	if nb.put(d, qty) != qty {
+		return ErrBankFull
+	}
+	b.commit(&nb)
+	if l != nil {
+		l.Record(r, d, int64(qty))
+	}
+	return nil
+}
+
 // Deposit puts up to qty of the item in inventory slot i into the bank: from that slot first, then,
 // for an item that doesn't stack, from the other inventory slots holding it. It deposits as many as
 // the bank has room for; short reports that it couldn't take everything asked for that the player

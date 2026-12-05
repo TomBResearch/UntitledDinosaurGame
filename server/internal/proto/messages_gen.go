@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x9ff8860a
+const ProtocolHash uint32 = 0x67f869e4
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -44,6 +44,7 @@ const (
 	MsgUseAbility           MsgID = 50
 	MsgTalkTo               MsgID = 60
 	MsgDialogueReply        MsgID = 61
+	MsgItemUseOn            MsgID = 62
 	MsgWelcome              MsgID = 64
 	MsgPong                 MsgID = 65
 	MsgPathStarted          MsgID = 66
@@ -101,6 +102,10 @@ const (
 	MsgDialogueClosed       MsgID = 181
 	MsgDialogueMessage      MsgID = 182
 	MsgNPCFacing            MsgID = 183
+	MsgQuests               MsgID = 185
+	MsgQuestChanged         MsgID = 186
+	MsgQuestComplete        MsgID = 187
+	MsgQuestMessage         MsgID = 188
 )
 
 // String returns the message's schema name.
@@ -146,6 +151,8 @@ func (id MsgID) String() string {
 		return "talk_to"
 	case MsgDialogueReply:
 		return "dialogue_reply"
+	case MsgItemUseOn:
+		return "item_use_on"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -260,6 +267,14 @@ func (id MsgID) String() string {
 		return "dialogue_message"
 	case MsgNPCFacing:
 		return "npc_facing"
+	case MsgQuests:
+		return "quests"
+	case MsgQuestChanged:
+		return "quest_changed"
+	case MsgQuestComplete:
+		return "quest_complete"
+	case MsgQuestMessage:
+		return "quest_message"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -307,6 +322,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 5, true
 	case MsgDialogueReply:
 		return FromClient, 7, true
+	case MsgItemUseOn:
+		return FromClient, 55, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -421,6 +438,14 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 50, true
 	case MsgNPCFacing:
 		return FromServer, 6, true
+	case MsgQuests:
+		return FromServer, 20804, true
+	case MsgQuestChanged:
+		return FromServer, 52, true
+	case MsgQuestComplete:
+		return FromServer, 52, true
+	case MsgQuestMessage:
+		return FromServer, 133, true
 	}
 	return 0, 0, false
 }
@@ -467,6 +492,8 @@ func newMessage(id MsgID) Message {
 		return &TalkTo{}
 	case MsgDialogueReply:
 		return &DialogueReply{}
+	case MsgItemUseOn:
+		return &ItemUseOn{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -581,6 +608,14 @@ func newMessage(id MsgID) Message {
 		return &DialogueMessage{}
 	case MsgNPCFacing:
 		return &NPCFacing{}
+	case MsgQuests:
+		return &Quests{}
+	case MsgQuestChanged:
+		return &QuestChanged{}
+	case MsgQuestComplete:
+		return &QuestComplete{}
+	case MsgQuestMessage:
+		return &QuestMessage{}
 	}
 	return nil
 }
@@ -906,6 +941,25 @@ const (
 
 const dialogueNoteCount = 4
 
+// Why something quest-related didn't happen (quest_message).
+type QuestNote uint8
+
+// QuestNote values.
+const (
+	// Nothing interesting happens: no quest you're on is waiting for that item there.
+	QuestNoteNothingHappens QuestNote = 0
+	// You can't start `quest_id`: you've started it already, or finished it.
+	QuestNoteAlreadyStarted QuestNote = 1
+	// You can't start `quest_id`: you need level `level` in `skill` (your base level).
+	QuestNoteNeedsLevel QuestNote = 2
+	// You can't start `quest_id`: finish `need` first.
+	QuestNoteNeedsQuest QuestNote = 3
+	// You can't start `quest_id`: it's a Premium quest.
+	QuestNoteNeedsPremium QuestNote = 4
+)
+
+const questNoteCount = 5
+
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
 type Path struct {
@@ -1079,6 +1133,29 @@ func (m *AbilityKey) decode(d *decoder) {
 	m.ReadyTick = d.u32()
 	m.CooldownTicks = d.u32()
 	m.Armed = f&(1<<0) != 0
+}
+
+// Where you are in one quest (docs/design/quests.md). The journal text comes from the client's quest
+// data: every stage's text up to this one.
+type QuestState struct {
+	// The quest's id in data/quests/.
+	QuestID string
+	// 1 to the quest's stage count: the stage in progress. 255: complete.
+	Stage uint8
+	// Progress towards this stage: kills so far, for a "kill N" stage. 0 otherwise.
+	Progress uint16
+}
+
+func (m *QuestState) encode(e *encoder) {
+	e.str(m.QuestID, 48)
+	e.u8(m.Stage)
+	e.u16(m.Progress)
+}
+
+func (m *QuestState) decode(d *decoder) {
+	m.QuestID = d.str(48)
+	m.Stage = d.u8()
+	m.Progress = d.u16()
 }
 
 // The first message on a connection. Its id and first field never change, so a server can
@@ -1508,6 +1585,32 @@ func (m *DialogueReply) decode(d *decoder) {
 
 // MessageID returns MsgDialogueReply.
 func (*DialogueReply) MessageID() MsgID { return MsgDialogueReply }
+
+// Use an inventory item on something in view, for a quest: an NPC, a creature or a resource node
+// (target is its entity id), or the ground where you stand (target 0). item_id must be what the client
+// shows in the slot. The server walks you there, then, if a quest you're on is waiting for that, the
+// quest moves on (quest_changed); otherwise you get quest_message(nothing_happens). Clicking to walk
+// anywhere else cancels it. Shares item_action's rate limit.
+type ItemUseOn struct {
+	Slot   uint8
+	ItemID string
+	Target uint32
+}
+
+func (m *ItemUseOn) encode(e *encoder) {
+	e.u8(m.Slot)
+	e.str(m.ItemID, 48)
+	e.u32(m.Target)
+}
+
+func (m *ItemUseOn) decode(d *decoder) {
+	m.Slot = d.u8()
+	m.ItemID = d.str(48)
+	m.Target = d.u32()
+}
+
+// MessageID returns MsgItemUseOn.
+func (*ItemUseOn) MessageID() MsgID { return MsgItemUseOn }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -2888,6 +2991,121 @@ func (m *NPCFacing) decode(d *decoder) {
 
 // MessageID returns MsgNPCFacing.
 func (*NPCFacing) MessageID() MsgID { return MsgNPCFacing }
+
+// Every quest you've started or finished, and your quest points (docs/design/quests.md). Sent only to
+// you, once, just after you join. Quests that aren't in the list aren't started.
+type Quests struct {
+	Quests      []QuestState
+	QuestPoints uint16
+}
+
+func (m *Quests) encode(e *encoder) {
+	if e.listLen(len(m.Quests), 400) {
+		for i := range m.Quests {
+			m.Quests[i].encode(e)
+		}
+	}
+	e.u16(m.QuestPoints)
+}
+
+func (m *Quests) decode(d *decoder) {
+	if n := d.listLen(400); n > 0 {
+		m.Quests = make([]QuestState, n)
+		for i := range m.Quests {
+			m.Quests[i].decode(d)
+		}
+	}
+	m.QuestPoints = d.u16()
+}
+
+// MessageID returns MsgQuests.
+func (*Quests) MessageID() MsgID { return MsgQuests }
+
+// A quest of yours started, moved to another stage, finished, or made progress (a kill counted).
+// Sent only to you.
+type QuestChanged struct {
+	Quest QuestState
+}
+
+func (m *QuestChanged) encode(e *encoder) {
+	m.Quest.encode(e)
+}
+
+func (m *QuestChanged) decode(d *decoder) {
+	m.Quest.decode(d)
+}
+
+// MessageID returns MsgQuestChanged.
+func (*QuestChanged) MessageID() MsgID { return MsgQuestChanged }
+
+// You finished a quest, and got its rewards (in the client's quest data): its XP (xp_gained follows),
+// items and quest points. Sent only to you, after quest_changed. Items that didn't fit in your
+// inventory went to your bank (`bank`), or, if it was full too, to the ground at your feet
+// (`ground`), where only you can see them.
+type QuestComplete struct {
+	QuestID string
+	// Your quest points now.
+	QuestPoints uint16
+	Bank        bool
+	Ground      bool
+}
+
+func (m *QuestComplete) encode(e *encoder) {
+	var f uint64
+	if m.Bank {
+		f |= 1 << 0
+	}
+	if m.Ground {
+		f |= 1 << 1
+	}
+	e.flags(f, 1)
+	e.str(m.QuestID, 48)
+	e.u16(m.QuestPoints)
+}
+
+func (m *QuestComplete) decode(d *decoder) {
+	f := d.flags(1, 2)
+	m.QuestID = d.str(48)
+	m.QuestPoints = d.u16()
+	m.Bank = f&(1<<0) != 0
+	m.Ground = f&(1<<1) != 0
+}
+
+// MessageID returns MsgQuestComplete.
+func (*QuestComplete) MessageID() MsgID { return MsgQuestComplete }
+
+// Something quest-related didn't happen: using an item on something, or starting a quest from
+// dialogue (the conversation stays on its line). Sent only to you. Where a reason needs only some of
+// the fields, the others are empty.
+type QuestMessage struct {
+	Note QuestNote
+	// The quest you couldn't start.
+	QuestID string
+	// needs_level: the skill and the level it needs.
+	Skill string
+	Level uint8
+	// needs_quest: the quest to finish first.
+	Need string
+}
+
+func (m *QuestMessage) encode(e *encoder) {
+	e.enum(uint8(m.Note), questNoteCount)
+	e.str(m.QuestID, 48)
+	e.str(m.Skill, 32)
+	e.u8(m.Level)
+	e.str(m.Need, 48)
+}
+
+func (m *QuestMessage) decode(d *decoder) {
+	m.Note = QuestNote(d.enum(questNoteCount))
+	m.QuestID = d.str(48)
+	m.Skill = d.str(32)
+	m.Level = d.u8()
+	m.Need = d.str(48)
+}
+
+// MessageID returns MsgQuestMessage.
+func (*QuestMessage) MessageID() MsgID { return MsgQuestMessage }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

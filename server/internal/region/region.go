@@ -25,6 +25,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 )
@@ -113,6 +114,11 @@ type Input struct {
 	Stance proto.Stance
 	// InputJoin: whether auto-retaliate is on (true for a new character or a dev player).
 	AutoRetaliate bool
+	// InputJoin: whether the account has Premium (staff count as Premium), for premium quests.
+	Premium bool
+	// InputJoin: the saved quests and quest points (none for a new character or a dev player).
+	Quests      []persist.Quest
+	QuestPoints int
 	// InputJoin: the item ids a starting-kit top-up just added to Items (item.Catalog.TopUp), which
 	// the player is told about.
 	KitAdded []string
@@ -210,6 +216,8 @@ type Config struct {
 	// Hooks are dialogue's ways into the quest engine and other engines (dialogue.go). The region
 	// keeps a copy, which engines in this package add to in New.
 	Hooks DialogueHooks
+	// Quests is the quests (data/quests/). Nil: no quests (every hook refuses).
+	Quests *quest.Catalog
 
 	// RareDrops gets an audit row for each rare drop a saved character gets (persist.Saver). Nil
 	// audits nothing.
@@ -262,6 +270,7 @@ func ConfigFor(c *content.Content) Config {
 	cfg.Creatures = c.Creatures
 	cfg.Abilities = c.Abilities
 	cfg.Dialogue = c.Dialogue
+	cfg.Quests = c.Quests
 	return cfg
 }
 
@@ -328,6 +337,9 @@ type Stats struct {
 	// or an effect couldn't happen), and replies that came too late (to an older line, or after the
 	// conversation ended).
 	TalkInvalid, Talks, TalksEnded, DialogueLines, DialogueChoices, DialogueInvalid, DialogueRefused, DialogueStale uint64
+	// Quests: started, stages entered (including the first), completed, kills that counted, and items
+	// used on something for one.
+	QuestsStarted, QuestStages, QuestsCompleted, QuestKills, QuestUses uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -345,12 +357,13 @@ type Region struct {
 	ticksPerMinute int64
 	spawns         []navmesh.Vec3
 	nextSpawn      int
-	banks          []navmesh.Vec3   // where players stand to use each bank, on the centimetre grid
-	stations       [][]navmesh.Vec3 // by StationKind: where each station of that kind is, on the centimetre grid
-	respawns       []navmesh.Vec3   // where dead players reappear, on the centimetre grid
-	sites          []site           // creature spawns (creature.go)
-	dueCreatures   []due            // creatures waiting to (re)appear
-	dueSummons     []summonDue      // creatures a boss called, waiting to appear (boss.go)
+	banks          []navmesh.Vec3                // where players stand to use each bank, on the centimetre grid
+	stations       [][]navmesh.Vec3              // by StationKind: where each station of that kind is, on the centimetre grid
+	respawns       []navmesh.Vec3                // where dead players reappear, on the centimetre grid
+	sites          []site                        // creature spawns (creature.go)
+	dueCreatures   []due                         // creatures waiting to (re)appear
+	dueSummons     []summonDue                   // creatures a boss called, waiting to appear (boss.go)
+	areas          map[string]*navmesh.QuestArea // the region's QuestTrigger areas, by id (quests.go)
 
 	rng *rand.Rand
 
@@ -436,6 +449,10 @@ type Region struct {
 	mDialogueClosed proto.DialogueClosed
 	mDialogueMsg    proto.DialogueMessage
 	mFacing         proto.NPCFacing
+	mQuests         proto.Quests
+	mQuestChanged   proto.QuestChanged
+	mQuestComplete  proto.QuestComplete
+	mQuestMsg       proto.QuestMessage
 
 	drops    []drops.Drop // a dying creature's drops, reused
 	blastBuf []EntityID   // the creatures a blast splashes, reused
@@ -533,6 +550,11 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 		}
 		r.respawns = append(r.respawns, dequantise(quantise(loc.Pos)))
 	}
+	r.areas = make(map[string]*navmesh.QuestArea, len(rf.QuestAreas))
+	for i := range rf.QuestAreas {
+		a := rf.QuestAreas[i]
+		r.areas[a.ID] = &a
+	}
 	r.grid = newGrid(rf.Mesh, cfg.CellSize, cfg.ViewRadius)
 	if err := r.spawnNodes(rf); err != nil {
 		return nil, err
@@ -544,6 +566,7 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 	if err := r.spawnNPCs(rf); err != nil {
 		return nil, err
 	}
+	r.registerQuestHooks()
 	// Engines that register dialogue hooks do it above this line.
 	if err := r.checkDialogueHooks(); err != nil {
 		return nil, err
@@ -678,6 +701,7 @@ func (r *Region) join(in Input) {
 	r.mRetaliate = proto.AutoRetaliateChanged{On: e.retaliate}
 	e.out = mustAppend(e.out, &r.mRetaliate)
 	r.sendAbilities(e)
+	r.joinQuests(e, in)
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -726,8 +750,9 @@ func (r *Region) save(e *entity, release bool) {
 		pos, hp = quantise(r.nearestRespawn(e.pos)), hpFullSaved
 	}
 	bankChanged := e.hasBank && e.bank.Version() != e.savedBank
+	quests, questsChanged := e.questSave()
 	if !release && pos == e.savedPos && hp == e.savedHP && !e.xpChanged && e.items.Version() == e.savedItems && !bankChanged &&
-		e.stance == e.savedStance && e.retaliate == e.savedRetaliate {
+		e.stance == e.savedStance && e.retaliate == e.savedRetaliate && !questsChanged {
 		return
 	}
 	sv := persist.Save{CharacterID: e.character, Lease: e.lease, Region: r.id, Pos: pos, HP: hp, Stance: stanceID(e.stance),
@@ -741,8 +766,14 @@ func (r *Region) save(e *entity, release bool) {
 	if bankChanged {
 		sv.Bank = e.bank.Marshal()
 	}
+	if questsChanged {
+		sv.Quests, sv.QuestPoints = quests, e.quests.Points()
+		if sv.Quests == nil {
+			sv.Quests = []persist.Quest{}
+		}
+	}
 	e.savedPos, e.savedHP, e.xpChanged, e.savedItems, e.savedBank = pos, hp, false, e.items.Version(), e.bank.Version()
-	e.savedStance, e.savedRetaliate = e.stance, e.retaliate
+	e.savedStance, e.savedRetaliate, e.savedQuests = e.stance, e.retaliate, e.quests.Version()
 	r.Stats.Saves++
 	r.cfg.Saver.Enqueue(sv)
 }
@@ -766,6 +797,7 @@ func (r *Region) timers() {
 		if e.talk.npc != 0 {
 			r.checkTalk(e)
 		}
+		r.watchQuests(e)
 		if r.cfg.IdleTicks > 0 {
 			idle := r.tick - e.lastInput
 			if idle >= r.cfg.IdleTicks {
@@ -911,6 +943,10 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.talkIntent(e, m)
 	case *proto.DialogueReply:
 		r.replyIntent(e, m)
+	case *proto.ItemUseOn:
+		r.interrupt(e)
+		r.setTarget(e, 0)
+		r.useOnIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)

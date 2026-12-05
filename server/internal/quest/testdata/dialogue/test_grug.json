@@ -1,0 +1,40 @@
+{
+  "about": "Test Grug's dialogue (testdata/npcs/test_grug.json): starts the test quests, and has the options their talk stages name. Not game content.",
+  "id": "test_grug",
+  "start": "start",
+  "nodes": {
+    "start": {
+      "branch": [
+        { "if": [{ "quest": "test_talks", "stage": 1 }], "node": "feast" },
+        { "if": [{ "quest": "test_talks", "stage": 2 }], "node": "waiting" },
+        { "if": [{ "quest": "test_errand", "stage": 1 }], "node": "glade" },
+        { "if": [{ "quest": "test_talks", "min": 255 }], "node": "thanks" },
+        { "node": "hello" }
+      ]
+    },
+    "hello": {
+      "text": "Grug here.",
+      "options": [
+        { "id": "help", "text": "Need help?", "if": [{ "quest": "test_talks", "stage": 0 }], "do": [{ "start_quest": "test_talks" }], "next": "started" },
+        { "id": "premium", "text": "Got a Premium job?", "if": [{ "quest": "test_premium", "stage": 0 }], "do": [{ "start_quest": "test_premium" }], "next": "started" },
+        { "id": "errand", "text": "Got an errand?", "if": [{ "quest": "test_errand", "stage": 0 }], "do": [{ "start_quest": "test_errand" }], "next": "started" },
+        { "text": "Bye." }
+      ]
+    },
+    "started": { "text": "Good. Talk to Grug again." },
+    "feast": {
+      "text": "Yes?",
+      "options": [
+        { "id": "ask_feast", "text": "About the feast?", "next": "bring" },
+        { "text": "Nothing." }
+      ]
+    },
+    "bring": { "text": "Bring Grug 2 bones." },
+    "waiting": { "text": "Where Grug's bones?" },
+    "glade": {
+      "text": "Yes?",
+      "options": [{ "id": "ask_glade", "text": "The glade?", "next": "started" }]
+    },
+    "thanks": { "text": "Feast was good." }
+  }
+}

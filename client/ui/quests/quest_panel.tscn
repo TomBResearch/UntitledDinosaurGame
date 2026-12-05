@@ -1,0 +1,70 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/quests/quest_panel.gd" id="1_panel"]
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+bg_color = Color(0.08, 0.06, 0.04, 0.82)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+
+[sub_resource type="LabelSettings" id="TitleText"]
+font_size = 17
+font_color = Color(1, 0.9, 0.45, 1)
+
+[node name="QuestPanel" type="PanelContainer"]
+custom_minimum_size = Vector2(320, 0)
+offset_right = 320.0
+offset_bottom = 360.0
+theme_override_styles/panel = SubResource("PanelStyle")
+script = ExtResource("1_panel")
+
+[node name="Box" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Quests"
+label_settings = SubResource("TitleText")
+
+[node name="Points" type="Label" parent="Box/Header"]
+layout_mode = 2
+text = "Quest points: 0"
+horizontal_alignment = 2
+
+[node name="ListScroll" type="ScrollContainer" parent="Box"]
+custom_minimum_size = Vector2(0, 130)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Box/ListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Rule" type="HSeparator" parent="Box"]
+layout_mode = 2
+
+[node name="JournalScroll" type="ScrollContainer" parent="Box"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Journal" type="RichTextLabel" parent="Box/JournalScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+bbcode_enabled = true
+text = "Pick a quest to read its journal."
+fit_content = true
+scroll_active = false
+autowrap_mode = 3

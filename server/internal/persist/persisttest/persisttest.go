@@ -13,6 +13,7 @@ import (
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 )
 
 // T0 is the contract's start time, whole seconds so Postgres (microseconds) keeps it exactly.
@@ -33,6 +34,8 @@ type Hooks struct {
 	DeleteAccount func(t *testing.T, accountID string, ids ...string)
 	// RareDrops is every rare drop audit row, in the order added.
 	RareDrops func(t *testing.T) []RareRow
+	// QuestCompleted is when the character's quest was first saved complete (zero if it isn't).
+	QuestCompleted func(t *testing.T, characterID, questID string) time.Time
 }
 
 // RareRow is a rare drop audit row and the world that added it.
@@ -237,6 +240,68 @@ func Run(t *testing.T, store persist.Store, h Hooks) {
 			XP: map[string]int64{"lumberjacking": 1}})
 		if c, _ = mustClaim(t, acc, id, world1, T0.Add(5*time.Second)); c.XP["lumberjacking"] != 1900 {
 			t.Fatalf("a lease-only release wrote XP: %v", c.XP)
+		}
+	})
+
+	t.Run("quests and quest points are saved and loaded, and a save without them leaves them alone", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		c, lease := mustClaim(t, acc, id, world1, T0)
+		if len(c.Quests) != 0 || c.QuestPoints != 0 {
+			t.Fatalf("a new character has quests %v and %d quest points", c.Quests, c.QuestPoints)
+		}
+		pos := proto.Pos{X: 1, Y: 2, Z: 3}
+		write(t, world1, T0, persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: pos, HP: persist.HPFull,
+			Quests: []persist.Quest{{Quest: "test_den", Stage: 1, Progress: 2, Flags: map[string]int{"gave_fish": 1, "asked": 3}},
+				{Quest: "test_premium", Stage: 1}}})
+		// The next save has one quest complete and another moved on; quests left out stay as they are.
+		write(t, world1, T0.Add(time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: pos, HP: persist.HPFull,
+			Quests:      []persist.Quest{{Quest: "test_den", Stage: quest.Done, Flags: map[string]int{"gave_fish": 1}}, {Quest: "test_errand", Stage: 4}},
+			QuestPoints: 3})
+		// Without quests: they stay.
+		write(t, world1, T0.Add(2*time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: proto.Pos{X: 4}, HP: persist.HPFull,
+			QuestPoints: 99, Release: true})
+		c, lease = mustClaim(t, acc, id, world1, T0.Add(3*time.Second))
+		want := []persist.Quest{{Quest: "test_den", Stage: quest.Done, Flags: map[string]int{"gave_fish": 1}},
+			{Quest: "test_errand", Stage: 4}, {Quest: "test_premium", Stage: 1}}
+		if !reflect.DeepEqual(c.Quests, want) || c.QuestPoints != 3 {
+			t.Fatalf("loaded quests %+v and %d quest points, want %+v and 3", c.Quests, c.QuestPoints, want)
+		}
+		if h.QuestCompleted != nil {
+			if at := h.QuestCompleted(t, id, "test_den"); !at.Equal(T0.Add(time.Second)) {
+				t.Fatalf("test_den completed at %v, want %v", at, T0.Add(time.Second))
+			}
+			// Saved complete again later, it keeps when it was first completed.
+			write(t, world1, T0.Add(4*time.Second), persist.Save{CharacterID: id, Lease: lease, Region: "r", Pos: pos, HP: persist.HPFull,
+				Quests: []persist.Quest{{Quest: "test_den", Stage: quest.Done}}, QuestPoints: 3})
+			if at := h.QuestCompleted(t, id, "test_den"); !at.Equal(T0.Add(time.Second)) {
+				t.Fatalf("test_den's completion moved to %v", at)
+			}
+			if at := h.QuestCompleted(t, id, "test_errand"); !at.IsZero() {
+				t.Fatalf("test_errand isn't complete, but has completed_at %v", at)
+			}
+		}
+		// A lease-only release writes no quests.
+		write(t, world1, T0.Add(5*time.Second), persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true,
+			Quests: []persist.Quest{{Quest: "test_premium", Stage: quest.Done}}, QuestPoints: 50})
+		if c, _ = mustClaim(t, acc, id, world1, T0.Add(6*time.Second)); c.Quests[2].Stage != 1 || c.QuestPoints != 3 {
+			t.Fatalf("a lease-only release wrote quests: %+v, %d", c.Quests, c.QuestPoints)
+		}
+	})
+
+	t.Run("a world that lost its lease can't save quests", func(t *testing.T) {
+		acc := h.NewAccount(t)
+		id := h.AddCharacter(t, acc)
+		_, old := mustClaim(t, acc, id, world1, T0)
+		later := T0.Add(persist.LeaseTTL + time.Second)
+		_, lease := mustClaim(t, acc, id, world2, later)
+		if lost := write(t, world1, later, persist.Save{CharacterID: id, Lease: old, Region: "r", HP: persist.HPFull,
+			Quests: []persist.Quest{{Quest: "test_den", Stage: quest.Done}}, QuestPoints: 1}); len(lost) != 1 {
+			t.Fatalf("world 1's save: lost %v", lost)
+		}
+		write(t, world2, later, persist.Save{CharacterID: id, Lease: lease, Release: true, LeaseOnly: true})
+		if c, _ := mustClaim(t, acc, id, world1, later.Add(time.Second)); len(c.Quests) != 0 || c.QuestPoints != 0 {
+			t.Fatalf("a stale world's quests got through: %v, %d", c.Quests, c.QuestPoints)
 		}
 	})
 

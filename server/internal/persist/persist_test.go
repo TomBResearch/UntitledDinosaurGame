@@ -44,6 +44,10 @@ func TestMemStoreContract(t *testing.T) {
 			}
 			return out
 		},
+		QuestCompleted: func(t *testing.T, id, quest string) time.Time {
+			c, _ := m.Get(id)
+			return c.Quests[quest].CompletedAt
+		},
 	})
 }
 

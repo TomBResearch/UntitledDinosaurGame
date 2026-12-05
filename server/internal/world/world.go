@@ -272,6 +272,7 @@ type joiner struct {
 	accountID   string // empty for dev tickets
 	characterID string
 	look        *proto.Look // nil for dev tickets: clients draw the default look
+	premium     bool        // Premium (staff count as Premium); false for dev tickets
 }
 
 // track records which session plays a saved character (for LostLease); untrack forgets it.
@@ -317,7 +318,7 @@ func (s *Server) checkTicket(t string) (joiner, bool) {
 		return joiner{}, false
 	}
 	return joiner{name: p.Name, role: proto.Role(role.Rank()), accountID: p.AccountID, characterID: p.CharacterID,
-		look: lookOf(p.Appearance)}, true
+		look: lookOf(p.Appearance), premium: p.Premium}, true
 }
 
 // lookOf turns a ticket's appearance into what entity_enter sends. One with a part that isn't

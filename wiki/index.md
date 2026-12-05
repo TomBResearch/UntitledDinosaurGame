@@ -1,7 +1,7 @@
 ---
 title: Untitled Dinosaur Game wiki
 status: draft
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Untitled Dinosaur Game wiki
@@ -28,6 +28,7 @@ Welcome, caveman. This wiki explains how the world works: skills, items, creatur
 - [Small raptor](small-raptor.md): the first creature to fight
 - [Protoceratops](protoceratops.md): a grazing herd, and where hides come from
 - [Raptor matriarch](raptor-matriarch.md): the first mini-boss, whose big attacks you dash out of
+- [Quests](quests.md): starting quests, the quest journal and quest points
 - [Dying](dying.md): what happens when a dinosaur wins
 - [Inventory and equipment](inventory-and-equipment.md): carrying, wearing and examining items
 - [The bank](bank.md): keeping your stuff safe

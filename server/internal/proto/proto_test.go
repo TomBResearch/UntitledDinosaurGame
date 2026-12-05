@@ -100,6 +100,12 @@ func samples() []sample {
 		{"ranged", []Message{&Projectile{Source: 3, Target: 70000, ItemID: "stone_shot"},
 			&RangedMessage{Note: RangedNoteAmmoTooStrong, ItemID: "obsidian_shot"}}},
 		{"creature_call", []Message{&CreatureCall{Entity: 70001}}},
+		{"quest_intents", []Message{&ItemUseOn{Slot: 29, ItemID: "bones", Target: 1048577}, &ItemUseOn{ItemID: "shells"}}},
+		{"quest_events", []Message{
+			&Quests{Quests: []QuestState{{QuestID: "grugs_cave_problem", Stage: 2, Progress: 3}, {QuestID: "test_den", Stage: 255}}, QuestPoints: 65535},
+			&QuestChanged{Quest: QuestState{QuestID: "test_den", Stage: 1, Progress: 1000}},
+			&QuestComplete{QuestID: "test_den", QuestPoints: 3, Bank: true},
+			&QuestMessage{Note: QuestNoteNothingHappens}, &QuestMessage{Note: QuestNoteNeedsLevel, QuestID: "test_errand", Skill: "lumberjacking", Level: 5, Need: "test_den"}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},

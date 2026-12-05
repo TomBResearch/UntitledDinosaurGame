@@ -1,0 +1,13 @@
+{
+  "id": "test_talks",
+  "name": "Test talks",
+  "premium": false,
+  "start": "Test Grug wants help. Talk to him.",
+  "requirements": {"skills": [], "quests": []},
+  "stages": [
+    {"journal": "Ask Test Grug about the feast.", "until": {"talk": {"npc": "test_grug", "option": "ask_feast"}}},
+    {"journal": "Bring Test Grug 2 bones.", "until": {"bring": {"npc": "test_grug", "items": [{"item": "bones", "qty": 2}]}}}
+  ],
+  "complete": "Test Grug had his feast.",
+  "rewards": {"xp": [], "items": [{"item": "lungfish", "qty": 1}], "quest_points": 1}
+}

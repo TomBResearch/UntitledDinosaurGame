@@ -5,8 +5,10 @@ package pgpersist
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -40,7 +42,7 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 		// for one account take turns: only one can find no lease and take one. The API's renames and
 		// deletes lock the character's row too.
 		rows, err := tx.Query(ctx, `SELECT id::text, deleted_at IS NOT NULL, coalesce(region, ''), pos_x, pos_y, pos_z, hp,
-				items, bank, coalesce(stance, ''), auto_retaliate, online_world_id IS NOT NULL AND lease_until > $2
+				items, bank, coalesce(stance, ''), auto_retaliate, quest_points, online_world_id IS NOT NULL AND lease_until > $2
 			FROM characters WHERE account_id = $1 ORDER BY id FOR UPDATE`, c.AccountID, c.Now)
 		if err != nil {
 			return err
@@ -54,8 +56,9 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 				deleted, leased bool
 				x, y, z, hp     *int32
 				items, bank     []byte
+				points          int
 			)
-			if err := rows.Scan(&id, &deleted, &region, &x, &y, &z, &hp, &items, &bank, &stance, &retaliate, &leased); err != nil {
+			if err := rows.Scan(&id, &deleted, &region, &x, &y, &z, &hp, &items, &bank, &stance, &retaliate, &points, &leased); err != nil {
 				rows.Close()
 				return err
 			}
@@ -63,7 +66,7 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 			if id == c.CharacterID && !deleted {
 				found = true
 				out = persist.Character{ID: id, AccountID: c.AccountID, Region: region, HP: persist.HPFull, Items: items, Bank: bank, Stance: stance,
-					AutoRetaliate: retaliate}
+					AutoRetaliate: retaliate, QuestPoints: points}
 				if x != nil && y != nil && z != nil {
 					out.Pos = &proto.Pos{X: *x, Y: *y, Z: *z}
 				}
@@ -83,6 +86,9 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 			return persist.ErrOnline
 		}
 		if out.XP, err = loadXP(ctx, tx, c.CharacterID); err != nil {
+			return err
+		}
+		if out.Quests, err = loadQuests(ctx, tx, c.CharacterID); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, "UPDATE characters SET online_world_id = $2, lease_until = $3, lease_id = $4 WHERE id = $1",
@@ -117,6 +123,28 @@ func loadXP(ctx context.Context, tx pgx.Tx, characterID string) (map[string]int6
 	return xp, rows.Err()
 }
 
+// loadQuests reads a character's quests, by quest id (nil if it has none).
+func loadQuests(ctx context.Context, tx pgx.Tx, characterID string) ([]persist.Quest, error) {
+	rows, err := tx.Query(ctx, "SELECT quest_id, stage, progress, flags FROM character_quests WHERE character_id = $1 ORDER BY quest_id", characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []persist.Quest
+	for rows.Next() {
+		var q persist.Quest
+		var flags map[string]int
+		if err := rows.Scan(&q.Quest, &q.Stage, &q.Progress, &flags); err != nil {
+			return nil, err
+		}
+		if len(flags) > 0 {
+			q.Flags = flags
+		}
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
 // hp is HP for the database: null for full.
 func hp(v int32) *int32 {
 	if v == persist.HPFull {
@@ -140,6 +168,7 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 		lost = lost[:0]
 		b := &pgx.Batch{}
 		xpQueued := make([]bool, len(saves))
+		questsQueued := make([]bool, len(saves))
 		for i, sv := range saves {
 			// XP first: the character update below may release the lease this checks. A save for a
 			// lease the world doesn't hold writes no XP either.
@@ -151,6 +180,20 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 					ON CONFLICT (character_id, skill) DO UPDATE SET xp = excluded.xp`,
 					sv.CharacterID, sv.Lease, world, skills, xp)
 				xpQueued[i] = true
+			}
+			// Quests too, before the lease may be released. A quest saved as complete for the first
+			// time gets its completed_at; one that's complete already keeps it.
+			if len(sv.Quests) > 0 && !sv.LeaseOnly {
+				ids, stages, progress, flags := questColumns(sv.Quests)
+				b.Queue(`INSERT INTO character_quests (character_id, quest_id, stage, progress, flags, completed_at)
+					SELECT c.id, q.quest_id, q.stage, q.progress, q.flags, CASE WHEN q.stage = 255 THEN $8::timestamptz END
+					FROM characters c, unnest($4::text[], $5::smallint[], $6::int[], $7::jsonb[]) AS q (quest_id, stage, progress, flags)
+					WHERE c.id = $1 AND c.lease_id = $2 AND c.online_world_id = $3
+					ON CONFLICT (character_id, quest_id) DO UPDATE SET stage = excluded.stage, progress = excluded.progress,
+						flags = excluded.flags,
+						completed_at = CASE WHEN excluded.stage = 255 THEN coalesce(character_quests.completed_at, excluded.completed_at) END`,
+					sv.CharacterID, sv.Lease, world, ids, stages, progress, flags, now)
+				questsQueued[i] = true
 			}
 			var leaseUntil *time.Time
 			if !sv.Release {
@@ -171,16 +214,21 @@ func (s *Store) Write(ctx context.Context, world int, saves []persist.Save, now,
 					bank = coalesce($13::jsonb, bank),
 					stance = coalesce(nullif($14, ''), stance),
 					auto_retaliate = $15,
+					quest_points = CASE WHEN $16 THEN $17 ELSE quest_points END,
 					online_world_id = CASE WHEN $4 THEN NULL ELSE online_world_id END,
 					lease_id = CASE WHEN $4 THEN NULL ELSE lease_id END,
 					lease_until = $5
 				WHERE id = $1 AND lease_id = $2 AND online_world_id = $3`,
 				sv.CharacterID, sv.Lease, world, sv.Release, leaseUntil,
-				sv.Region, sv.Pos.X, sv.Pos.Y, sv.Pos.Z, hp(sv.HP), now, jsonb(sv.Items), jsonb(sv.Bank), sv.Stance, sv.AutoRetaliate)
+				sv.Region, sv.Pos.X, sv.Pos.Y, sv.Pos.Z, hp(sv.HP), now, jsonb(sv.Items), jsonb(sv.Bank), sv.Stance, sv.AutoRetaliate,
+				sv.Quests != nil, sv.QuestPoints)
 		}
 		res := tx.SendBatch(ctx, b)
 		for i, sv := range saves {
-			if xpQueued[i] {
+			for _, queued := range []bool{xpQueued[i], questsQueued[i]} {
+				if !queued {
+					continue
+				}
 				if _, err := res.Exec(); err != nil {
 					_ = res.Close()
 					return err
@@ -212,6 +260,21 @@ func xpColumns(xp map[string]int64) ([]string, []int64) {
 		values[i] = xp[s]
 	}
 	return skills, values
+}
+
+// questColumns splits quests into parallel arrays, sorted by quest id so writes lock rows in a steady
+// order. Flags are JSON objects ({} for none).
+func questColumns(qs []persist.Quest) (ids []string, stages []int16, progress []int32, flags []string) {
+	sorted := slices.SortedFunc(slices.Values(qs), func(a, b persist.Quest) int { return strings.Compare(a.Quest, b.Quest) })
+	for _, q := range sorted {
+		f := "{}"
+		if len(q.Flags) > 0 {
+			b, _ := json.Marshal(q.Flags) // a map of strings to ints always marshals
+			f = string(b)
+		}
+		ids, stages, progress, flags = append(ids, q.Quest), append(stages, int16(q.Stage)), append(progress, int32(q.Progress)), append(flags, f)
+	}
+	return ids, stages, progress, flags
 }
 
 func (s *Store) Renew(ctx context.Context, world int, leases []string, until time.Time) ([]string, error) {
