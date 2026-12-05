@@ -310,7 +310,7 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.quests_received.connect(_on_quests)
 	net.quest_changed.connect(_on_quest_changed)
 	net.quest_completed.connect(_on_quest_completed)
-	net.quest_message.connect(func(m: Proto.QuestMessage) -> void: _chat.add_info(ChatLog.quest_text(m.note)))
+	net.quest_message.connect(_on_quest_message)
 	net.xp_gained.connect(_on_xp_gained)
 	net.levelled_up.connect(_on_level_up)
 	net.inventory_changed.connect(items.apply_inventory)
@@ -515,7 +515,7 @@ func _on_item_action(container: Proto.ItemContainer, slot: int, item_id: String,
 		var used := use_item
 		cancel_use()
 		if container == Proto.ItemContainer.INVENTORY and not (slot == use_slot and item_id == used):
-			_chat.add_info(ChatLog.quest_text(Proto.QuestNote.NOTHING_HAPPENS))
+			_chat.add_info(ChatLog.NOTHING_HAPPENS)
 		return
 	var opt: Proto.ItemOption
 	match option:
@@ -889,7 +889,7 @@ func left_click(p: Picked) -> void:
 		LeftClick.USE_ITEM_HERE:
 			use_item_on(slot, used, 0)
 		LeftClick.USE_ITEM_ON_NOTHING:
-			_chat.add_info(ChatLog.quest_text(Proto.QuestNote.NOTHING_HAPPENS))
+			_chat.add_info(ChatLog.NOTHING_HAPPENS)
 		_:
 			click_ground(p.point)
 
@@ -1050,6 +1050,16 @@ func _on_quest_completed(m: Proto.QuestComplete) -> void:
 		_chat.add_system(QuestCompleteBox.GROUND_NOTE)
 	elif m.bank:
 		_chat.add_system(QuestCompleteBox.BANK_NOTE)
+
+
+## Something quest-related didn't happen: a used item nobody wanted (a plain line), or a quest
+## dialogue couldn't start, and why (in the system colour, as dialogue's own refusals are).
+func _on_quest_message(m: Proto.QuestMessage) -> void:
+	var text := ChatLog.quest_text(m, quests.catalog, skill_name)
+	if m.note == Proto.QuestNote.NOTHING_HAPPENS:
+		_chat.add_info(text)
+	else:
+		_chat.add_system(text)
 
 
 ## "Use" on an inventory item: the next click uses it on something.

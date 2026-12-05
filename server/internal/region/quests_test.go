@@ -22,7 +22,8 @@ import (
 //     hold 2 logs, use bones on a bone pit, shells in the glade, a tooth on a raptor and flint on
 //     Test Grug, then a stage only dialogue moves on; XP, 2 Lungfish and 5 logs, 2 quest points.
 //   - test_premium: Premium only.
-// Test Grug is a stand-in NPC entity (the NPC engine is another task's): the hooks don't care.
+// Test Grug here is a stand-in NPC entity with no dialogue, and talking is QuestTalked or ::quest talk;
+// quest_dialogue_test.go has the real Test Grug, talked to through dialogue.
 
 // The test quest areas, added to the greybox: the den round the raptors' spawn, and the glade just
 // north of the player spawn.

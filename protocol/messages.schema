@@ -251,10 +251,18 @@ enum DialogueNote {
   not_now = 3
 }
 
-# Why using an item on something did nothing for your quests (quest_message).
+# Why something quest-related didn't happen (quest_message).
 enum QuestNote {
   # Nothing interesting happens: no quest you're on is waiting for that item there.
   nothing_happens = 0
+  # You can't start `quest_id`: you've started it already, or finished it.
+  already_started = 1
+  # You can't start `quest_id`: you need level `level` in `skill` (your base level).
+  needs_level = 2
+  # You can't start `quest_id`: finish `need` first.
+  needs_quest = 3
+  # You can't start `quest_id`: it's a Premium quest.
+  needs_premium = 4
 }
 
 ## Structs ##
@@ -990,7 +998,16 @@ message quest_complete = 187 server {
   ground: bool
 }
 
-# Something quest-related didn't happen. Sent only to you.
+# Something quest-related didn't happen: using an item on something, or starting a quest from
+# dialogue (the conversation stays on its line). Sent only to you. Where a reason needs only some of
+# the fields, the others are empty.
 message quest_message = 188 server {
   note: QuestNote
+  # The quest you couldn't start.
+  quest_id: string<48>
+  # needs_level: the skill and the level it needs.
+  skill: string<32>
+  level: u8
+  # needs_quest: the quest to finish first.
+  need: string<48>
 }

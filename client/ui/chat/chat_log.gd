@@ -251,12 +251,25 @@ static func ability_text(note: Proto.AbilityNote) -> String:
 	return "You can't do that right now."
 
 
-## What using an item on something said, when no quest wanted it.
-static func quest_text(note: Proto.QuestNote) -> String:
-	match note:
-		Proto.QuestNote.NOTHING_HAPPENS:
-			return "Nothing interesting happens."
-	return "Nothing interesting happens."
+## What using an item on something says when no quest wants it (quest_message nothing_happens, or
+## the client's own answer for things no quest can want).
+const NOTHING_HAPPENS := "Nothing interesting happens."
+
+
+## The English text for a quest_message: nothing happened, or a quest can't be started yet (and why).
+## quests names quests, skill_name turns a skill id into its name.
+static func quest_text(m: Proto.QuestMessage, quests: QuestCatalog, skill_name: Callable) -> String:
+	var quest := quests.name_of(m.quest_id)
+	match m.note:
+		Proto.QuestNote.ALREADY_STARTED:
+			return "You've already started %s." % quest
+		Proto.QuestNote.NEEDS_LEVEL:
+			return "You need level %d %s to start %s." % [m.level, skill_name.call(m.skill), quest]
+		Proto.QuestNote.NEEDS_QUEST:
+			return "You need to finish %s before starting %s." % [quests.name_of(m.need), quest]
+		Proto.QuestNote.NEEDS_PREMIUM:
+			return "You need Premium to start %s." % quest
+	return NOTHING_HAPPENS
 
 
 static func rare_drop_text(id: String, qty: int, catalog: ItemCatalog) -> String:

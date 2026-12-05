@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x23eb3cde
+const PROTOCOL_HASH: int = 0x67f869e4
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -243,10 +243,18 @@ enum DialogueNote {
 	NOT_NOW = 3,
 }
 
-## Why using an item on something did nothing for your quests (quest_message).
+## Why something quest-related didn't happen (quest_message).
 enum QuestNote {
 	## Nothing interesting happens: no quest you're on is waiting for that item there.
 	NOTHING_HAPPENS = 0,
+	## You can't start `quest_id`: you've started it already, or finished it.
+	ALREADY_STARTED = 1,
+	## You can't start `quest_id`: you need level `level` in `skill` (your base level).
+	NEEDS_LEVEL = 2,
+	## You can't start `quest_id`: finish `need` first.
+	NEEDS_QUEST = 3,
+	## You can't start `quest_id`: it's a Premium quest.
+	NEEDS_PREMIUM = 4,
 }
 
 # Message ids.
@@ -3391,9 +3399,18 @@ class QuestComplete extends Message:
 		ground = (f & (1 << 1)) != 0
 
 
-## Something quest-related didn't happen. Sent only to you.
+## Something quest-related didn't happen: using an item on something, or starting a quest from
+## dialogue (the conversation stays on its line). Sent only to you. Where a reason needs only some of
+## the fields, the others are empty.
 class QuestMessage extends Message:
 	var note: QuestNote = QuestNote.NOTHING_HAPPENS
+	## The quest you couldn't start.
+	var quest_id: String = ""
+	## needs_level: the skill and the level it needs.
+	var skill: String = ""
+	var level: int = 0
+	## needs_quest: the quest to finish first.
+	var need: String = ""
 
 	func message_id() -> int:
 		return MSG_QUEST_MESSAGE
@@ -3405,10 +3422,18 @@ class QuestMessage extends Message:
 		return Dir.FROM_SERVER
 
 	func max_body_size() -> int:
-		return 1
+		return 133
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(note, 1)
+		w.enum8(note, 5)
+		w.utf8(quest_id, 48)
+		w.utf8(skill, 32)
+		w.u8(level)
+		w.utf8(need, 48)
 
 	func decode_body(r: Reader) -> void:
-		note = r.enum8(1) as QuestNote
+		note = r.enum8(5) as QuestNote
+		quest_id = r.utf8(48)
+		skill = r.utf8(32)
+		level = r.u8()
+		need = r.utf8(48)

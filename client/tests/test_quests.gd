@@ -244,5 +244,31 @@ func test_the_game_screen_puts_quests_together() -> void:
 	assert_string_contains(g.quest_complete_box.text(), "200 Crafting XP")
 	assert_string_contains(g.quest_complete_box.text(), "Shell necklace")
 	assert_string_contains(g.chat_box().shown_text(), "Quest complete: Test den! Quest points: 1.")
+	# Dialogue couldn't start a quest: why, in the chat box.
+	var why := Proto.QuestMessage.new()
+	why.note = Proto.QuestNote.NEEDS_LEVEL
+	why.quest_id = "test_errand"
+	why.skill = "lumberjacking"
+	why.level = 5
+	g._on_quest_message(why)
+	assert_string_contains(g.chat_box().shown_text(), "You need level 5 %s to start Test [errand]." % g.skill_name("lumberjacking"))
 	g.toggle_quests(false)
 	assert_false(panel.visible)
+
+
+func test_quest_messages_say_why() -> void:
+	var m := Proto.QuestMessage.new()
+	var skill_name := func(id: String) -> String: return id.capitalize()
+	assert_eq(ChatLog.quest_text(m, catalog, skill_name), "Nothing interesting happens.")
+	m.quest_id = "test_errand"
+	for c: Array in [
+		[Proto.QuestNote.ALREADY_STARTED, "You've already started Test [errand]."],
+		[Proto.QuestNote.NEEDS_PREMIUM, "You need Premium to start Test [errand]."],
+		[Proto.QuestNote.NEEDS_QUEST, "You need to finish Test den before starting Test [errand]."],
+		[Proto.QuestNote.NEEDS_LEVEL, "You need level 5 Lumberjacking to start Test [errand]."],
+	]:
+		m.note = c[0] as Proto.QuestNote
+		m.need = "test_den"
+		m.skill = "lumberjacking"
+		m.level = 5
+		assert_eq(ChatLog.quest_text(m, catalog, skill_name), c[1] as String)

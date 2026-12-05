@@ -150,15 +150,19 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 func questData(t *testing.T) string {
 	t.Helper()
 	dir := copyData(t)
-	for _, sub := range []string{"quests", "regions"} {
+	for _, sub := range []string{"quests", "regions", "npcs", "dialogue"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Test Grug, whom the test quests talk to.
+	for _, n := range []string{"npcs/test_grug.json", "dialogue/test_grug.json"} {
+		write(t, dir, n, read(t, "../quest/testdata", n))
+	}
 	for _, n := range []string{"creatures/protoceratops.json", "drops/protoceratops.json", "recipes/crafting.json", "recipes/weaponcrafting.json"} {
 		write(t, dir, n, read(t, repoData, n))
 	}
-	for _, n := range []string{"test_den.json", "test_errand.json", "test_premium.json"} {
+	for _, n := range []string{"test_den.json", "test_errand.json", "test_premium.json", "test_talks.json"} {
 		write(t, dir, "quests/"+n, read(t, "../quest/testdata/quests", n))
 	}
 	region := strings.Replace(read(t, repoData, "regions/test_greybox.region.json"), `"quest_areas": []`,
@@ -170,7 +174,7 @@ func questData(t *testing.T) string {
 
 func TestQuestsLoadAndEmitJournalTextOnly(t *testing.T) {
 	c := mustLoad(t, questData(t))
-	if c.Quests.Get("test_den") == nil || len(c.Quests.All()) != 3 {
+	if c.Quests.Get("test_den") == nil || len(c.Quests.All()) != 4 {
 		t.Fatalf("quests %v", c.Quests.All())
 	}
 	out := t.TempDir()
@@ -204,6 +208,33 @@ func TestQuestsNeedKnownAreasAndUniqueOnes(t *testing.T) {
 	write(t, dir, "regions/test_other.region.json", other)
 	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), `quest area "test_den" is also in test_greybox`) {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestQuestsAndDialogueMustNameEachOther(t *testing.T) {
+	cases := map[string]struct{ file, from, to, want string }{
+		"dialogue names an unknown quest": {"dialogue/test_grug.json", `"start_quest": "test_talks"`, `"start_quest": "test_talk"`,
+			`dialogue/test_grug.json: node "hello" option help: unknown quest "test_talk"`},
+		"a condition names one": {"dialogue/test_grug.json", `{ "quest": "test_errand", "stage": 1 }`, `{ "quest": "test_errands", "stage": 1 }`,
+			`node "start": unknown quest "test_errands"`},
+		"a quest names an unknown NPC": {"quests/test_talks.json", `"bring": {"npc": "test_grug"`, `"bring": {"npc": "test_grub"`,
+			`quests/test_talks.json: stages[1]: unknown NPC "test_grub"`},
+		"a talk stage names an option the NPC hasn't": {"quests/test_talks.json", `"option": "ask_feast"`, `"option": "ask_fest"`,
+			`stages[0]: test_grug's dialogue (test_grug) has no option "ask_fest"`},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := questData(t)
+			src := read(t, dir, tc.file)
+			bad := strings.Replace(src, tc.from, tc.to, 1)
+			if bad == src {
+				t.Fatalf("replacement %q didn't apply", tc.from)
+			}
+			write(t, dir, tc.file, bad)
+			if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("got %v, want an error containing %q", err, tc.want)
+			}
+		})
 	}
 }
 

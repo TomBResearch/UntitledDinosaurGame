@@ -2,6 +2,7 @@ package region
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
@@ -89,10 +90,32 @@ func (r *Region) QuestStage(player EntityID, questID string) int {
 }
 
 // QuestCanStart reports whether the player can start the quest now: it isn't started, and they meet
-// its requirements (base skill levels, earlier quests, Premium for a premium quest).
+// its requirements (base skill levels, earlier quests, Premium for a premium quest). If they can't,
+// it tells them why (quest_message): dialogue asks just before an option would start it, and shows
+// the line again when the answer is no.
 func (r *Region) QuestCanStart(player EntityID, questID string) bool {
 	e, q := r.player(player), r.cfg.Quests.Get(questID)
-	return e != nil && q != nil && q.CanStart(&e.quests, e.levels(), e.premium)
+	if e == nil || q == nil {
+		return false
+	}
+	why := q.WhyNot(&e.quests, e.levels(), e.premium)
+	if why.Reason == quest.CanStart {
+		return true
+	}
+	m := proto.QuestMessage{QuestID: q.ID}
+	switch why.Reason {
+	case quest.AlreadyStarted:
+		m.Note = proto.QuestNoteAlreadyStarted
+	case quest.NeedsPremium:
+		m.Note = proto.QuestNoteNeedsPremium
+	case quest.NeedsLevel:
+		m.Note, m.Skill, m.Level = proto.QuestNoteNeedsLevel, why.Skill, uint8(min(why.Level, 255))
+	case quest.NeedsQuest:
+		m.Note, m.Need = proto.QuestNoteNeedsQuest, why.Quest
+	}
+	r.mQuestMsg = m
+	e.out = mustAppend(e.out, &r.mQuestMsg)
+	return false
 }
 
 // QuestStart starts a quest at stage 1, if the player can (QuestCanStart).
@@ -142,10 +165,12 @@ func (r *Region) QuestSetFlag(player EntityID, questID, flag string, v int) bool
 	return e != nil && r.cfg.Quests.Get(questID) != nil && e.quests.SetFlag(questID, flag, v)
 }
 
-// QuestTalked is the dialogue engine's event: the player talked to NPC npc (its data/npcs id), and
-// picked option ("" for just talking to it). Every quest of theirs on a talk stage for that NPC (and
-// that option, if the stage names one) moves on, and every one on a bring stage for that NPC whose
-// items they hold takes them and moves on.
+// QuestTalked is the dialogue engine's event: the player started talking to NPC npc (its data/npcs
+// id; option "") or picked one of its options (option, the option's id or number). Starting to talk
+// moves on every quest of theirs on a talk stage for that NPC that names no option, and every one on
+// a bring stage for that NPC whose items they hold (taking them). Picking an option moves on only
+// talk stages that name that option, so an option that starts a quest can't also finish its first
+// stage, and items are only ever taken when a conversation starts.
 func (r *Region) QuestTalked(player EntityID, npc, option string) {
 	e := r.player(player)
 	if e == nil || npc == "" {
@@ -154,9 +179,9 @@ func (r *Region) QuestTalked(player EntityID, npc, option string) {
 	r.eachStage(e, func(q *quest.Quest, s *quest.Stage) {
 		t := &s.Until
 		switch {
-		case t.Kind == quest.Talk && t.NPC == npc && (t.Option == "" || t.Option == option):
+		case t.Kind == quest.Talk && t.NPC == npc && t.Option == option:
 			r.setStage(e, q, e.quests.Stage(q.ID)+1)
-		case t.Kind == quest.Bring && t.NPC == npc && e.items.HasAll(t.Items):
+		case t.Kind == quest.Bring && t.NPC == npc && option == "" && e.items.HasAll(t.Items):
 			if err := e.items.Make(t.Items, nil, item.ReasonQuest, r.cfg.Ledger); err != nil {
 				return // HasAll said they were there
 			}
@@ -164,6 +189,34 @@ func (r *Region) QuestTalked(player EntityID, npc, option string) {
 			r.setStage(e, q, e.quests.Stage(q.ID)+1)
 		}
 	})
+}
+
+// questDialogue fits the quest engine to dialogue (dialogue.go): it's the region's QuestHooks, and
+// a DialogueListener that turns conversations into talk and bring triggers. New registers it when
+// the region has quests.
+type questDialogue struct{ r *Region }
+
+func (q questDialogue) Stage(p EntityID, id string) int     { return q.r.QuestStage(p, id) }
+func (q questDialogue) CanStart(p EntityID, id string) bool { return q.r.QuestCanStart(p, id) }
+func (q questDialogue) Start(p EntityID, id string)         { q.r.QuestStart(p, id) }
+
+// SetStage moves a quest forward (past the last stage, or to quest.Done or beyond, completes it).
+// A stage that isn't forward, or a quest that isn't in progress, is left as it is: dialogue's
+// conditions should only offer set_stage where it makes sense.
+func (q questDialogue) SetStage(p EntityID, id string, stage int) {
+	q.r.QuestSetStage(p, id, stage)
+}
+func (q questDialogue) Talked(p EntityID, npc string)      { q.r.QuestTalked(p, npc, "") }
+func (q questDialogue) Chose(p EntityID, c DialogueChoice) { q.r.QuestTalked(p, c.NPC, c.Option) }
+
+// registerQuestHooks gives dialogue the quest engine, unless the config brought its own (tests).
+func (r *Region) registerQuestHooks() {
+	if r.cfg.Quests == nil || r.hooks.Quests != nil {
+		return
+	}
+	qd := questDialogue{r}
+	r.hooks.Quests = qd
+	r.hooks.Listeners = append(slices.Clip(r.hooks.Listeners), qd)
 }
 
 // eachStage calls f for each of the player's quests in progress, with its current stage. Quests

@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x23eb3cde
+const ProtocolHash uint32 = 0x67f869e4
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -445,7 +445,7 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgQuestComplete:
 		return FromServer, 52, true
 	case MsgQuestMessage:
-		return FromServer, 1, true
+		return FromServer, 133, true
 	}
 	return 0, 0, false
 }
@@ -941,16 +941,24 @@ const (
 
 const dialogueNoteCount = 4
 
-// Why using an item on something did nothing for your quests (quest_message).
+// Why something quest-related didn't happen (quest_message).
 type QuestNote uint8
 
 // QuestNote values.
 const (
 	// Nothing interesting happens: no quest you're on is waiting for that item there.
 	QuestNoteNothingHappens QuestNote = 0
+	// You can't start `quest_id`: you've started it already, or finished it.
+	QuestNoteAlreadyStarted QuestNote = 1
+	// You can't start `quest_id`: you need level `level` in `skill` (your base level).
+	QuestNoteNeedsLevel QuestNote = 2
+	// You can't start `quest_id`: finish `need` first.
+	QuestNoteNeedsQuest QuestNote = 3
+	// You can't start `quest_id`: it's a Premium quest.
+	QuestNoteNeedsPremium QuestNote = 4
 )
 
-const questNoteCount = 1
+const questNoteCount = 5
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -3066,17 +3074,34 @@ func (m *QuestComplete) decode(d *decoder) {
 // MessageID returns MsgQuestComplete.
 func (*QuestComplete) MessageID() MsgID { return MsgQuestComplete }
 
-// Something quest-related didn't happen. Sent only to you.
+// Something quest-related didn't happen: using an item on something, or starting a quest from
+// dialogue (the conversation stays on its line). Sent only to you. Where a reason needs only some of
+// the fields, the others are empty.
 type QuestMessage struct {
 	Note QuestNote
+	// The quest you couldn't start.
+	QuestID string
+	// needs_level: the skill and the level it needs.
+	Skill string
+	Level uint8
+	// needs_quest: the quest to finish first.
+	Need string
 }
 
 func (m *QuestMessage) encode(e *encoder) {
 	e.enum(uint8(m.Note), questNoteCount)
+	e.str(m.QuestID, 48)
+	e.str(m.Skill, 32)
+	e.u8(m.Level)
+	e.str(m.Need, 48)
 }
 
 func (m *QuestMessage) decode(d *decoder) {
 	m.Note = QuestNote(d.enum(questNoteCount))
+	m.QuestID = d.str(48)
+	m.Skill = d.str(32)
+	m.Level = d.u8()
+	m.Need = d.str(48)
 }
 
 // MessageID returns MsgQuestMessage.

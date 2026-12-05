@@ -1,0 +1,8 @@
+{
+  "about": "The test quests' NPC (testdata/quests/), for the quest tests in internal/content and internal/region. Not game content.",
+  "id": "test_grug",
+  "name": "Test Grug",
+  "examine": "A caveman who exists only in tests.",
+  "dialogue": "test_grug",
+  "model": { "shape": "caveman", "look": { "hairColour": "black", "beard": "short" }, "worn": ["pelt_loincloth"] }
+}

@@ -566,6 +566,7 @@ func New(rf *navmesh.Region, cfg Config) (*Region, error) {
 	if err := r.spawnNPCs(rf); err != nil {
 		return nil, err
 	}
+	r.registerQuestHooks()
 	// Engines that register dialogue hooks do it above this line.
 	if err := r.checkDialogueHooks(); err != nil {
 		return nil, err

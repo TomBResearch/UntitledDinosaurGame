@@ -516,18 +516,52 @@ type Levels interface {
 // CanStart reports whether a player with these levels, Premium or not, and this log can start q now:
 // it isn't started, they have the levels, every earlier quest is done, and Premium for a premium quest.
 func (q *Quest) CanStart(l *Log, lv Levels, premium bool) bool {
-	if l.Stage(q.ID) != 0 || q.Premium && !premium {
-		return false
+	return q.WhyNot(l, lv, premium).Reason == CanStart
+}
+
+// Reason is why a quest can or can't be started.
+type Reason uint8
+
+const (
+	CanStart Reason = iota
+	// AlreadyStarted: it's in progress or complete.
+	AlreadyStarted
+	// NeedsPremium: it's a premium quest and the player hasn't Premium.
+	NeedsPremium
+	// NeedsLevel: Skill is below Level.
+	NeedsLevel
+	// NeedsQuest: Quest isn't complete.
+	NeedsQuest
+)
+
+// Refusal says whether a quest can be started, and if not, the first thing in the way.
+type Refusal struct {
+	Reason Reason
+	// NeedsLevel: the skill and the base level it needs.
+	Skill string
+	Level int
+	// NeedsQuest: the quest to finish first.
+	Quest string
+}
+
+// WhyNot is CanStart with the reason: the first of already started, Premium, the skill levels (in
+// data order) and the earlier quests (in data order) that stops it.
+func (q *Quest) WhyNot(l *Log, lv Levels, premium bool) Refusal {
+	switch {
+	case l.Stage(q.ID) != 0:
+		return Refusal{Reason: AlreadyStarted}
+	case q.Premium && !premium:
+		return Refusal{Reason: NeedsPremium}
 	}
 	for _, s := range q.Skills {
 		if lv.Level(s.Skill) < s.Level {
-			return false
+			return Refusal{Reason: NeedsLevel, Skill: s.Skill, Level: s.Level}
 		}
 	}
 	for _, r := range q.Requires {
 		if l.Stage(r.ID) != Done {
-			return false
+			return Refusal{Reason: NeedsQuest, Quest: r.ID}
 		}
 	}
-	return true
+	return Refusal{}
 }

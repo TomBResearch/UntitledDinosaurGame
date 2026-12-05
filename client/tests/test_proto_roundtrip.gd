@@ -472,6 +472,12 @@ func samples() -> Array[Sample]:
 	q_complete.bank = true
 	var q_message := Proto.QuestMessage.new()
 	q_message.note = Proto.QuestNote.NOTHING_HAPPENS
+	var q_why := Proto.QuestMessage.new()
+	q_why.note = Proto.QuestNote.NEEDS_LEVEL
+	q_why.quest_id = "test_errand"
+	q_why.skill = "lumberjacking"
+	q_why.level = 5
+	q_why.need = "test_den"
 
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
@@ -528,7 +534,7 @@ func samples() -> Array[Sample]:
 		Sample.new("ranged", [shot, r_message]),
 		Sample.new("creature_call", [call]),
 		Sample.new("quest_intents", [use_on, use_here]),
-		Sample.new("quest_events", [quests, q_changed, q_complete, q_message]),
+		Sample.new("quest_events", [quests, q_changed, q_complete, q_message, q_why]),
 		Sample.new("server_frame", [f_stopped, f_leave, f_chat]),
 	]
 

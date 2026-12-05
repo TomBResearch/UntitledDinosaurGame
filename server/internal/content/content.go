@@ -411,6 +411,9 @@ func Load(dir string) (*Content, error) {
 		})
 		problems = append(problems, questProblems...)
 	}
+	if c.Quests != nil && c.Dialogue != nil {
+		problems = append(problems, checkQuestLinks(c.Quests, c.Dialogue)...)
+	}
 	if c.Nodes != nil {
 		for _, r := range c.Regions {
 			for i, n := range r.ResourceNodes {

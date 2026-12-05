@@ -61,7 +61,7 @@ func TestTestQuestsLoad(t *testing.T) {
 		t.Fatal(problems)
 	}
 	den, errand := c.Get("test_den"), c.Get("test_errand")
-	if den == nil || errand == nil || c.Get("test_premium") == nil || len(c.All()) != 3 {
+	if den == nil || errand == nil || c.Get("test_premium") == nil || c.Get("test_talks") == nil || len(c.All()) != 4 {
 		t.Fatalf("quests %v", c.All())
 	}
 	if k := den.Stages[0].Until; k.Kind != quest.Kill || k.Creature != "small_raptor" || k.Count != 3 || k.Area != "test_den" {
@@ -211,8 +211,24 @@ func TestCanStart(t *testing.T) {
 	if errand.CanStart(&l, levels{"lumberjacking": 99}, true) {
 		t.Error("test_errand needs test_den done first")
 	}
+	// WhyNot names the first thing in the way: Premium, then levels, then earlier quests.
+	for _, tc := range []struct {
+		q       *quest.Quest
+		lv      levels
+		premium bool
+		want    quest.Refusal
+	}{
+		{den, levels{}, false, quest.Refusal{}},
+		{premium, levels{}, false, quest.Refusal{Reason: quest.NeedsPremium}},
+		{errand, levels{}, false, quest.Refusal{Reason: quest.NeedsLevel, Skill: "lumberjacking", Level: 5}},
+		{errand, levels{"lumberjacking": 5}, false, quest.Refusal{Reason: quest.NeedsQuest, Quest: "test_den"}},
+	} {
+		if got := tc.q.WhyNot(&l, tc.lv, tc.premium); got != tc.want {
+			t.Errorf("%s: WhyNot %+v, want %+v", tc.q.ID, got, tc.want)
+		}
+	}
 	l.Start("test_den")
-	if den.CanStart(&l, levels{}, false) {
+	if den.CanStart(&l, levels{}, false) || den.WhyNot(&l, levels{}, false).Reason != quest.AlreadyStarted {
 		t.Error("a started quest can't start again")
 	}
 	l.SetStage("test_den", quest.Done)

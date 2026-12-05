@@ -105,7 +105,7 @@ func samples() []sample {
 			&Quests{Quests: []QuestState{{QuestID: "grugs_cave_problem", Stage: 2, Progress: 3}, {QuestID: "test_den", Stage: 255}}, QuestPoints: 65535},
 			&QuestChanged{Quest: QuestState{QuestID: "test_den", Stage: 1, Progress: 1000}},
 			&QuestComplete{QuestID: "test_den", QuestPoints: 3, Bank: true},
-			&QuestMessage{Note: QuestNoteNothingHappens}}},
+			&QuestMessage{Note: QuestNoteNothingHappens}, &QuestMessage{Note: QuestNoteNeedsLevel, QuestID: "test_errand", Skill: "lumberjacking", Level: 5, Need: "test_den"}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},
