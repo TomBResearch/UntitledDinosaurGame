@@ -269,7 +269,7 @@ func NewCatalog(files []NamedFile, refs Refs) (*Catalog, []error) {
 			if s.Level < 1 || s.Level > refs.MaxLevel {
 				bad("requirements: %s level must be 1..%d", s.Skill, refs.MaxLevel)
 			}
-			q.Skills = append(q.Skills, SkillLevel{s.Skill, s.Level})
+			q.Skills = append(q.Skills, SkillLevel(s))
 		}
 		if len(f.Stages) == 0 || len(f.Stages) > MaxStages {
 			bad("must have 1..%d stages", MaxStages)
@@ -291,7 +291,7 @@ func NewCatalog(files []NamedFile, refs Refs) (*Catalog, []error) {
 			if x.XP < 1 || x.XP > refs.MaxXP {
 				bad("rewards: %s XP must be 1..%d", x.Skill, refs.MaxXP)
 			}
-			q.XP = append(q.XP, SkillXP{x.Skill, x.XP})
+			q.XP = append(q.XP, SkillXP(x))
 		}
 		if len(f.Rewards.Items) > MaxRewardItems {
 			bad("rewards: at most %d items", MaxRewardItems)

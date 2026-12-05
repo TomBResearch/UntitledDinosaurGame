@@ -166,7 +166,6 @@ func TestTheBankFillsUp(t *testing.T) {
 	if err := b.Add(c.Get("thing_3"), 2, ReasonQuest, l); err != nil || b.Count(c.Get("thing_3")) != 3 || l[c.Get("thing_3")] != 2 {
 		t.Fatalf("more of an item already there: %v, %d", err, b.Count(c.Get("thing_3")))
 	}
-	bb = *b
 	// One that fits and one that doesn't: the first goes in, and it's short.
 	mustAdd(t, &h, c.Get("thing_7"), 1)
 	if short, err := h.DepositInventory(b); err != nil || !short || h.Count(c.Get("thing_7")) != 0 || h.Count(c.Get("pebble")) != 1 {

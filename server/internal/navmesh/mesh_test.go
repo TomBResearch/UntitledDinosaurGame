@@ -198,7 +198,7 @@ func TestQuestAreaContains(t *testing.T) {
 		{pool, Vec3{12.9, 1, 10}, true},
 		{pool, Vec3{12.2, 1, 12.2}, false},
 		{pool, Vec3{10, 2.1, 10}, false},
-		{pool, Vec3{10, -0.0, 10}, true},
+		{pool, Vec3{10, 0, 10}, true},
 	} {
 		if got := tc.a.Contains(tc.p); got != tc.want {
 			t.Errorf("%s contains %v: %v, want %v", tc.a.ID, tc.p, got, tc.want)
