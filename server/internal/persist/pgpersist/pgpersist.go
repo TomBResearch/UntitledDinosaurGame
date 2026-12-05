@@ -75,7 +75,7 @@ func (s *Store) Claim(ctx context.Context, c persist.Claim) (persist.Character, 
 				if hp != nil {
 					out.HP = *hp
 				}
-				if huntPoints != nil { // saved at least once since migration 0010
+				if huntPoints != nil { // saved at least once since the Hunting migration
 					hunt.Points = *huntPoints
 					out.Hunting = &hunt
 				}
