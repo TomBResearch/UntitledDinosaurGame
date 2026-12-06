@@ -20,6 +20,18 @@ awk '/^BenchmarkBots/ { for (i = 2; i <= NF; i++) if ($i == "p99-ns/tick") { fou
        printf "p99 tick: %.3f ms\n", p99 / 1e6; if (p99 + 0 > 2000000) { print "Over budget"; bad = 1 } } }
      END { if (!found) print "No bot benchmark ran"; exit bad || !found }' <<<"$bots"
 
+echo "== Load test: 300 bots walk, chat, fight and gather on test_greybox for 6,000 ticks (budgets: p99 tick under 10 ms; each player's download under 15 KB/s on average and 60 KB/s in any second)"
+# The report (tick times, KB/s per player, the busiest message types) goes to build/load-report.md, or
+# to UDG_LOAD_REPORT; the nightly job keeps it with the run.
+load_report="${UDG_LOAD_REPORT:-$REPO_ROOT/build/load-report.md}"
+mkdir -p "$(dirname "$load_report")"
+rm -f "$load_report"
+load="$(cd "$REPO_ROOT/server" && UDG_LOAD_REPORT="$load_report" go test -run '^$' -bench '^BenchmarkLoad300$' -benchtime 6000x ./internal/region/)" \
+  || { echo "$load"; cat "$load_report" 2>/dev/null; echo "Load test failed"; exit 1; }
+grep -E '^(Benchmark|ok|PASS)' <<<"$load"
+[[ -f "$load_report" ]] || { echo "The load test wrote no report"; exit 1; }
+cat "$load_report"
+
 echo "== Backend API and world stores against Postgres 17 (the same contracts the fast check runs in memory)"
 # Uses UDG_TEST_DATABASE_URL if set; otherwise starts a throwaway postgres:17-alpine in Docker.
 pg_container=""
