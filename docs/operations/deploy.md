@@ -70,13 +70,15 @@ From the `cmd/api` task on, the stack also needs four values in `/opt/udg/.env`,
 | `POSTGRES_PASSWORD` | The database password (hex, so it's safe in a URL) | `tools/set-secrets.sh`, on the server |
 | `WORLD_TICKET_KEY` | Signs join tickets; the API and every world share it | `tools/set-secrets.sh`, on the server |
 | `WORLD_DB_PASSWORD` | The worlds' database password, as the restricted `udg_world` role ([ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md)). The API sets it on the role each time it starts, so it can be changed by editing `.env` and restarting the API, then the worlds. | `tools/set-secrets.sh`, on the server (added by the persistence task: run it once more before the next deploy) |
-| `DINOSAUR_SERVICE_KEY` | This game's key for the platform's service API | The platform config step ([accounts.md](../architecture/accounts.md#configuration-changes-needed-on-the-platform)): it goes in the platform's `/opt/accounts/.env` first, then `tools/set-secrets.sh` copies it across |
+| `DINOSAUR_SERVICE_KEY` | This game's key for the platform's service API. The API uses it, and from M7 both worlds too, to check staff's fresh roles ([security.md](../architecture/security.md#staff-actions)) | The platform config step ([accounts.md](../architecture/accounts.md#configuration-changes-needed-on-the-platform)): it goes in the platform's `/opt/accounts/.env` first, then `tools/set-secrets.sh` copies it across |
 
 ```bash
 tools/set-secrets.sh
 ```
 
 It only adds values that are missing, so running it again is safe. The values are made on the server and never pass through the Mac. Don't change `POSTGRES_PASSWORD` once the database exists: Postgres keeps the password it was created with (it would need `ALTER USER` as well).
+
+**Staff tools (M7).** The worlds read `DINOSAUR_SERVICE_KEY` from the same `/opt/udg/.env` line as the API (nothing new to make), run with `-platform=http://accounts:3100`, and join the `untitled_platform` network to reach it. Compose refuses to start a world without the key. Without it, or if the platform can't be reached, every staff action is refused and nothing else changes. The API applies migration 0011 (mutes and the staff audit) when it starts. Never add `-dev-commands` to the production worlds: it would let dev tickets claim a staff role (a test fails if the Compose file has it).
 
 ## Every deploy after that
 

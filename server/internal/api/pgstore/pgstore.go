@@ -59,6 +59,11 @@ func (s *Store) DeleteAccount(ctx context.Context, accountID string, now time.Ti
 			ON CONFLICT (account_id) DO NOTHING`, accountID, now); err != nil {
 			return err
 		}
+		// The account's mute (staff tools): there's nothing left for it to hold. The staff_actions
+		// audit keeps its rows, the moderation record.
+		if _, err := tx.Exec(ctx, "DELETE FROM account_mutes WHERE account_id = $1", accountID); err != nil {
+			return err
+		}
 		// Names, skills and anything else referencing a character go with it (ON DELETE CASCADE).
 		tag, err := tx.Exec(ctx, "DELETE FROM characters WHERE account_id = $1", accountID)
 		n = tag.RowsAffected()

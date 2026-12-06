@@ -17,8 +17,8 @@ func TestJoinSendsWelcomeThenSkillsThenSelf(t *testing.T) {
 	h.send(Input{Kind: InputJoin, Session: 1, Client: c, Name: "Ugg"})
 	h.r.Step()
 	msgs := c.take()
-	if len(msgs) != 9 {
-		t.Fatalf("want welcome, skills, own_hp, stance_changed, auto_retaliate_changed, abilities, quests, hunt_state and entity_enter, got %v", msgs)
+	if len(msgs) != 10 {
+		t.Fatalf("want welcome, skills, own_hp, stance_changed, auto_retaliate_changed, abilities, quests, hunt_state, own_role and entity_enter, got %v", msgs)
 	}
 	if hp, ok := msgs[2].(*proto.OwnHP); !ok || hp.HP != 100 || hp.MaxHP != 100 {
 		t.Fatalf("bad own_hp %+v", msgs[2])
@@ -41,7 +41,10 @@ func TestJoinSendsWelcomeThenSkillsThenSelf(t *testing.T) {
 	if hs, ok := msgs[7].(*proto.HuntState); !ok || *hs != (proto.HuntState{}) {
 		t.Fatalf("bad hunt_state %+v", msgs[7])
 	}
-	msgs = append(msgs[:2], msgs[8])
+	if or, ok := msgs[8].(*proto.OwnRole); !ok || or.Role != proto.RoleNormal {
+		t.Fatalf("bad own_role %+v", msgs[8])
+	}
+	msgs = append(msgs[:2], msgs[9])
 	w, ok := msgs[0].(*proto.Welcome)
 	if !ok || w.Region != "test_greybox" || w.ServerTick != 1 || int(w.TickHz) != h.hz || w.Entity == 0 {
 		t.Fatalf("bad welcome %+v", msgs[0])

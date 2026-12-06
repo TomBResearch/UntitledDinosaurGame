@@ -54,6 +54,8 @@ enum KickReason {
   already_online = 5
   # The world couldn't load your character just then (its database didn't answer). Try again.
   unavailable = 6
+  # A staff member removed you from the world (staff_kick). You were saved where you stood.
+  kicked = 7
 }
 
 # A line of game text the client shows in the chat box, in the player's language.
@@ -284,6 +286,56 @@ enum QuestNote {
   needs_quest = 3
   # You can't start `quest_id`: it's a Premium quest.
   needs_premium = 4
+}
+
+# How long staff_mute mutes a player for (docs/architecture/security.md, "Staff actions").
+enum MuteLength {
+  # Lift their mute (Unmute).
+  unmute = 0
+  hour = 1
+  # 24 hours.
+  day = 2
+  # 7 days.
+  week = 3
+  # Until a staff member lifts it.
+  permanent = 4
+}
+
+# A staff action, as staff_result reports it.
+enum StaffAction {
+  # Opening the staff menu (staff_open).
+  open = 0
+  mute = 1
+  unmute = 2
+  kick = 3
+  teleport = 4
+  view_items = 5
+}
+
+# What came of a staff action (staff_result). Every attempt, done or refused, is audited.
+enum StaffOutcome {
+  # Done.
+  done = 0
+  # You aren't staff (moderator or above), as the account platform says right now.
+  not_staff = 1
+  # They rank the same as you or higher: nobody acts on an equal or higher rank.
+  rank = 2
+  # That player isn't here any more.
+  gone = 3
+  # Your role couldn't be checked, or the action saved, just now. Try again.
+  unavailable = 4
+  # You can't teleport while you're dead.
+  dead = 5
+}
+
+# Why mute_state was sent.
+enum MuteNote {
+  # A staff member has just muted you.
+  muted = 0
+  # A staff member has lifted your mute.
+  unmuted = 1
+  # You're muted (sent when you join, and instead of a chat line you tried to send).
+  still_muted = 2
 }
 
 ## Structs ##
@@ -539,6 +591,37 @@ message item_use_on = 62 client {
   slot: u8
   item_id: string<48>
   target: u32
+}
+
+# Staff only (moderator and above; docs/architecture/security.md, "Staff actions"). Each one is about
+# a player in your region, by entity id. The server checks your fresh role with the account platform
+# and refuses anyone of an equal or higher rank; the answer is staff_result (or staff_panel and
+# staff_items when they're allowed). Hiding the menu is never the protection.
+
+# Open the staff menu for a player: the answer is staff_panel.
+message staff_open = 40 client {
+  entity: u32
+}
+
+# Mute a player for `length`, or lift their mute (unmute). They're told (mute_state).
+message staff_mute = 41 client {
+  entity: u32
+  length: MuteLength
+}
+
+# Disconnect a player (kick(kicked)). They're saved where they stood, and can log in again.
+message staff_kick = 42 client {
+  entity: u32
+}
+
+# Teleport yourself to where a player stands.
+message staff_teleport = 43 client {
+  entity: u32
+}
+
+# See a player's inventory, equipment and bank, read-only: the answer is staff_items.
+message staff_view_items = 44 client {
+  entity: u32
 }
 
 ## Server -> client (events) ##
@@ -1050,4 +1133,55 @@ message hunt_message = 191 server {
   note: HuntNote
   creature: string<32>
   amount: u32
+}
+
+# Your role on the account platform, as your join ticket gave it. Sent once, when you join.
+# The client shows staff options to moderators and above; the server checks the fresh role itself.
+message own_role = 200 server {
+  role: Role
+}
+
+# The staff menu for a player (the answer to staff_open). Sent only to you.
+message staff_panel = 201 server {
+  entity: u32
+  name: string<64>
+  # Their role, as their join ticket gave it.
+  role: Role
+  muted: bool
+  # Muted until a staff member lifts it.
+  mute_permanent: bool
+  # Otherwise, how many seconds of their mute are left.
+  mute_seconds: u32
+}
+
+# A player's items, read-only (the answer to staff_view_items). Sent only to you.
+message staff_items = 202 server {
+  entity: u32
+  name: string<64>
+  # Every filled inventory slot.
+  inventory: list<InventorySlot, 30>
+  # Every worn item.
+  equipment: list<EquipmentSlot, 11>
+  # Every filled bank slot, from 0.
+  bank: list<BankSlot, 400>
+}
+
+# What came of a staff action you asked for. Sent only to you.
+message staff_result = 203 server {
+  action: StaffAction
+  outcome: StaffOutcome
+  # The player it was about.
+  name: string<64>
+  # For mute: how long.
+  length: MuteLength
+}
+
+# You've been muted or unmuted, or you're still muted. Sent only to you. While muted your chat lines
+# reach nobody.
+message mute_state = 204 server {
+  note: MuteNote
+  # Muted until a staff member lifts it.
+  permanent: bool
+  # Otherwise, how many seconds of the mute are left (0 for unmuted).
+  seconds: u32
 }

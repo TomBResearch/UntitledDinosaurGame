@@ -3,6 +3,7 @@ package region
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/navmesh"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
@@ -237,15 +238,16 @@ func TestChatFilterMasks(t *testing.T) {
 func TestMutedPlayerOnlyGetsANotice(t *testing.T) {
 	h := newHarness(t)
 	cs := h.joinAll("Ugg", "Grok")
-	h.entity(1).muted = true
+	h.r.setMute(h.entity(1), false, time.Hour)
 	h.say(1, "let me speak")
 	h.r.Step()
 	msgs := cs[0].take()
 	if len(msgs) != 1 {
 		t.Fatalf("the muted player got %v, want just the notice", msgs)
 	}
-	if n, ok := msgs[0].(*proto.SystemMessage); !ok || n.Key != proto.SystemKeyChatMuted {
-		t.Fatalf("got %v, want system_message(chat_muted)", msgs[0])
+	// How long is left, rounded up to the second.
+	if n, ok := msgs[0].(*proto.MuteState); !ok || *n != (proto.MuteState{Note: proto.MuteNoteStillMuted, Seconds: 3600}) {
+		t.Fatalf("got %v, want mute_state(still_muted, 3600 s)", msgs[0])
 	}
 	if msgs := cs[1].take(); len(msgs) != 0 {
 		t.Fatalf("another player got %v", msgs)
@@ -258,7 +260,7 @@ func TestMutedPlayerOnlyGetsANotice(t *testing.T) {
 		h.say(1, "spam")
 	}
 	h.r.Step()
-	if got := all[*proto.SystemMessage](cs[0].take()); len(got) != 2 {
+	if got := all[*proto.MuteState](cs[0].take()); len(got) != 2 {
 		t.Fatalf("got %d notices for 5 lines with 2 tokens left, want 2", len(got))
 	}
 	// Grok can still talk.

@@ -24,6 +24,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/platform"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/region"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ticket"
 )
 
@@ -43,6 +44,13 @@ type Config struct {
 	// DevTickets accepts "dev:<name>" tickets (development only; see networking.md "Dev tickets").
 	// Dev players are never saved.
 	DevTickets bool
+	// DevRoles lets a dev ticket name a role, "dev:<name>#moderator", to try staff tools on a dev
+	// world (cmd/world turns it on only with -dev-commands and no join tickets: never in production).
+	// Off, a dev ticket's role is ignored and every dev player is normal.
+	DevRoles bool
+	// Staff is the staff desk, which keeps mutes: a ticket player's mute is loaded with their
+	// character. Nil: no mutes are loaded.
+	Staff *staff.Desk
 	// Saver loads and saves characters and keeps their online leases (persist.Saver, on the world's
 	// database). Real join tickets need it: without one they're refused, since the world couldn't
 	// keep one character per account online.
@@ -295,10 +303,22 @@ func (s *Server) untrack(characterID string, sess *session) {
 // "dev:<name>", accepted only with DevTickets on.
 func (s *Server) checkTicket(t string) (joiner, bool) {
 	if name, ok := strings.CutPrefix(t, "dev:"); ok {
+		name, roleName, withRole := strings.Cut(name, "#")
 		if !s.cfg.DevTickets || !names.WellFormed(name) {
 			return joiner{}, false
 		}
-		return joiner{name: name, role: proto.RoleNormal}, true
+		role := platform.Role(roleName)
+		switch {
+		case !withRole:
+			role = platform.RoleNormal
+		case !role.Valid():
+			return joiner{}, false
+		case !s.cfg.DevRoles:
+			s.log.Warn("dev ticket's role ignored: dev roles need -dev-commands on a world without join tickets",
+				"name", name, "role", roleName)
+			role = platform.RoleNormal
+		}
+		return joiner{name: name, role: proto.Role(role.Rank())}, true
 	}
 	if s.tickets == nil || s.cfg.Saver == nil {
 		return joiner{}, false

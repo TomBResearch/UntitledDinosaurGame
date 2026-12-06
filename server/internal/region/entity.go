@@ -59,7 +59,7 @@ type entity struct {
 	pendingMove                           bool
 	moveTarget                            navmesh.Vec3
 	moveTokens, chatTokens, invalidTokens bucket
-	itemTokens                            bucket
+	itemTokens, staffTokens               bucket
 	// items are the player's inventory and equipment: only the item module changes them. worn is
 	// the ids of what they're wearing, in slot order, as entity_enter and worn_changed send it.
 	items item.Holder
@@ -91,8 +91,11 @@ type entity struct {
 	premium     bool
 	questWatch  questWatch
 	questItems  uint64
-	// muted players' chat is dropped, and only they are told. Always false until staff tools (M7).
-	muted bool
+	// A muted player's chat is dropped, and only they are told (staff.go): muted for good, or until
+	// muteEnds (a tick). account is their platform account ("" for dev players), for staff actions.
+	mutePermanent bool
+	muteEnds      uint32
+	account       string
 
 	// Saving (empty character: a dev player, never saved). savedPos and savedHP are what the
 	// database has, so an unchanged player isn't saved again.

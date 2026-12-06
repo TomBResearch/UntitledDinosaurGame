@@ -479,6 +479,59 @@ func samples() -> Array[Sample]:
 	q_why.level = 5
 	q_why.need = "test_den"
 
+	var s_open := Proto.StaffOpen.new()
+	s_open.entity = 1048577
+	var s_mute := Proto.StaffMute.new()
+	s_mute.entity = 7
+	s_mute.length = Proto.MuteLength.WEEK
+	var s_unmute := Proto.StaffMute.new()
+	s_unmute.entity = 7
+	var s_kick := Proto.StaffKick.new()
+	s_kick.entity = 7
+	var s_teleport := Proto.StaffTeleport.new()
+	s_teleport.entity = 70000
+	var s_view := Proto.StaffViewItems.new()
+	s_view.entity = 8
+	var own_role := Proto.OwnRole.new()
+	own_role.role = Proto.Role.MODERATOR
+	var s_panel := Proto.StaffPanel.new()
+	s_panel.entity = 7
+	s_panel.name = "Grok"
+	s_panel.role = Proto.Role.PREMIUM
+	s_panel.muted = true
+	s_panel.mute_seconds = 604800
+	var s_items := Proto.StaffItems.new()
+	s_items.entity = 7
+	s_items.name = "Grok"
+	var s_inv := Proto.InventorySlot.new()
+	s_inv.slot = 29
+	s_inv.item_id = "shells"
+	s_inv.qty = 500
+	s_items.inventory = [s_inv]
+	var s_eq := Proto.EquipmentSlot.new()
+	s_eq.slot = Proto.EquipSlot.MAIN_HAND
+	s_eq.item_id = "flint_axe"
+	s_eq.qty = 1
+	s_items.equipment = [s_eq]
+	var s_bank := Proto.BankSlot.new()
+	s_bank.slot = 399
+	s_bank.item_id = "bones"
+	s_bank.qty = 4000000000
+	s_items.bank = [s_bank]
+	var s_result := Proto.StaffResult.new()
+	s_result.action = Proto.StaffAction.MUTE
+	s_result.outcome = Proto.StaffOutcome.RANK
+	s_result.name = "Grok"
+	s_result.length = Proto.MuteLength.PERMANENT
+	var s_still := Proto.MuteState.new()
+	s_still.note = Proto.MuteNote.STILL_MUTED
+	s_still.permanent = true
+	var s_muted := Proto.MuteState.new()
+	s_muted.note = Proto.MuteNote.MUTED
+	s_muted.seconds = 3600
+	var s_kicked := Proto.Kick.new()
+	s_kicked.reason = Proto.KickReason.KICKED
+
 	var f_stopped := Proto.PathStopped.new()
 	f_stopped.entity = 7
 	f_stopped.tick = 1300
@@ -492,6 +545,8 @@ func samples() -> Array[Sample]:
 	f_chat.text = "bye"
 
 	return [
+		Sample.new("staff_intents", [s_open, s_mute, s_unmute, s_kick, s_teleport, s_view]),
+		Sample.new("staff_events", [own_role, s_panel, s_items, s_result, s_still, s_muted, s_kicked]),
 		Sample.new("hello", [hello]),
 		Sample.new("ping", [ping]),
 		Sample.new("ping_max", [ping_max]),

@@ -38,6 +38,10 @@ func test_demo_can_be_turned_off() -> void:
 
 func test_dev_ticket() -> void:
 	assert_eq(LaunchOptions.dev_ticket("Grug"), "dev:Grug")
+	assert_eq(LaunchOptions.dev_ticket("Grug", "moderator"), "dev:Grug#moderator", "a dev world with dev roles honours it")
+	assert_eq(LaunchOptions.parse_query("?name=Grug&role=moderator").dev_role, "moderator")
+	assert_eq(LaunchOptions.parse_args(["--name=Grug", "--role=admin"]).dev_role, "admin")
+	assert_eq(LaunchOptions.parse_query("?name=Grug").dev_role, "")
 
 
 func test_server_given_is_marked() -> void:

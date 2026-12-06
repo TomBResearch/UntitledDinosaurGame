@@ -61,6 +61,9 @@ func startWorld(t *testing.T, tweak func(*Config)) *testWorld {
 	if cfg.Saver != nil {
 		rcfg.Saver = cfg.Saver
 	}
+	if cfg.Staff != nil {
+		rcfg.Staff = cfg.Staff
+	}
 	reg, err := region.New(rf, rcfg)
 	if err != nil {
 		t.Fatal(err)
