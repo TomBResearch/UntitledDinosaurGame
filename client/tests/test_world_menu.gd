@@ -17,12 +17,14 @@ const MORE_BONES := 11
 class FakeNet:
 	extends NetClient
 	var sent: Array[String] = []
+	var moves: Array[Vector3i] = []
 
 	func connect_to_world(_url: String, _ticket: String) -> Error:
 		return OK
 
-	func send_move_to(_position_cm: Vector3i) -> void:
+	func send_move_to(position_cm: Vector3i) -> void:
 		sent.append("move_to")
+		moves.append(position_cm)
 
 	func send_attack(entity: int) -> void:
 		sent.append("attack %d" % entity)
@@ -243,3 +245,91 @@ func test_a_right_click_after_use_only_cancels_it() -> void:
 	g._unhandled_input(_right_click(g.get_viewport().get_visible_rect().size / 2.0))
 	assert_eq(g.use_item, "")
 	assert_false(g.world_menu.visible, "no menu")
+
+
+func test_walk_here_goes_where_the_mouse_was_at_the_right_click() -> void:
+	var made := _game()
+	var g: GameScreen = made[0]
+	var net: FakeNet = made[1]
+	await wait_physics_frames(3)
+	var centre := g.get_viewport().get_visible_rect().size / 2.0
+	var at_click := g.pick(centre)
+	assert_not_null(at_click)
+	if at_click == null:
+		return
+	# The same move a left click there sends.
+	g.left_click(at_click)
+	assert_eq(net.moves.size(), 1)
+	g._unhandled_input(_right_click(centre))
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Cancel"]))
+	# The view turns (and the mouse moves) before Walk here is picked.
+	var rig: OrbitCamera = g.get_node("CameraRig")
+	rig.orbit(Vector2(300.0, 0.0))
+	await wait_physics_frames(3)
+	var motion := InputEventMouseMotion.new()
+	motion.position = centre + Vector2(120.0, 80.0)
+	g._input(motion)
+	var now := g.pick(centre)
+	assert_true(now != null and not now.point.is_equal_approx(at_click.point), "the middle of the screen is somewhere else now")
+	g.world_menu.id_pressed.emit(0)
+	assert_eq(net.moves.size(), 2)
+	if net.moves.size() == 2:
+		assert_eq(net.moves[1], net.moves[0], "the point under the mouse at the right click, as a left click there")
+	g.world_menu.hide()
+
+
+func test_nothing_under_the_mouse_still_opens_walk_here_and_cancel() -> void:
+	var made := _game()
+	var g: GameScreen = made[0]
+	var net: FakeNet = made[1]
+	await get_tree().process_frame
+	# The ray hit nothing at all (the sky): the menu still opens.
+	g.open_world_menu([] as Array[GameScreen.Picked], Vector2(50, 50))
+	assert_true(g.world_menu.visible)
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Cancel"]))
+	g.world_menu.id_pressed.emit(0)
+	assert_eq(net.sent.size(), 0, "Walk here does what a left click there would: nothing")
+	g.world_menu.hide()
+	await get_tree().process_frame
+	g.open_world_menu([] as Array[GameScreen.Picked], Vector2(50, 50))
+	g.world_menu.id_pressed.emit(1)
+	assert_eq(net.sent.size(), 0, "Cancel does nothing")
+	g.world_menu.hide()
+
+
+func test_every_right_click_menu_ends_with_cancel() -> void:
+	var g: GameScreen = _game()[0]
+	var ground := GameScreen.Picked.new()
+	var empty: Array[WorldMenu.Entry] = g.world_menu_entries([] as Array[GameScreen.Picked])
+	var plain: Array[WorldMenu.Entry] = g.world_menu_entries([ground] as Array[GameScreen.Picked])
+	assert_eq(empty[empty.size() - 1].label, "Cancel")
+	assert_eq(plain[plain.size() - 1].label, "Cancel")
+	var inv: InventoryPanel = g.get_node("Hud/Items/InventoryPanel")
+	var worn: EquipmentPanel = g.get_node("Hud/Items/EquipmentPanel")
+	var bank: BankPanel = g.get_node("Hud/BankPanel")
+	for labels: PackedStringArray in [inv.menu_labels(0, "bones"), worn.menu_labels(0, "bone_club"), bank.menu_labels(0, "bones")]:
+		assert_eq(labels[labels.size() - 1], "Cancel", str(labels))
+
+
+func test_a_right_click_on_the_sky_opens_the_menu_too() -> void:
+	var made := _game()
+	var g: GameScreen = made[0]
+	var net: FakeNet = made[1]
+	var rig: OrbitCamera = g.get_node("CameraRig")
+	rig.pitch = deg_to_rad(OrbitCamera.MIN_PITCH_DEG)
+	await wait_physics_frames(3)
+	var top := Vector2(g.get_viewport().get_visible_rect().size.x / 2.0, 1.0)
+	assert_null(g.pick(top), "at the lowest pitch the top of the screen is sky")
+	g._unhandled_input(_right_click(top))
+	assert_true(g.world_menu.visible)
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Cancel"]))
+	g.world_menu.id_pressed.emit(0)
+	assert_eq(net.sent.size(), 0, "as a left click on the sky: nothing")
+	g.world_menu.hide()
+	await get_tree().process_frame
+	var left := InputEventMouseButton.new()
+	left.button_index = MOUSE_BUTTON_LEFT
+	left.pressed = true
+	left.position = top
+	g._unhandled_input(left)
+	assert_eq(net.sent.size(), 0, "a left click there sends nothing either")

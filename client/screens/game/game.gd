@@ -78,6 +78,8 @@ class Picked:
 	var station_kind: int = -1
 	var station: int = -1
 	var bank: int = -1
+	## The ray hit nothing at all (the sky): there's no point, and a left click there does nothing.
+	var nothing := false
 
 var options: LaunchOptions = null
 var net: NetClient = null
@@ -623,7 +625,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			dash_towards(p.point)
 		get_viewport().set_input_as_handled()
 		return
-	if p == null:
+	if p == null and (button.button_index == MOUSE_BUTTON_LEFT or use_item != ""):
 		cancel_use()
 		return
 	if button.button_index == MOUSE_BUTTON_LEFT:
@@ -937,18 +939,20 @@ func world_menu_entries(picks: Array[Picked]) -> Array[WorldMenu.Entry]:
 		var examine_text := examine_label(p)
 		if action != "" or examine_text != "":
 			things.append(WorldMenu.Thing.new(action, examine_text, p))
-	var walk: Picked = null
-	if not picks.is_empty():
-		walk = Picked.new()
+	# Walk here goes where the ray stopped at the moment of the right click, not wherever the mouse
+	# is when it's picked. With nothing under the mouse it's still there, and does what a left click
+	# there would: nothing.
+	var walk := Picked.new()
+	if picks.is_empty():
+		walk.nothing = true
+	else:
 		walk.point = picks[picks.size() - 1].point
 	return WorldMenu.arrange(things, walk)
 
 
-## Opens the right-click menu at a screen point for what pick_all found there (nothing if it found
-## nothing).
+## Opens the right-click menu at a screen point for what pick_all found there. With nothing there
+## (plain ground, or even the sky) it still opens, with Walk here and Cancel.
 func open_world_menu(picks: Array[Picked], at: Vector2) -> void:
-	if picks.is_empty():
-		return
 	world_menu.show_entries(world_menu_entries(picks), at)
 
 
@@ -961,7 +965,8 @@ func choose_world_entry(e: WorldMenu.Entry) -> void:
 		WorldMenu.Kind.ACTION:
 			act_on(p)
 		WorldMenu.Kind.WALK:
-			click_ground(p.point)
+			if not p.nothing:
+				click_ground(p.point)
 		WorldMenu.Kind.EXAMINE:
 			examine(p)
 
