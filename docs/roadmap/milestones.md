@@ -124,6 +124,38 @@ Wave 1 builds the three engines in parallel; wave 2 puts the content on them onc
 
 Art and audio pass for the starting region, performance budgets met, staff tools (mute, kick, teleport) with rank tests, reports with chat context, a nightly 300-bot load test, and a backup routine.
 
+Planned with the owner on 2026-12-06 ([open-questions.md](../open-questions.md#answered)):
+- **Art:** the greybox is dressed as the starting valley, keeping its layout and everything placed in it. Models are made by us in Blender, with no downloaded packs.
+- **Sound:** synthesised by our own script. There's no music yet.
+- **Staff tools:** a right-click "Staff menu Player123" option, for staff only, opens a small popup with every staff action. Mutes last 1 hour, 24 hours, 7 days or for good, and can be lifted.
+- **Reports:** made from a right-click "Report Player123" option or by clicking a name in the chat box.
+- **Backups:** for now, a script the owner runs on the Mac. Automated off-site backups wait until there are real users (P3).
+
+Wave 1 starts four tasks in parallel. Wave 2 builds on the art pipeline and the world's service API client once they're merged, and wave 3 measures the finished valley.
+- **Protocol numbers:** staff tools client 80–84 and server 200–204; reports client 85–86 and server 205–206.
+- **Migration:** staff tools' is 0011.
+- **Blender:** there's one live Blender for the Blender MCP, so art tasks build their models from Python scripts in `assets-src/` run by headless Blender (`blender -b --python`). Only one session at a time uses the live Blender to look at its work.
+
+| Task | Done when |
+|---|---|
+| Art pipeline and the caveman **(wave 1)** | The look and the pipeline are set, in a new `docs/design/art.md`, with the pipeline itself in [content-pipeline.md](../architecture/content-pipeline.md):<ul><li>Low-poly and flat-shaded, with one shared palette texture.</li><li>Models are built by scripts in `assets-src/`, run by headless Blender, and exported as `.glb` to `client/assets/`. Git LFS is used only for any `.blend` sources.</li></ul>The caveman is made and replaces the capsule:<ul><li>Every appearance option from character creation: body type, skin tone, hair style, hair colour and beard.</li><li>Animations: idle, walk, run, attack for each weapon style, hit, die, gather (chop, mine, dig, fish) and cast.</li><li>Attach points for held and worn gear.</li><li>Within the 3k-triangle budget.</li></ul>Grug and Krag use it with their own looks. |
+| Staff tools **(wave 1)** | Staff tools, as listed in [security.md](../architecture/security.md#staff-actions-from-m7):<ul><li>The world servers get the service key and look up the actor's fresh role (cached at most 30 s).</li><li>Right-clicking a player shows **"Staff menu Player123"** to moderators and up only.</li><li>It opens a popup to Mute (1 hour, 24 hours, 7 days or permanent, or Unmute), Kick, Teleport to them, and view their items (inventory, equipment and bank, read-only).</li><li>Strict rank: nobody acts on an equal or higher rank.</li><li>Mutes are kept on the account in this game. A muted player is told how long the mute lasts.</li><li>Every attempt, allowed or refused, is audited in the database (migration 0011).</li><li>Rule 8: a test for each action proves every lower rank and an equal rank are refused.</li></ul> |
+| 300-bot load test **(wave 1)** | A nightly test in `tools/slow-tests.sh`: 300 bots walk, chat, fight and gather on `test_greybox`. It fails if the p99 tick goes over 10 ms (a fifth of the 50 ms tick) or a player's download goes over the [bandwidth budget](../architecture/networking.md#bandwidth-budget). The results are kept with the nightly run. |
+| Backup script **(wave 1)** | `tools/backup.sh`, run by hand on the owner's Mac:<ul><li>It dumps the live database over SSH (`pg_dump` in the Postgres container) into a folder on the Mac, and deletes dumps older than 30 days.</li><li>`--check` restores the newest dump into a throwaway local Postgres and counts the characters.</li></ul>A restore guide is in [deploy.md](../operations/deploy.md). Nothing scheduled, and no cloud account. |
+| Dinosaurs **(wave 2, after the pipeline)** | The small raptor, the Protoceratops and the Raptor matriarch are modelled in Blender and replace their placeholders, within budget (about 2k triangles, and 8k for the matriarch). Each has idle, walk, run, attack, hit and die. The matriarch also has her pounce, tail sweep and call. |
+| The starting valley **(wave 2, after the pipeline)** | The greybox is dressed as the starting valley, keeping its layout and placed content (rule 4; re-exported, never hand-edited):<ul><li>Terrain colour and paths, a tree for each wood tier, a rock for each rock tier, and the river.</li><li>Grug's cave, the matriarch's plateau and lair, and the spawn camp.</li><li>The stations, the Stash Cave, and the fishing, herb and digging spots.</li></ul>Within the rendering budgets. |
+| Gear and items **(wave 2, after the pipeline)** | Held weapons (each weapon style and the slingshot and staff tiers), worn armour, capes and necklaces on the caveman, and models for items on the ground. All are made in Blender to the shared palette. |
+| Reports **(wave 2, after staff tools)** | Players can report someone two ways: right-click "Report Player123", or click a name in the chat box.<ul><li>Both open a popup with the platform's reasons (cheating, harassment, offensive name, inappropriate chat, other) and optional details.</li><li>The world server sends it to `POST /service/reports` with the world, the reporter and up to 50 chat lines that player was sent.</li><li>Limited to 10 an hour, like the platform. You can't report yourself.</li><li>Staff read reports through the platform's admin tools.</li></ul> |
+| Sound **(wave 2)** | A synthesiser script in `tools/` makes every sound from recipes in `assets-src/audio/`, so the sounds are ours and can be rebuilt.<ul><li>Sounds: footsteps, hits and misses, death, chopping, mining, digging, fishing splashes, eating, the level-up jingle, UI clicks, and an ambient valley loop.</li><li>The client plays them for what the server sends, positioned in 3D within range.</li><li>A volume slider and mute are saved in the browser.</li><li>No music.</li></ul> |
+| Performance pass **(wave 3)** | The finished valley meets the [rendering budgets](../architecture/client.md#rendering-budgets-desktop-browser-first-target) in a web build: 60 fps on an M1 Mac in Chrome with 100 characters on screen, simpler models beyond 30 m, under 400 draw calls and 400k triangles, and under 25 MB before the login screen. The measurements are recorded in [client.md](../architecture/client.md). |
+
+**Acceptance:** On the live site:
+- A tester logs in to the dressed starting valley, with real models and sound, and plays through the M2–M6 content.
+- A moderator mutes, kicks, teleports to and views the items of a normal player from the Staff menu, while a normal player doesn't see it and the server refuses them.
+- Reports from the right-click menu and from the chat box reach the platform with chat lines.
+- The nightly 300-bot test passes.
+- `tools/backup.sh` saves a dump to the Mac that restores.
+
 ## Later (not scheduled)
 
 Trading, the marketplace, PvP minigames, premium expansions, the website's Premium purchase, splitting regions across processes, Steam and desktop clients, hiscores, clans, mobile browser support (if chosen).
