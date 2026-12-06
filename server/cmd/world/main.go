@@ -8,6 +8,11 @@
 // are saved, so tickets also need DATABASE_URL: Postgres, as the udg_world role (ADR 0017). Dev
 // players are never saved and need no database.
 //
+// Staff actions (mute, kick, teleport, view items) check the actor's fresh role with the account
+// platform's service API (-platform, with DINOSAUR_SERVICE_KEY), and keep mutes and their audit in
+// the database (or, without one, in memory and the log). -dev-commands on a world without join
+// tickets also lets a dev ticket name a role, "dev:Mod#moderator", to try them locally.
+//
 // SIGTERM (or Ctrl-C) shuts it down cleanly: no new connections; if anyone is playing, a warning and
 // -shutdown-warning (60 s) of play; then every player is sent kick(shutdown), saved and their lease
 // released, and the regions stop. A second signal skips what's left of the warning.
@@ -34,7 +39,10 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/content"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist/pgpersist"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/platform"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/region"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff/pgstaff"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ticket"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/world"
 )
@@ -54,6 +62,8 @@ func run() error {
 	devTickets := flag.Bool("dev-tickets", false, `accept "dev:<name>" join tickets (development only)`)
 	devCommands := flag.Bool("dev-commands", false, `let dev players use "::" chat commands such as "::xp lumberjacking 500" (development only; never saved characters)`)
 	premiumOnly := flag.Bool("premium-only", false, "only accounts with Premium (and staff) may join")
+	platformURL := flag.String("platform", "https://accounts.untitledgames.co.uk",
+		"the account platform, whose service API gives staff's fresh roles (with DINOSAUR_SERVICE_KEY)")
 	origins := flag.String("origins", "localhost:*,127.0.0.1:*",
 		"comma-separated browser origins allowed to connect besides the server's own host")
 	shutdownWarning := flag.Duration("shutdown-warning", 60*time.Second,
@@ -74,6 +84,8 @@ func run() error {
 	wcfg.Items = data.Items
 	var saver *persist.Saver
 	var stopSaver func()
+	var staffStore staff.Store = staff.NewMemStore()
+	worldNum := 0
 	if dbURL := os.Getenv("DATABASE_URL"); dbURL != "" {
 		var pool *pgxpool.Pool
 		saver, pool, err = openSaver(dbURL, *worldID, log)
@@ -82,6 +94,8 @@ func run() error {
 		}
 		defer pool.Close()
 		wcfg.Saver = saver
+		staffStore = pgstaff.New(pool)
+		worldNum, _ = strconv.Atoi(*worldID) // openSaver checked it
 	}
 
 	cfg := region.ConfigFor(data)
@@ -90,6 +104,23 @@ func run() error {
 		cfg.RareDrops = saver
 	}
 	cfg.DevCommands = *devCommands
+
+	// Staff actions (staff.Desk): fresh roles from the platform, mutes and the audit in the database.
+	// Dev roles only on a dev world: -dev-commands, and no join tickets (so never in production).
+	devRoles := *devCommands && *devTickets && os.Getenv("WORLD_TICKET_KEY") == ""
+	var accounts platform.AccountSource
+	if key := os.Getenv("DINOSAUR_SERVICE_KEY"); key != "" {
+		accounts = platform.NewAccounts(*platformURL, key)
+	} else if os.Getenv("WORLD_TICKET_KEY") != "" {
+		log.Warn("DINOSAUR_SERVICE_KEY is not set: staff can't be checked, so every staff action is refused")
+	}
+	desk := staff.NewDesk(staff.DeskConfig{Accounts: accounts, Store: staffStore, World: worldNum, DevRoles: devRoles, Log: log})
+	cfg.Staff = desk
+	wcfg.Staff = desk
+	wcfg.DevRoles = devRoles
+	if devRoles {
+		log.Warn("DEV ROLES ARE ON: a dev ticket can name a role (\"dev:Mod#moderator\") and use staff tools. Development only.")
+	}
 	var regions []*region.Region
 	var spawn *region.Region
 	for _, rf := range data.Regions {
@@ -142,6 +173,7 @@ func run() error {
 	for _, r := range regions {
 		ticking.Go(func() { r.Run(regionCtx, interval) })
 	}
+	ticking.Go(func() { desk.Run(regionCtx) })
 	srv := world.New(wcfg, regions, spawn, regionCtx.Done(), log)
 	if saver != nil {
 		// The saver writes saves and renews leases until the shutdown has queued the last saves.

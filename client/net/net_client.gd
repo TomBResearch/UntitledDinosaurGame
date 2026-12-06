@@ -121,6 +121,16 @@ signal quest_changed(msg: Proto.QuestChanged)
 signal quest_completed(msg: Proto.QuestComplete)
 ## Using an item on something did nothing (quest_message).
 signal quest_message(msg: Proto.QuestMessage)
+## Your role on the account platform (own_role, on joining): staff options show for moderators and up.
+signal own_role(role: Proto.Role)
+## The staff menu for a player you asked about (staff_panel).
+signal staff_panel(msg: Proto.StaffPanel)
+## A player's items, read-only, for staff (staff_items).
+signal staff_items(msg: Proto.StaffItems)
+## What came of a staff action you asked for (staff_result).
+signal staff_result(msg: Proto.StaffResult)
+## You've been muted or unmuted, or you're still muted (mute_state).
+signal mute_state(msg: Proto.MuteState)
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
 signal disconnected(detail: String, was_kicked: bool)
@@ -335,6 +345,42 @@ func send_dialogue_reply(step: int, option: int, close: bool = false) -> void:
 	m.step = step
 	m.option = option
 	m.close = close
+	_send(m)
+
+
+## Staff only (the server checks your role on every one): open the staff menu for a player in view.
+func send_staff_open(entity: int) -> void:
+	var m := Proto.StaffOpen.new()
+	m.entity = entity
+	_send(m)
+
+
+## Staff only: mute a player for length, or lift their mute (Proto.MuteLength.UNMUTE).
+func send_staff_mute(entity: int, length: Proto.MuteLength) -> void:
+	var m := Proto.StaffMute.new()
+	m.entity = entity
+	m.length = length
+	_send(m)
+
+
+## Staff only: disconnect a player.
+func send_staff_kick(entity: int) -> void:
+	var m := Proto.StaffKick.new()
+	m.entity = entity
+	_send(m)
+
+
+## Staff only: teleport to where a player stands.
+func send_staff_teleport(entity: int) -> void:
+	var m := Proto.StaffTeleport.new()
+	m.entity = entity
+	_send(m)
+
+
+## Staff only: see a player's inventory, equipment and bank.
+func send_staff_view_items(entity: int) -> void:
+	var m := Proto.StaffViewItems.new()
+	m.entity = entity
 	_send(m)
 
 
@@ -555,6 +601,16 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			quest_completed.emit(m as Proto.QuestComplete)
 		Proto.MSG_QUEST_MESSAGE:
 			quest_message.emit(m as Proto.QuestMessage)
+		Proto.MSG_OWN_ROLE:
+			own_role.emit((m as Proto.OwnRole).role)
+		Proto.MSG_STAFF_PANEL:
+			staff_panel.emit(m as Proto.StaffPanel)
+		Proto.MSG_STAFF_ITEMS:
+			staff_items.emit(m as Proto.StaffItems)
+		Proto.MSG_STAFF_RESULT:
+			staff_result.emit(m as Proto.StaffResult)
+		Proto.MSG_MUTE_STATE:
+			mute_state.emit(m as Proto.MuteState)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

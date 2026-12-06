@@ -21,6 +21,9 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist/persisttest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist/pgpersist"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/platform"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff/pgstaff"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/migrations"
 )
 
@@ -294,6 +297,11 @@ func TestTheWorldRoleIsRestricted(t *testing.T) {
 		"DELETE FROM character_quests",
 		"UPDATE character_quests SET quest_id = 'other'",
 		"UPDATE character_quests SET character_id = gen_random_uuid()",
+		"SELECT * FROM staff_actions",
+		"UPDATE staff_actions SET result = 'done'",
+		"DELETE FROM staff_actions",
+		"INSERT INTO staff_actions (id, at, world_id, actor_name, action, result) OVERRIDING SYSTEM VALUE " +
+			"VALUES (1, now(), 1, 'X', 'kick', 'done')",
 	}
 	for _, q := range refused {
 		_, err := db.world.Exec(ctx, q)
@@ -383,5 +391,85 @@ func TestSavedStartersAreRenamedThroughPostgres(t *testing.T) {
 		if err := json.Unmarshal(raw, &saved); err != nil || saved.IDs != c.Items.RenameVersion() {
 			t.Fatalf("saved %s at rename version %d, want %d (%v)", raw, saved.IDs, c.Items.RenameVersion(), err)
 		}
+	}
+}
+
+// The staff store through Postgres as udg_world: mutes are set, replaced, read back with their end
+// and lifted; every decision adds an audit row; a mute and its audit row go in together or not at
+// all; and deleting the account deletes its mute but keeps the audit.
+func TestStaffStoreThroughPostgres(t *testing.T) {
+	db := testDBs(t)
+	ctx := context.Background()
+	h := hooks(db)
+	mod, user := h.NewAccount(t), h.NewAccount(t)
+	h.AddCharacter(t, user)
+	st := pgstaff.New(db.world)
+	now := persisttest.T0.Add(time.Hour)
+	entry := func(a staff.Action, length, result string) staff.Entry {
+		return staff.Entry{At: now, World: 1, ActorAccount: mod, ActorName: "Mod", ActorRole: platform.RoleModerator,
+			Action: a, MuteLength: length, TargetAccount: user, TargetName: "Grok", TargetRole: platform.RoleNormal, Result: result}
+	}
+	if m, err := st.Mute(ctx, user, now); err != nil || m.Active(now) {
+		t.Fatalf("a fresh account is muted: %+v %v", m, err)
+	}
+	ends := now.Add(24 * time.Hour)
+	if err := st.Record(ctx, entry(staff.Mute, "24h", "done"), &staff.MuteChange{Account: user, Ends: &ends, By: mod, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := st.Mute(ctx, user, now); err != nil || m.Permanent || !m.Ends.Equal(ends) {
+		t.Fatalf("24h mute read back as %+v %v", m, err)
+	}
+	if m, _ := st.Mute(ctx, user, ends); m.Active(ends) {
+		t.Fatal("still muted when it ended")
+	}
+	if err := st.Record(ctx, entry(staff.Mute, "permanent", "done"), &staff.MuteChange{Account: user, By: mod, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := st.Mute(ctx, user, now.Add(1000*time.Hour)); !m.Permanent {
+		t.Fatalf("permanent mute read back as %+v", m)
+	}
+	if err := st.Record(ctx, entry(staff.Unmute, "", "done"), &staff.MuteChange{Account: user, Lift: true, By: mod, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := st.Mute(ctx, user, now); m.Active(now) {
+		t.Fatalf("still muted after unmute: %+v", m)
+	}
+	// A refusal by a dev player (no account, no target found) is audited too.
+	if err := st.Record(ctx, staff.Entry{At: now, World: 1, ActorName: "Dev", ActorRole: platform.RoleNormal, Action: staff.Kick,
+		Result: "not_staff"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// An audit row that can't be written (no world 99) takes the mute with it.
+	bad := entry(staff.Mute, "1h", "done")
+	bad.World = 99
+	soon := now.Add(time.Hour)
+	if err := st.Record(ctx, bad, &staff.MuteChange{Account: user, Ends: &soon, By: mod, At: now}); err == nil {
+		t.Fatal("an audit row for world 99 was written")
+	}
+	if m, _ := st.Mute(ctx, user, now); m.Active(now) {
+		t.Fatal("the mute was saved without its audit row")
+	}
+
+	var rows int
+	var lastResult string
+	var lastActor *string
+	if err := db.admin.QueryRow(ctx, `SELECT count(*), (array_agg(result ORDER BY id DESC))[1],
+		(array_agg(actor_account::text ORDER BY id DESC))[1] FROM staff_actions`).Scan(&rows, &lastResult, &lastActor); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 4 || lastResult != "not_staff" || lastActor != nil {
+		t.Fatalf("%d audit rows, last %q by %v", rows, lastResult, lastActor)
+	}
+
+	// Deleting the account deletes its mute, and keeps the audit.
+	if err := st.Record(ctx, entry(staff.Mute, "permanent", "done"), &staff.MuteChange{Account: user, By: mod, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	h.DeleteAccount(t, user)
+	if m, _ := st.Mute(ctx, user, now); m.Active(now) {
+		t.Fatal("a deleted account is still muted")
+	}
+	if err := db.admin.QueryRow(ctx, `SELECT count(*) FROM staff_actions WHERE target_account = $1`, user).Scan(&rows); err != nil || rows != 4 {
+		t.Fatalf("%d audit rows about the deleted account, want 4: %v", rows, err)
 	}
 }

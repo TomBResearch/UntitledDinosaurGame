@@ -18,6 +18,8 @@ const GATHER_LEAN_RAD := 0.35
 const BAR_HEIGHT_M := 1.9
 const SPLAT_HEIGHT_M := 1.3
 ## The attack swing and the fall when they die (cosmetic).
+## The box a click on another player hits (for the right-click menu's player options).
+const CLICK_SIZE := Vector3(0.8, 1.9, 0.8)
 const SWING_S := 0.4
 const SWING_LEAN_RAD := 0.5
 const FALL_S := 0.5
@@ -67,6 +69,8 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, self_entity: bool) -> void:
 		track.add(PathPlayback.from_proto(enter.path, tick_hz))
 	else:
 		track.add(PathPlayback.stationary(enter.position, 0, tick_hz))
+	if not is_self:
+		_add_click()
 	var look := look_of(enter.look)
 	if is_node_ready():
 		_apply_label(enter.name)
@@ -76,6 +80,34 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, self_entity: bool) -> void:
 		ready.connect(_apply_label.bind(enter.name), CONNECT_ONE_SHOT)
 		ready.connect(apply_look.bind(look), CONNECT_ONE_SHOT)
 		ready.connect(apply_worn.bind(enter.worn), CONNECT_ONE_SHOT)
+
+
+## Another player's click box, on the click layer, so the right-click menu can list them (it isn't
+## yours: you never right-click yourself). A left click goes through it to the ground.
+func _add_click() -> void:
+	if has_node("Click"):
+		return
+	var click := StaticBody3D.new()
+	click.name = "Click"
+	click.collision_layer = 1 << (ResourceNodeView.CLICK_LAYER - 1)
+	click.collision_mask = 0
+	click.set_meta("entity_id", entity_id)
+	click.set_meta("player", true)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = CLICK_SIZE
+	shape.shape = box
+	shape.position.y = CLICK_SIZE.y / 2.0
+	click.add_child(shape)
+	add_child(click)
+
+
+## The player entity a physics hit is (another player's click box), or 0.
+static func entity_of(collider: Object) -> int:
+	if collider == null or not collider.has_meta("player"):
+		return 0
+	var id: int = collider.get_meta("entity_id")
+	return id
 
 
 func _apply_label(_unused: String = "") -> void:

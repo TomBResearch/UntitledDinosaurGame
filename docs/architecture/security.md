@@ -18,6 +18,7 @@ The server decides everything that matters. The client sends **intents**, and th
 | `bank_open`, `bank_withdraw`, `bank_deposit`, `bank_deposit_all` **(M2)** | Rate limit (shared with the item intents). The bank exists in the region; you walk to it, and it opens only once you're within reach. The others need it open (walking anywhere closes it, and reach is checked again), the slot really holds the item the client named, and the amount is at least 1 (more than you hold means all of it). Only the item module moves items ([world-server.md](world-server.md#the-bank)). |
 | `ground_take` **(M2)** | Rate limit (shared). The item exists and is yours (anyone else's, or something that isn't an item, is invalid); you walk to it, and take it once you're within reach, if your inventory has room. |
 | `item_use_on` **(M6)** | Rate limit (shared with the item intents). The slot really holds the item the client named, and the target is 0 (the ground where you stand) or an NPC, creature or resource node within click range (otherwise invalid); you walk to it. Only a quest's use stage for that item and target does anything, through the item module. No intent sets a quest stage: talk and bring stages move on through the server's dialogue, kill stages on kills whose drops are yours, and have and reach stages on what the server sees ([world-server.md](world-server.md#quests)). |
+| `staff_open`, `staff_mute`, `staff_kick`, `staff_teleport`, `staff_view_items` **(M7)** | Rate limit (30 a minute, burst 5, over it is invalid and not audited). Then the world's staff desk re-checks the actor's fresh role and the target's with strict rank, and audits the attempt, before anything happens ([Staff actions](#staff-actions)). |
 | `chat_say` | Rate limit (over it is invalid), cleaned of control and invisible characters, at most 120 characters (over it is invalid), not muted, then the word filter. See [world-server.md](world-server.md#local-chat). |
 
 **Rule:** if an intent is invalid, drop it, count it in a metric, and never crash or answer with details. If invalid intents keep coming (more than 50 a minute), disconnect the player and log it.
@@ -27,7 +28,7 @@ The server decides everything that matters. The client sends **intents**, and th
 | Secret | Where |
 |---|---|
 | `WORLD_TICKET_KEY` | API and worlds (`/opt/udg/.env`) |
-| `DINOSAUR_SERVICE_KEY` | API (and worlds, once staff actions need fresh roles in M7), plus the platform's `SERVICE_KEYS` |
+| `DINOSAUR_SERVICE_KEY` | API and worlds (the worlds look up staff roles with it, M7), plus the platform's `SERVICE_KEYS` |
 | `POSTGRES_PASSWORD` | `/opt/udg/.env` (the API's database user, `udg`) |
 | `WORLD_DB_PASSWORD` | `/opt/udg/.env`: the worlds' restricted database role, `udg_world` ([ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md)) |
 
@@ -44,9 +45,15 @@ The deletion hook (`DELETE /internal/players/:id`) is the only route the account
 - **Join tickets:** single use, 30 s ([backend.md](backend.md#join-tickets)).
 - **Connections per IP:** at most 10 to a world.
 
-## Staff actions (from M7)
+## Staff actions
 
-Mute, kick, teleport to a player, and view a player's items. Every action re-checks the actor's **fresh** role through the service API, with strict rank (nobody acts on an equal or higher rank), and every attempt is audited. Hiding a button in the UI is never the protection.
+Moderators, admins and the owner can mute (1 hour, 24 hours, 7 days or permanently) and unmute a player, kick them, teleport to them, and view their items (inventory, equipment and bank, read-only). Hiding a button in the UI is never the protection: the client only shows "Staff menu" to staff to keep the menu tidy, and the server checks every action.
+
+- **Fresh role, every action:** the world's staff desk (`internal/staff`) looks up the actor's role through the platform's service API (`GET /service/accounts/:id`, with `DINOSAUR_SERVICE_KEY`), cached for at most 30 s (`platform.Accounts`). The role on the join ticket is never used. A demotion, ban or promotion counts within 30 s. A missing, banned or unreadable account counts as a normal player. If the platform can't be reached, the action is refused (`unavailable`), never allowed.
+- **Strict rank:** normal 0, premium 1, moderator 2, admin 3, owner 4. The actor needs moderator or above, and the target's fresh role must rank strictly lower: nobody acts on an equal or higher rank, so moderators can't touch each other and the owner can't be acted on.
+- **Audited, or it doesn't happen:** every attempt that gets past the rate limit, allowed or refused, is a row in `staff_actions` (migration 0011): when, world, actor and target (account, name and role), action, mute length and result (`done`, `not_staff`, `rank`, `gone`, `unavailable` or `dead`). The row and the mute change are written in one transaction; if that fails the action is refused as `unavailable` and nothing changes. The worlds' role may only insert into `staff_actions`, never read, change or delete it. Audit rows outlive an account's deletion (the deletion hook removes only the mute).
+- **Mutes** are kept on the account (`account_mutes`), so they follow it to every world and every character, and hold across logins until they end.
+- **Dev worlds:** dev tickets may claim a role (`dev:Name#moderator`) only when `cmd/world` runs with `-dev-tickets -dev-commands` and without `WORLD_TICKET_KEY`, so never in production ([world-server.md](world-server.md#staff-actions)). Without dev roles a dev ticket's role is ignored.
 
 ## Required tests
 
@@ -63,6 +70,6 @@ Every security-relevant change comes with negative tests:
 - Drinking: drinking food or a herb is invalid, and a smaller tonic is refused with nothing changed (`TestDrinkingSomethingUndrinkableIsInvalid`, `TestASmallerBoostIsRefusedAndTheDoseKept` in `server/internal/region/boost_test.go`).
 - Quests: `item_use_on` with the wrong item, an empty slot, or a target that's too far, unknown or not an NPC, creature or node is invalid and changes nothing; the dialogue hooks refuse an unknown player or quest, a quest not started, and moving a stage back; dev players' quests are never saved (`TestForgedQuestMessagesAreRefused`, `TestTheHooksRefuseWhatTheyShould`, `TestDevPlayersQuestsAreNeitherLoadedNorSaved` in `server/internal/region/quests_test.go`).
 - The item invariant test: random action sequences on a holder, its bank and the ground never create or destroy items except through sources and sinks (`TestItemInvariant` and `FuzzItemInvariant` in `server/internal/item`).
-- Each staff action: every lower rank is refused.
+- Each staff action: every lower rank and an equal rank are refused, and every attempt is audited (`TestEveryStaffActionRefusesLowerAndEqualRanks`, all six actions × every actor and target role, in `server/internal/region/staff_test.go`); the role is the fresh one (`TestStaffActionsUseTheFreshRole`: demoted, banned, promoted, platform down); nothing happens unaudited (`TestNothingHappensUnaudited`, `internal/staff`); a normal player's kick sent over the wire is refused (`TestADevModeratorCanKickOverTheWire`, `internal/world`); dev roles are never on in production (`TestProductionNeverHasDevCommands`, `cmd/world`).
 - Chat: a line over the rate limit or over 120 characters is dropped and counted as invalid; a muted player's line reaches nobody; control, bidi and zero-width characters never reach other players (`server/internal/region/chat_test.go`).
 - The deletion hook: a wrong or missing service key is refused, it answers `204` for an unknown account, it's idempotent, and characters are gone afterwards (`server/internal/api/internal_test.go`, `internal/joine2e/deletion_test.go`). It can't be reached through Caddy (`routing_test.go`, and `tools/deploy.sh` from outside).

@@ -106,6 +106,16 @@ func samples() []sample {
 			&QuestChanged{Quest: QuestState{QuestID: "test_den", Stage: 1, Progress: 1000}},
 			&QuestComplete{QuestID: "test_den", QuestPoints: 3, Bank: true},
 			&QuestMessage{Note: QuestNoteNothingHappens}, &QuestMessage{Note: QuestNoteNeedsLevel, QuestID: "test_errand", Skill: "lumberjacking", Level: 5, Need: "test_den"}}},
+		{"staff_intents", []Message{&StaffOpen{Entity: 1048577}, &StaffMute{Entity: 7, Length: MuteLengthWeek},
+			&StaffMute{Entity: 7}, &StaffKick{Entity: 7}, &StaffTeleport{Entity: 70000}, &StaffViewItems{Entity: 8}}},
+		{"staff_events", []Message{&OwnRole{Role: RoleModerator},
+			&StaffPanel{Entity: 7, Name: "Grok", Role: RolePremium, Muted: true, MuteSeconds: 604800},
+			&StaffItems{Entity: 7, Name: "Grok", Inventory: []InventorySlot{{Slot: 29, ItemID: "shells", Qty: 500}},
+				Equipment: []EquipmentSlot{{Slot: EquipSlotMainHand, ItemID: "flint_axe", Qty: 1}},
+				Bank:      []BankSlot{{Slot: 399, ItemID: "bones", Qty: 4_000_000_000}}},
+			&StaffResult{Action: StaffActionMute, Outcome: StaffOutcomeRank, Name: "Grok", Length: MuteLengthPermanent},
+			&MuteState{Note: MuteNoteStillMuted, Permanent: true}, &MuteState{Note: MuteNoteMuted, Seconds: 3600},
+			&Kick{Reason: KickReasonKicked}}},
 		{"server_frame", []Message{
 			&PathStopped{Entity: 7, Tick: 1300, Position: Pos{1, 2, 3}},
 			&EntityLeave{Entity: 8},
@@ -248,7 +258,7 @@ func TestDecodeRejectsMalformedInput(t *testing.T) {
 		want error
 	}{
 		{"unknown id 0", FromClient, []byte{0, 0}, ErrUnknownMessage},
-		{"unknown id 200", FromServer, []byte{200, 0}, ErrUnknownMessage},
+		{"unknown id 250", FromServer, []byte{250, 0}, ErrUnknownMessage},
 		{"server message from a client", FromClient, encodeAll(t, []Message{&Welcome{}}), ErrWrongDirection},
 		{"client message from the server", FromServer, encodeAll(t, []Message{&MoveTo{}}), ErrWrongDirection},
 		{"id only", FromClient, []byte{byte(MsgPing)}, ErrTruncated},
@@ -334,6 +344,14 @@ func TestMaximalMessagesFitTheLimits(t *testing.T) {
 	for i := range 400 {
 		bank.Slots = append(bank.Slots, BankSlot{Slot: uint16(i), ItemID: strings.Repeat("i", 48), Qty: 1<<32 - 1})
 	}
+	// The biggest server message: a player's items for staff (staff_items), with every slot full.
+	items := &StaffItems{Entity: 1<<32 - 1, Name: strings.Repeat("n", 64), Bank: bank.Slots}
+	for i := range 30 {
+		items.Inventory = append(items.Inventory, InventorySlot{Slot: uint8(i), ItemID: strings.Repeat("i", 48), Qty: 1<<32 - 1})
+	}
+	for i := range 11 {
+		items.Equipment = append(items.Equipment, EquipmentSlot{Slot: EquipSlot(i), ItemID: strings.Repeat("i", 48), Qty: 1<<32 - 1})
+	}
 	frame := func(id MsgID) int {
 		_, body, _ := id.info()
 		return 1 + len(binary.AppendUvarint(nil, uint64(body))) + body
@@ -341,7 +359,7 @@ func TestMaximalMessagesFitTheLimits(t *testing.T) {
 	for _, c := range []struct {
 		m    Message
 		want int
-	}{{hello, MaxClientMessageSize}, {bank, MaxServerMessageSize}, {enter, frame(MsgEntityEnter)}} {
+	}{{hello, MaxClientMessageSize}, {items, MaxServerMessageSize}, {bank, frame(MsgBankOpened)}, {enter, frame(MsgEntityEnter)}} {
 		b := encodeAll(t, []Message{c.m})
 		if len(b) != c.want {
 			t.Errorf("maximal %v is %d bytes, limit says %d", c.m.MessageID(), len(b), c.want)

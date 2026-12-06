@@ -35,7 +35,8 @@ See [ADR 0002](../decisions/0002-free-movement-server-paths.md) for the movement
 | `misbehaving` | too many invalid or rate-limited messages, or over the upload limit | 1008 | show an error |
 | `idle` | no input for 15 minutes (the [idle logout](world-server.md#idle-logout)); you were saved | 1000 | say so and offer to log in again |
 | `already_online` | that character, or another on the account, is online in some world (a second login, or another world took the character) | 1008 | say so, and go back to the character list |
-| `unavailable` | the world couldn't load the character (its database didn't answer) | 1013 | say so and offer to try again |
+| `unavailable` | the world couldn't load the character or its mute (its database didn't answer) | 1013 | say so and offer to try again |
+| `kicked` **(M7)** | a staff member kicked you ([staff actions](world-server.md#staff-actions)); you were saved where you stood | 1008 | say a staff member removed you, and offer to log in again |
 
 Without a `kick`, the connection was dropped: a malformed frame (status 1002), a silent or too-slow connection (no close handshake). The client may reconnect.
 
@@ -80,6 +81,7 @@ Checked by the server per player; a message over its limit is dropped and counte
 | `move_to`, `gather`, `attack`, `use_ability` and `talk_to` | 10 a second, burst 10, shared | region, counted in ticks so tests are exact |
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
 | `item_action`, `item_move`, the bank intents, `ground_take`, `set_stance`, `set_auto_retaliate` and `dialogue_reply` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
+| The staff intents (`staff_open`, `staff_mute`, `staff_kick`, `staff_teleport`, `staff_view_items`) **(M7)** | 30 a minute, burst 5, shared; over it isn't audited | region ([world-server.md](world-server.md#staff-actions)) |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
 | Upload | 4 KB/s, burst 16 KB; over it disconnects | session |
 | `move_to` further than 150 m from you | invalid | region |
@@ -135,6 +137,9 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `chat_say` **(M0)** | text (up to 120 characters, counted in code points after cleaning) | 1/s, burst 3 |
 | `talk_to` **(M6)** | an NPC's entity id. The server walks you up to it and starts the conversation with `dialogue` ([world-server.md](world-server.md#npcs-and-dialogue)). | 10/s with `move_to` |
 | `dialogue_reply` **(M6)** | the step of the line you're answering, an option (0 to continue a line with no options, 1–4 as numbered) and close. An answer to an older step is ignored. | 10/s with the item intents |
+| `staff_open` **(M7)** | a player's entity id: ask for the staff window on them. The server answers `staff_panel`, or `staff_result` if refused ([staff actions](world-server.md#staff-actions)). | 30/min with the staff intents |
+| `staff_mute` **(M7)** | a player's entity id and a length: `hour`, `day`, `week`, `permanent`, or `unmute` | 30/min with the staff intents |
+| `staff_kick`, `staff_teleport`, `staff_view_items` **(M7)** | a player's entity id | 30/min with the staff intents |
 | `logout` | – | – |
 
 ### Server → client (events)
@@ -168,7 +173,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `ground_shape` **(M5)** | id, kind (circle, cone, line, ring), origin, facing (centidegrees from +X towards +Z), radius, inner radius, angle, length and width (cm), the tick it lands. To everyone who can see the caster, when it's cast ([world-server.md](world-server.md#ground-shapes)). |
 | `ground_item` **(M2)** | entity id, item id, quantity, position: an item on the ground came into view. Only its owner gets it. `entity_leave` removes it (picked up, disappeared, or out of view). |
 | `inventory_changed` / `equipment_changed` **(M2)** | changed slots only (every filled slot straight after `welcome`); each slot is its number, item id (empty for an empty slot) and quantity |
-| `bank_opened` / `bank_changed` / `bank_closed` **(M2)** | your bank opened (every filled slot, from 0), the slots that changed while it's open (same slot format), or it closed because you walked away. `bank_opened` is the largest server message (about 22 KB with 400 slots of the longest ids). |
+| `bank_opened` / `bank_changed` / `bank_closed` **(M2)** | your bank opened (every filled slot, from 0), the slots that changed while it's open (same slot format), or it closed because you walked away. With 400 slots of the longest ids `bank_opened` is about 22 KB. |
 | `item_refused` **(M2)** | why an item action was refused: `no_room`, `level_too_low` (with the skill and level), `bank_full`, `cant_reach`, `gone` |
 | `worn_changed` **(M2)** | entity, the item ids it's wearing now. Sent to everyone who can see it. |
 | `skills` **(M2)** | your XP in every skill, in `data/skills.json` order. Sent once, straight after `welcome`. |
@@ -185,7 +190,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `boosts` **(M4)** | every boost you have: each skill's index, how many levels, and the tick it ends on ([world-server.md](world-server.md#boosts-herbology)). Only to you, whenever they change: after drinking, when one wears off, and when you die. You start with none. |
 | `boost_message` **(M4)** | `worn_off` (with the skill) or `already_stronger` (with the tonic you kept). Only to you. |
 | `chat` **(M0)** | sender entity, name, role badge, text. Sent to every player within 40 m of the speaker, the speaker included. |
-| `system_message` **(M0)** | key (the client localises it) and `seconds`, for keys that count down. Keys: `chat_muted`; `idle_warning` (you'll be logged out in `seconds`); `shutdown_warning` (the world restarts in `seconds`). |
+| `system_message` **(M0)** | key (the client localises it) and `seconds`, for keys that count down. Keys: `chat_muted` (no longer sent: since M7 a muted line gets `mute_state`); `idle_warning` (you'll be logged out in `seconds`); `shutdown_warning` (the world restarts in `seconds`). |
 | `npc_facing` **(M6)** | an NPC, which way it faces (yaw in 256ths of a turn, 0 facing −Z, counter-clockwise). Straight after the NPC's `entity_enter`. |
 | `dialogue` **(M6)** | the NPC, its name, the step, the line (up to 400 characters, placeholders filled in) and the options you can pick now (up to 4, each up to 80 characters; none: Space or a click continues). Only to you. |
 | `dialogue_closed` **(M6)** | your conversation ended: it finished, you closed it, walked away or did something else. Only to you. |
@@ -195,7 +200,12 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `quest_complete` **(M6)** | the quest finished, your quest points now, and whether some reward items went to your bank or the ground (your inventory was full). Only to you, after its `quest_changed` and the rewards' `xp_gained` and `inventory_changed`. |
 | `quest_message` **(M6)** | Something quest-related didn't happen. `nothing_happens`: an item you used on something wasn't wanted by any quest. Dialogue couldn't start a quest (`quest_id`): `already_started`, `needs_premium`, `needs_level` (with `skill` and `level`) or `needs_quest` (with `need`, the quest to finish first). Only to you. |
 | `pong` **(M0)** | see clock sync |
-| `kick` **(M0)** | reason: `refresh`, `bad_ticket`, `shutdown`, `misbehaving`, `idle`, `already_online` or `unavailable` (see [Connection lifecycle](#connection-lifecycle)) |
+| `own_role` **(M7)** | your role on the join ticket (normal, premium, moderator, admin, owner). Once, after the join messages; only so the client can show staff their menu. The server never trusts it. |
+| `staff_panel` **(M7)** | the answer to `staff_open`: the player's entity, name, fresh role, and whether they're muted (permanently, or with the seconds left). Only to the staff member. |
+| `staff_items` **(M7)** | the answer to `staff_view_items`: the player's entity, name, inventory, equipment and bank as they are now (same slot formats as above). Only to the staff member. The largest server message: about 24.7 KB with every slot full of the longest ids. |
+| `staff_result` **(M7)** | how a staff action went: the action, the outcome (`done`, `not_staff`, `rank`, `gone`, `unavailable`, `dead`), the player's name and the mute length. Only to the staff member; a done open or view sends its window instead. |
+| `mute_state` **(M7)** | `muted` (with how long, or permanent), `unmuted`, or `still_muted` (on joining while muted, and after each line you tried to say, with what's left). Only to you. |
+| `kick` **(M0)** | reason: `refresh`, `bad_ticket`, `shutdown`, `misbehaving`, `idle`, `already_online`, `unavailable` or `kicked` (see [Connection lifecycle](#connection-lifecycle)) |
 
 ## Bandwidth budget
 

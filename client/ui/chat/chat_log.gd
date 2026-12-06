@@ -214,6 +214,85 @@ static func system_text(key: Proto.SystemKey, seconds: int = 0) -> String:
 	return "(unknown game message %d)" % key
 
 
+## What a mute_state says: you've been muted or unmuted, or you're still muted (on joining, and
+## instead of a line you tried to say).
+static func mute_text(m: Proto.MuteState) -> String:
+	match m.note:
+		Proto.MuteNote.MUTED:
+			if m.permanent:
+				return "A staff member has muted you permanently. Nobody hears your chat until it's lifted."
+			return "A staff member has muted you for %s. Nobody hears your chat until then." % mute_duration_text(m.seconds)
+		Proto.MuteNote.UNMUTED:
+			return "A staff member has lifted your mute. You can chat again."
+		Proto.MuteNote.STILL_MUTED:
+			if m.permanent:
+				return "You're muted: nobody hears your chat until a staff member lifts it."
+			return "You're muted: nobody hears your chat for another %s." % mute_duration_text(m.seconds)
+	return ""
+
+
+## What came of a staff action you asked for (staff_result).
+static func staff_result_text(m: Proto.StaffResult) -> String:
+	var who := m.name if m.name != "" else "That player"
+	match m.outcome:
+		Proto.StaffOutcome.DONE:
+			match m.action:
+				Proto.StaffAction.MUTE:
+					if m.length == Proto.MuteLength.PERMANENT:
+						return "Muted %s permanently." % m.name
+					return "Muted %s for %s." % [m.name, MUTE_LENGTHS.get(m.length, "a while")]
+				Proto.StaffAction.UNMUTE:
+					return "Unmuted %s." % m.name
+				Proto.StaffAction.KICK:
+					return "Kicked %s." % m.name
+				Proto.StaffAction.TELEPORT:
+					return "Teleported to %s." % m.name
+			return "Done."
+		Proto.StaffOutcome.NOT_STAFF:
+			return "You can't do that: you aren't staff."
+		Proto.StaffOutcome.RANK:
+			return "You can't do that to %s: they rank the same as you or higher." % m.name
+		Proto.StaffOutcome.GONE:
+			return "%s isn't here any more." % who
+		Proto.StaffOutcome.UNAVAILABLE:
+			return "That couldn't be done just now. Try again."
+		Proto.StaffOutcome.DEAD:
+			return "You can't teleport while you're dead."
+	return ""
+
+
+## Mute lengths in words, as staff pick them.
+const MUTE_LENGTHS: Dictionary[Proto.MuteLength, String] = {
+	Proto.MuteLength.HOUR: "1 hour",
+	Proto.MuteLength.DAY: "24 hours",
+	Proto.MuteLength.WEEK: "7 days",
+}
+
+
+## How long a mute has left, in words: exact hours up to a day ("1 hour", "24 hours"), whole days
+## ("7 days"), and otherwise roughly ("6 days 23 hours", "3 hours 12 minutes", "5 minutes", "under
+## a minute").
+static func mute_duration_text(seconds: int) -> String:
+	var days := seconds / 86400
+	var hours := (seconds % 86400) / 3600
+	var minutes := (seconds % 3600) / 60
+	if seconds > 0 and seconds % 3600 == 0 and seconds <= 86400:
+		return _plural(seconds / 3600, "hour")
+	if seconds > 0 and seconds % 86400 == 0:
+		return _plural(days, "day")
+	if days > 0:
+		return "%s %s" % [_plural(days, "day"), _plural(hours, "hour")]
+	if hours > 0:
+		return "%s %s" % [_plural(hours, "hour"), _plural(minutes, "minute")]
+	if minutes > 0:
+		return _plural(minutes, "minute")
+	return "under a minute"
+
+
+static func _plural(n: int, unit: String) -> String:
+	return "%d %s%s" % [n, unit, "" if n == 1 else "s"]
+
+
 ## The chat line for reaching a new level.
 static func level_up_text(skill_name: String, level: int) -> String:
 	return "Congratulations! You've reached level %d in %s." % [level, skill_name]

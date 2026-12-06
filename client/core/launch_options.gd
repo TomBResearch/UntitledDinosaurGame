@@ -14,6 +14,8 @@ extends RefCounted
 ##   shot     save a screenshot of the window to this path every couple of seconds (desktop)
 ##   quit     quit after this many seconds
 ##   lag      add this many ms of round-trip latency, to try the client on a slow connection
+##   role     join as this platform role (moderator, admin, owner...) to try staff tools: only a dev
+##            world with dev roles (cmd/world -dev-commands, no join tickets) honours it
 
 const DEFAULT_SERVER_URL := "ws://127.0.0.1:8090/w/dev"
 ## On a deployed site the world is on the page's own host. Until the world list (M1) there's one.
@@ -31,6 +33,8 @@ var demo_walk: bool = false
 var screenshot_path: String = ""
 var quit_after_s: float = 0.0
 var lag_ms: float = 0.0
+## The role a dev ticket asks for ("" for none: normal). See dev_ticket.
+var dev_role: String = ""
 ## The account platform's base URL. accounts= overrides it, but only on a local page.
 var accounts_url: String = DEFAULT_ACCOUNTS_URL
 var accounts_given: bool = false
@@ -90,6 +94,8 @@ static func _from_pairs(pairs: Dictionary[String, String]) -> LaunchOptions:
 	o.quit_after_s = maxf(quit.to_float(), 0.0)
 	var lag: String = pairs.get("lag", "0")
 	o.lag_ms = maxf(lag.to_float(), 0.0)
+	var role: String = pairs.get("role", "")
+	o.dev_role = role.strip_edges()
 	var accounts: String = pairs.get("accounts", "")
 	if accounts != "":
 		o.accounts_url = accounts.trim_suffix("/")
@@ -129,6 +135,7 @@ static func default_server_for_page(protocol: String, host: String) -> String:
 	return scheme + host + SITE_WORLD_PATH
 
 
-## The dev ticket for a name. The server checks the name; the client doesn't second-guess it.
-static func dev_ticket(player_name: String) -> String:
-	return "dev:" + player_name
+## The dev ticket for a name, and a role if one is asked for ("dev:Grug#moderator"). The server
+## checks both; the client doesn't second-guess them.
+static func dev_ticket(player_name: String, role: String = "") -> String:
+	return "dev:" + player_name + ("#" + role if role != "" else "")

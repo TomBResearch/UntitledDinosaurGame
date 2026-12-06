@@ -14,6 +14,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ability"
 	"math"
 	"math/rand/v2"
+	"time"
 
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/chat"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/combat"
@@ -29,6 +30,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff"
 )
 
 // Client is how a region sends to one connected player. The region calls both methods from its tick
@@ -52,6 +54,8 @@ const (
 	DisconnectTooSlow
 	// DisconnectIdle: no input for Config.IdleTicks (the idle logout).
 	DisconnectIdle
+	// DisconnectKicked: a staff member kicked them (staff.go).
+	DisconnectKicked
 )
 
 func (d DisconnectReason) String() string {
@@ -62,6 +66,8 @@ func (d DisconnectReason) String() string {
 		return "too slow"
 	case DisconnectIdle:
 		return "idle"
+	case DisconnectKicked:
+		return "kicked"
 	}
 	return fmt.Sprintf("DisconnectReason(%d)", uint8(d))
 }
@@ -82,6 +88,8 @@ const (
 	// InputNotice sends Msg, a *proto.SystemMessage, to every player in the region (the shutdown
 	// warning). Session is unused.
 	InputNotice
+	// InputStaff is the staff Desk's decision on a staff action a player here asked for (Staff).
+	InputStaff
 )
 
 // Input is one item in a region's inbox.
@@ -126,6 +134,14 @@ type Input struct {
 	// InputJoin: the item ids a starting-kit top-up just added to Items (item.Catalog.TopUp), which
 	// the player is told about.
 	KitAdded []string
+	// InputJoin: the platform account id ("" for dev players), which staff actions name them by.
+	Account string
+	// InputJoin: the account's mute, as saved when they joined: for good, or for MuteFor more (0: not
+	// muted).
+	MutePermanent bool
+	MuteFor       time.Duration
+	// InputStaff: the decision.
+	Staff *staff.Decision
 }
 
 // hpFullSaved is how full HP is saved.
@@ -168,6 +184,8 @@ type Config struct {
 	// intent limit that disconnects a player (docs/architecture/security.md). ItemLimit is shared by
 	// item_action and item_move.
 	MoveLimit, ChatLimit, ItemLimit, InvalidLimit Limit
+	// StaffLimit is the staff intents' rate limit. Over it is invalid, and isn't audited.
+	StaffLimit Limit
 
 	// Saver gets each saved character's saves: every SaveEvery ticks if it changed, and when it leaves
 	// the region for any reason (releasing its lease). Nil saves nothing.
@@ -230,6 +248,10 @@ type Config struct {
 	// audits nothing.
 	RareDrops RareDropLog
 
+	// Staff decides staff actions (staff.go): the world's staff.Desk. Nil refuses them all as
+	// unavailable.
+	Staff StaffDesk
+
 	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
 	// devcommands.go, such as "::xp lumberjacking 500". Off by default, and never for saved
 	// characters whatever it's set to.
@@ -252,6 +274,7 @@ func DefaultConfig(tickHz int, walkSpeed float64) Config {
 		MoveLimit:        Limit{PerMinute: 600, Burst: 10}, // 10/s
 		ChatLimit:        Limit{PerMinute: 60, Burst: 3},   // 1/s, burst 3
 		ItemLimit:        Limit{PerMinute: 600, Burst: 10}, // 10/s
+		StaffLimit:       Limit{PerMinute: 30, Burst: 5},   // one every 2 s, burst 5
 		InvalidLimit:     Limit{PerMinute: 50, Burst: 50},  // more than 50 a minute disconnects
 		SaveEvery:        uint32(60 * tickHz),              // world-server.md: every 60 s if changed
 	}
@@ -351,6 +374,9 @@ type Stats struct {
 	// Quests: started, stages entered (including the first), completed, kills that counted, and items
 	// used on something for one.
 	QuestsStarted, QuestStages, QuestsCompleted, QuestKills, QuestUses uint64
+	// Staff actions: over the rate limit (invalid), handed to the desk, decisions that were done and
+	// refused, players kicked, and teleports.
+	StaffRateLimited, StaffAsked, StaffDone, StaffRefused, Kicked, Teleports uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -468,6 +494,12 @@ type Region struct {
 	mQuestChanged   proto.QuestChanged
 	mQuestComplete  proto.QuestComplete
 	mQuestMsg       proto.QuestMessage
+
+	mOwnRole     proto.OwnRole
+	mStaffPanel  proto.StaffPanel
+	mStaffItems  proto.StaffItems
+	mStaffResult proto.StaffResult
+	mMute        proto.MuteState
 
 	drops    []drops.Drop // a dying creature's drops, reused
 	blastBuf []EntityID   // the creatures a blast splashes, reused
@@ -650,6 +682,10 @@ func (r *Region) handle(in Input) {
 			return // the player already left (or was dropped); late intents are ignored
 		}
 		r.intent(r.get(id), in.Msg)
+	case InputStaff:
+		if in.Staff != nil {
+			r.staffDecided(in.Staff)
+		}
 	case InputNotice:
 		m, ok := in.Msg.(*proto.SystemMessage)
 		if !ok {
@@ -676,6 +712,7 @@ func (r *Region) join(in Input) {
 	e.session = in.Session
 	e.client = in.Client
 	e.character, e.lease = in.Character, in.Lease
+	e.account = in.Account
 	e.key = ownerKey(in)
 	e.bank, e.hasBank = in.Bank, in.Bank != nil
 	if e.bank == nil {
@@ -702,6 +739,7 @@ func (r *Region) join(in Input) {
 	e.chatTokens.fill(r.cfg.ChatLimit, r.tick, r.ticksPerMinute)
 	e.itemTokens.fill(r.cfg.ItemLimit, r.tick, r.ticksPerMinute)
 	e.invalidTokens.fill(r.cfg.InvalidLimit, r.tick, r.ticksPerMinute)
+	e.staffTokens.fill(r.cfg.StaffLimit, r.tick, r.ticksPerMinute)
 	r.sessions[in.Session] = e.id
 
 	// welcome first, then your skills, then everything in view (which includes the player itself).
@@ -720,6 +758,12 @@ func (r *Region) join(in Input) {
 	r.joinQuests(e, in)
 	r.joinHunt(e, in)
 	r.sendHunt(e)
+	r.mOwnRole = proto.OwnRole{Role: e.role}
+	e.out = mustAppend(e.out, &r.mOwnRole)
+	if in.MutePermanent || in.MuteFor > 0 {
+		r.setMute(e, in.MutePermanent, in.MuteFor)
+		r.sendMute(e, proto.MuteNoteStillMuted)
+	}
 	if len(in.KitAdded) > 0 {
 		r.mKit = proto.KitAdded{Items: in.KitAdded}
 		e.out = mustAppend(e.out, &r.mKit)
@@ -897,9 +941,11 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.endTalk(e, true) // doing something else ends a conversation
 	}
 	if e.dead {
-		// The dead can talk and change stance, and nothing else until they respawn.
+		// The dead can talk and change stance, and nothing else until they respawn. Staff actions go
+		// to the desk, which refuses a dead player's teleport.
 		switch msg.(type) {
-		case *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate:
+		case *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate,
+			*proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffTeleport, *proto.StaffViewItems:
 		default:
 			return
 		}
@@ -969,6 +1015,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.interrupt(e)
 		r.setTarget(e, 0)
 		r.useOnIntent(e, m)
+	case *proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffTeleport, *proto.StaffViewItems:
+		r.staffIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -998,10 +1046,9 @@ func (r *Region) chat(e *entity, m *proto.ChatSay) {
 		r.Stats.ChatTooLong++
 		r.invalid(e)
 		return
-	case e.muted:
+	case r.muted(e):
 		r.Stats.ChatMuted++
-		r.mSystem = proto.SystemMessage{Key: proto.SystemKeyChatMuted}
-		e.out = mustAppend(e.out, &r.mSystem)
+		r.sendMute(e, proto.MuteNoteStillMuted)
 		return
 	}
 	if r.cfg.ChatFilter != nil {

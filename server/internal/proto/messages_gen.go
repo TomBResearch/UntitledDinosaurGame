@@ -14,13 +14,13 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x236a0a4c
+const ProtocolHash uint32 = 0xe9b095a1
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
 
 // MaxServerMessageSize is the largest encoded server-to-client message, header included.
-const MaxServerMessageSize = 22406
+const MaxServerMessageSize = 24733
 
 // Message ids.
 const (
@@ -45,6 +45,11 @@ const (
 	MsgTalkTo               MsgID = 60
 	MsgDialogueReply        MsgID = 61
 	MsgItemUseOn            MsgID = 62
+	MsgStaffOpen            MsgID = 40
+	MsgStaffMute            MsgID = 41
+	MsgStaffKick            MsgID = 42
+	MsgStaffTeleport        MsgID = 43
+	MsgStaffViewItems       MsgID = 44
 	MsgWelcome              MsgID = 64
 	MsgPong                 MsgID = 65
 	MsgPathStarted          MsgID = 66
@@ -108,6 +113,11 @@ const (
 	MsgQuestMessage         MsgID = 188
 	MsgHuntState            MsgID = 190
 	MsgHuntMessage          MsgID = 191
+	MsgOwnRole              MsgID = 200
+	MsgStaffPanel           MsgID = 201
+	MsgStaffItems           MsgID = 202
+	MsgStaffResult          MsgID = 203
+	MsgMuteState            MsgID = 204
 )
 
 // String returns the message's schema name.
@@ -155,6 +165,16 @@ func (id MsgID) String() string {
 		return "dialogue_reply"
 	case MsgItemUseOn:
 		return "item_use_on"
+	case MsgStaffOpen:
+		return "staff_open"
+	case MsgStaffMute:
+		return "staff_mute"
+	case MsgStaffKick:
+		return "staff_kick"
+	case MsgStaffTeleport:
+		return "staff_teleport"
+	case MsgStaffViewItems:
+		return "staff_view_items"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -281,6 +301,16 @@ func (id MsgID) String() string {
 		return "hunt_state"
 	case MsgHuntMessage:
 		return "hunt_message"
+	case MsgOwnRole:
+		return "own_role"
+	case MsgStaffPanel:
+		return "staff_panel"
+	case MsgStaffItems:
+		return "staff_items"
+	case MsgStaffResult:
+		return "staff_result"
+	case MsgMuteState:
+		return "mute_state"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -330,6 +360,16 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 7, true
 	case MsgItemUseOn:
 		return FromClient, 55, true
+	case MsgStaffOpen:
+		return FromClient, 5, true
+	case MsgStaffMute:
+		return FromClient, 6, true
+	case MsgStaffKick:
+		return FromClient, 5, true
+	case MsgStaffTeleport:
+		return FromClient, 5, true
+	case MsgStaffViewItems:
+		return FromClient, 5, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -456,6 +496,16 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 42, true
 	case MsgHuntMessage:
 		return FromServer, 39, true
+	case MsgOwnRole:
+		return FromServer, 1, true
+	case MsgStaffPanel:
+		return FromServer, 77, true
+	case MsgStaffItems:
+		return FromServer, 24729, true
+	case MsgStaffResult:
+		return FromServer, 68, true
+	case MsgMuteState:
+		return FromServer, 7, true
 	}
 	return 0, 0, false
 }
@@ -504,6 +554,16 @@ func newMessage(id MsgID) Message {
 		return &DialogueReply{}
 	case MsgItemUseOn:
 		return &ItemUseOn{}
+	case MsgStaffOpen:
+		return &StaffOpen{}
+	case MsgStaffMute:
+		return &StaffMute{}
+	case MsgStaffKick:
+		return &StaffKick{}
+	case MsgStaffTeleport:
+		return &StaffTeleport{}
+	case MsgStaffViewItems:
+		return &StaffViewItems{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -630,6 +690,16 @@ func newMessage(id MsgID) Message {
 		return &HuntState{}
 	case MsgHuntMessage:
 		return &HuntMessage{}
+	case MsgOwnRole:
+		return &OwnRole{}
+	case MsgStaffPanel:
+		return &StaffPanel{}
+	case MsgStaffItems:
+		return &StaffItems{}
+	case MsgStaffResult:
+		return &StaffResult{}
+	case MsgMuteState:
+		return &MuteState{}
 	}
 	return nil
 }
@@ -681,9 +751,11 @@ const (
 	KickReasonAlreadyOnline KickReason = 5
 	// The world couldn't load your character just then (its database didn't answer). Try again.
 	KickReasonUnavailable KickReason = 6
+	// A staff member removed you from the world (staff_kick). You were saved where you stood.
+	KickReasonKicked KickReason = 7
 )
 
-const kickReasonCount = 7
+const kickReasonCount = 8
 
 // A line of game text the client shows in the chat box, in the player's language.
 type SystemKey uint8
@@ -999,6 +1071,76 @@ const (
 )
 
 const questNoteCount = 5
+
+// How long staff_mute mutes a player for (docs/architecture/security.md, "Staff actions").
+type MuteLength uint8
+
+// MuteLength values.
+const (
+	// Lift their mute (Unmute).
+	MuteLengthUnmute MuteLength = 0
+	MuteLengthHour   MuteLength = 1
+	// 24 hours.
+	MuteLengthDay MuteLength = 2
+	// 7 days.
+	MuteLengthWeek MuteLength = 3
+	// Until a staff member lifts it.
+	MuteLengthPermanent MuteLength = 4
+)
+
+const muteLengthCount = 5
+
+// A staff action, as staff_result reports it.
+type StaffAction uint8
+
+// StaffAction values.
+const (
+	// Opening the staff menu (staff_open).
+	StaffActionOpen      StaffAction = 0
+	StaffActionMute      StaffAction = 1
+	StaffActionUnmute    StaffAction = 2
+	StaffActionKick      StaffAction = 3
+	StaffActionTeleport  StaffAction = 4
+	StaffActionViewItems StaffAction = 5
+)
+
+const staffActionCount = 6
+
+// What came of a staff action (staff_result). Every attempt, done or refused, is audited.
+type StaffOutcome uint8
+
+// StaffOutcome values.
+const (
+	// Done.
+	StaffOutcomeDone StaffOutcome = 0
+	// You aren't staff (moderator or above), as the account platform says right now.
+	StaffOutcomeNotStaff StaffOutcome = 1
+	// They rank the same as you or higher: nobody acts on an equal or higher rank.
+	StaffOutcomeRank StaffOutcome = 2
+	// That player isn't here any more.
+	StaffOutcomeGone StaffOutcome = 3
+	// Your role couldn't be checked, or the action saved, just now. Try again.
+	StaffOutcomeUnavailable StaffOutcome = 4
+	// You can't teleport while you're dead.
+	StaffOutcomeDead StaffOutcome = 5
+)
+
+const staffOutcomeCount = 6
+
+// Why mute_state was sent.
+type MuteNote uint8
+
+// MuteNote values.
+const (
+	// A staff member has just muted you.
+	MuteNoteMuted MuteNote = 0
+	// A staff member has lifted your mute.
+	MuteNoteUnmuted MuteNote = 1
+	// You're muted (sent when you join, and instead of a chat line you tried to send).
+	MuteNoteStillMuted MuteNote = 2
+)
+
+const muteNoteCount = 3
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -1651,6 +1793,89 @@ func (m *ItemUseOn) decode(d *decoder) {
 
 // MessageID returns MsgItemUseOn.
 func (*ItemUseOn) MessageID() MsgID { return MsgItemUseOn }
+
+// Open the staff menu for a player: the answer is staff_panel.
+type StaffOpen struct {
+	Entity uint32
+}
+
+func (m *StaffOpen) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *StaffOpen) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgStaffOpen.
+func (*StaffOpen) MessageID() MsgID { return MsgStaffOpen }
+
+// Mute a player for `length`, or lift their mute (unmute). They're told (mute_state).
+type StaffMute struct {
+	Entity uint32
+	Length MuteLength
+}
+
+func (m *StaffMute) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.enum(uint8(m.Length), muteLengthCount)
+}
+
+func (m *StaffMute) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Length = MuteLength(d.enum(muteLengthCount))
+}
+
+// MessageID returns MsgStaffMute.
+func (*StaffMute) MessageID() MsgID { return MsgStaffMute }
+
+// Disconnect a player (kick(kicked)). They're saved where they stood, and can log in again.
+type StaffKick struct {
+	Entity uint32
+}
+
+func (m *StaffKick) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *StaffKick) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgStaffKick.
+func (*StaffKick) MessageID() MsgID { return MsgStaffKick }
+
+// Teleport yourself to where a player stands.
+type StaffTeleport struct {
+	Entity uint32
+}
+
+func (m *StaffTeleport) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *StaffTeleport) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgStaffTeleport.
+func (*StaffTeleport) MessageID() MsgID { return MsgStaffTeleport }
+
+// See a player's inventory, equipment and bank, read-only: the answer is staff_items.
+type StaffViewItems struct {
+	Entity uint32
+}
+
+func (m *StaffViewItems) encode(e *encoder) {
+	e.u32(m.Entity)
+}
+
+func (m *StaffViewItems) decode(d *decoder) {
+	m.Entity = d.u32()
+}
+
+// MessageID returns MsgStaffViewItems.
+func (*StaffViewItems) MessageID() MsgID { return MsgStaffViewItems }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -3197,6 +3422,179 @@ func (m *HuntMessage) decode(d *decoder) {
 
 // MessageID returns MsgHuntMessage.
 func (*HuntMessage) MessageID() MsgID { return MsgHuntMessage }
+
+// Your role on the account platform, as your join ticket gave it. Sent once, when you join.
+// The client shows staff options to moderators and above; the server checks the fresh role itself.
+type OwnRole struct {
+	Role Role
+}
+
+func (m *OwnRole) encode(e *encoder) {
+	e.enum(uint8(m.Role), roleCount)
+}
+
+func (m *OwnRole) decode(d *decoder) {
+	m.Role = Role(d.enum(roleCount))
+}
+
+// MessageID returns MsgOwnRole.
+func (*OwnRole) MessageID() MsgID { return MsgOwnRole }
+
+// The staff menu for a player (the answer to staff_open). Sent only to you.
+type StaffPanel struct {
+	Entity uint32
+	Name   string
+	// Their role, as their join ticket gave it.
+	Role  Role
+	Muted bool
+	// Muted until a staff member lifts it.
+	MutePermanent bool
+	// Otherwise, how many seconds of their mute are left.
+	MuteSeconds uint32
+}
+
+func (m *StaffPanel) encode(e *encoder) {
+	var f uint64
+	if m.Muted {
+		f |= 1 << 0
+	}
+	if m.MutePermanent {
+		f |= 1 << 1
+	}
+	e.flags(f, 1)
+	e.u32(m.Entity)
+	e.str(m.Name, 64)
+	e.enum(uint8(m.Role), roleCount)
+	e.u32(m.MuteSeconds)
+}
+
+func (m *StaffPanel) decode(d *decoder) {
+	f := d.flags(1, 2)
+	m.Entity = d.u32()
+	m.Name = d.str(64)
+	m.Role = Role(d.enum(roleCount))
+	m.Muted = f&(1<<0) != 0
+	m.MutePermanent = f&(1<<1) != 0
+	m.MuteSeconds = d.u32()
+}
+
+// MessageID returns MsgStaffPanel.
+func (*StaffPanel) MessageID() MsgID { return MsgStaffPanel }
+
+// A player's items, read-only (the answer to staff_view_items). Sent only to you.
+type StaffItems struct {
+	Entity uint32
+	Name   string
+	// Every filled inventory slot.
+	Inventory []InventorySlot
+	// Every worn item.
+	Equipment []EquipmentSlot
+	// Every filled bank slot, from 0.
+	Bank []BankSlot
+}
+
+func (m *StaffItems) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.str(m.Name, 64)
+	if e.listLen(len(m.Inventory), 30) {
+		for i := range m.Inventory {
+			m.Inventory[i].encode(e)
+		}
+	}
+	if e.listLen(len(m.Equipment), 11) {
+		for i := range m.Equipment {
+			m.Equipment[i].encode(e)
+		}
+	}
+	if e.listLen(len(m.Bank), 400) {
+		for i := range m.Bank {
+			m.Bank[i].encode(e)
+		}
+	}
+}
+
+func (m *StaffItems) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Name = d.str(64)
+	if n := d.listLen(30); n > 0 {
+		m.Inventory = make([]InventorySlot, n)
+		for i := range m.Inventory {
+			m.Inventory[i].decode(d)
+		}
+	}
+	if n := d.listLen(11); n > 0 {
+		m.Equipment = make([]EquipmentSlot, n)
+		for i := range m.Equipment {
+			m.Equipment[i].decode(d)
+		}
+	}
+	if n := d.listLen(400); n > 0 {
+		m.Bank = make([]BankSlot, n)
+		for i := range m.Bank {
+			m.Bank[i].decode(d)
+		}
+	}
+}
+
+// MessageID returns MsgStaffItems.
+func (*StaffItems) MessageID() MsgID { return MsgStaffItems }
+
+// What came of a staff action you asked for. Sent only to you.
+type StaffResult struct {
+	Action  StaffAction
+	Outcome StaffOutcome
+	// The player it was about.
+	Name string
+	// For mute: how long.
+	Length MuteLength
+}
+
+func (m *StaffResult) encode(e *encoder) {
+	e.enum(uint8(m.Action), staffActionCount)
+	e.enum(uint8(m.Outcome), staffOutcomeCount)
+	e.str(m.Name, 64)
+	e.enum(uint8(m.Length), muteLengthCount)
+}
+
+func (m *StaffResult) decode(d *decoder) {
+	m.Action = StaffAction(d.enum(staffActionCount))
+	m.Outcome = StaffOutcome(d.enum(staffOutcomeCount))
+	m.Name = d.str(64)
+	m.Length = MuteLength(d.enum(muteLengthCount))
+}
+
+// MessageID returns MsgStaffResult.
+func (*StaffResult) MessageID() MsgID { return MsgStaffResult }
+
+// You've been muted or unmuted, or you're still muted. Sent only to you. While muted your chat lines
+// reach nobody.
+type MuteState struct {
+	Note MuteNote
+	// Muted until a staff member lifts it.
+	Permanent bool
+	// Otherwise, how many seconds of the mute are left (0 for unmuted).
+	Seconds uint32
+}
+
+func (m *MuteState) encode(e *encoder) {
+	var f uint64
+	if m.Permanent {
+		f |= 1 << 0
+	}
+	e.flags(f, 1)
+	e.enum(uint8(m.Note), muteNoteCount)
+	e.u32(m.Seconds)
+}
+
+func (m *MuteState) decode(d *decoder) {
+	f := d.flags(1, 1)
+	m.Note = MuteNote(d.enum(muteNoteCount))
+	m.Permanent = f&(1<<0) != 0
+	m.Seconds = d.u32()
+}
+
+// MessageID returns MsgMuteState.
+func (*MuteState) MessageID() MsgID { return MsgMuteState }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {

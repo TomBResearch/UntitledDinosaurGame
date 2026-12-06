@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0x236a0a4c
+const PROTOCOL_HASH: int = 0xe9b095a1
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -46,6 +46,8 @@ enum KickReason {
 	ALREADY_ONLINE = 5,
 	## The world couldn't load your character just then (its database didn't answer). Try again.
 	UNAVAILABLE = 6,
+	## A staff member removed you from the world (staff_kick). You were saved where you stood.
+	KICKED = 7,
 }
 
 ## A line of game text the client shows in the chat box, in the player's language.
@@ -278,6 +280,56 @@ enum QuestNote {
 	NEEDS_PREMIUM = 4,
 }
 
+## How long staff_mute mutes a player for (docs/architecture/security.md, "Staff actions").
+enum MuteLength {
+	## Lift their mute (Unmute).
+	UNMUTE = 0,
+	HOUR = 1,
+	## 24 hours.
+	DAY = 2,
+	## 7 days.
+	WEEK = 3,
+	## Until a staff member lifts it.
+	PERMANENT = 4,
+}
+
+## A staff action, as staff_result reports it.
+enum StaffAction {
+	## Opening the staff menu (staff_open).
+	OPEN = 0,
+	MUTE = 1,
+	UNMUTE = 2,
+	KICK = 3,
+	TELEPORT = 4,
+	VIEW_ITEMS = 5,
+}
+
+## What came of a staff action (staff_result). Every attempt, done or refused, is audited.
+enum StaffOutcome {
+	## Done.
+	DONE = 0,
+	## You aren't staff (moderator or above), as the account platform says right now.
+	NOT_STAFF = 1,
+	## They rank the same as you or higher: nobody acts on an equal or higher rank.
+	RANK = 2,
+	## That player isn't here any more.
+	GONE = 3,
+	## Your role couldn't be checked, or the action saved, just now. Try again.
+	UNAVAILABLE = 4,
+	## You can't teleport while you're dead.
+	DEAD = 5,
+}
+
+## Why mute_state was sent.
+enum MuteNote {
+	## A staff member has just muted you.
+	MUTED = 0,
+	## A staff member has lifted your mute.
+	UNMUTED = 1,
+	## You're muted (sent when you join, and instead of a chat line you tried to send).
+	STILL_MUTED = 2,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -300,6 +352,11 @@ const MSG_USE_ABILITY: int = 50
 const MSG_TALK_TO: int = 60
 const MSG_DIALOGUE_REPLY: int = 61
 const MSG_ITEM_USE_ON: int = 62
+const MSG_STAFF_OPEN: int = 40
+const MSG_STAFF_MUTE: int = 41
+const MSG_STAFF_KICK: int = 42
+const MSG_STAFF_TELEPORT: int = 43
+const MSG_STAFF_VIEW_ITEMS: int = 44
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -363,6 +420,11 @@ const MSG_QUEST_COMPLETE: int = 187
 const MSG_QUEST_MESSAGE: int = 188
 const MSG_HUNT_STATE: int = 190
 const MSG_HUNT_MESSAGE: int = 191
+const MSG_OWN_ROLE: int = 200
+const MSG_STAFF_PANEL: int = 201
+const MSG_STAFF_ITEMS: int = 202
+const MSG_STAFF_RESULT: int = 203
+const MSG_MUTE_STATE: int = 204
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -686,6 +748,16 @@ static func new_message(id: int) -> Message:
 			return DialogueReply.new()
 		MSG_ITEM_USE_ON:
 			return ItemUseOn.new()
+		MSG_STAFF_OPEN:
+			return StaffOpen.new()
+		MSG_STAFF_MUTE:
+			return StaffMute.new()
+		MSG_STAFF_KICK:
+			return StaffKick.new()
+		MSG_STAFF_TELEPORT:
+			return StaffTeleport.new()
+		MSG_STAFF_VIEW_ITEMS:
+			return StaffViewItems.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -812,6 +884,16 @@ static func new_message(id: int) -> Message:
 			return HuntState.new()
 		MSG_HUNT_MESSAGE:
 			return HuntMessage.new()
+		MSG_OWN_ROLE:
+			return OwnRole.new()
+		MSG_STAFF_PANEL:
+			return StaffPanel.new()
+		MSG_STAFF_ITEMS:
+			return StaffItems.new()
+		MSG_STAFF_RESULT:
+			return StaffResult.new()
+		MSG_MUTE_STATE:
+			return MuteState.new()
 	return null
 
 
@@ -1589,6 +1671,124 @@ class ItemUseOn extends Message:
 		target = r.u32()
 
 
+## Open the staff menu for a player: the answer is staff_panel.
+class StaffOpen extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_STAFF_OPEN
+
+	func message_name() -> String:
+		return "staff_open"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## Mute a player for `length`, or lift their mute (unmute). They're told (mute_state).
+class StaffMute extends Message:
+	var entity: int = 0
+	var length: MuteLength = MuteLength.UNMUTE
+
+	func message_id() -> int:
+		return MSG_STAFF_MUTE
+
+	func message_name() -> String:
+		return "staff_mute"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 6
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.enum8(length, 5)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		length = r.enum8(5) as MuteLength
+
+
+## Disconnect a player (kick(kicked)). They're saved where they stood, and can log in again.
+class StaffKick extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_STAFF_KICK
+
+	func message_name() -> String:
+		return "staff_kick"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## Teleport yourself to where a player stands.
+class StaffTeleport extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_STAFF_TELEPORT
+
+	func message_name() -> String:
+		return "staff_teleport"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
+## See a player's inventory, equipment and bank, read-only: the answer is staff_items.
+class StaffViewItems extends Message:
+	var entity: int = 0
+
+	func message_id() -> int:
+		return MSG_STAFF_VIEW_ITEMS
+
+	func message_name() -> String:
+		return "staff_view_items"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 5
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+
+
 ## Reply to hello once the ticket is accepted.
 class Welcome extends Message:
 	## Your entity id in this region.
@@ -1868,10 +2068,10 @@ class Kick extends Message:
 		return 1
 
 	func encode_body(w: Writer) -> void:
-		w.enum8(reason, 7)
+		w.enum8(reason, 8)
 
 	func decode_body(r: Reader) -> void:
-		reason = r.enum8(7) as KickReason
+		reason = r.enum8(8) as KickReason
 
 
 ## A line of game text for the chat box, sent only to you.
@@ -3529,3 +3729,205 @@ class HuntMessage extends Message:
 		note = r.enum8(8) as HuntNote
 		creature = r.utf8(32)
 		amount = r.u32()
+
+
+## Your role on the account platform, as your join ticket gave it. Sent once, when you join.
+## The client shows staff options to moderators and above; the server checks the fresh role itself.
+class OwnRole extends Message:
+	var role: Role = Role.NORMAL
+
+	func message_id() -> int:
+		return MSG_OWN_ROLE
+
+	func message_name() -> String:
+		return "own_role"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 1
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(role, 5)
+
+	func decode_body(r: Reader) -> void:
+		role = r.enum8(5) as Role
+
+
+## The staff menu for a player (the answer to staff_open). Sent only to you.
+class StaffPanel extends Message:
+	var entity: int = 0
+	var name: String = ""
+	## Their role, as their join ticket gave it.
+	var role: Role = Role.NORMAL
+	var muted: bool = false
+	## Muted until a staff member lifts it.
+	var mute_permanent: bool = false
+	## Otherwise, how many seconds of their mute are left.
+	var mute_seconds: int = 0
+
+	func message_id() -> int:
+		return MSG_STAFF_PANEL
+
+	func message_name() -> String:
+		return "staff_panel"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 77
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if muted:
+			f |= 1 << 0
+		if mute_permanent:
+			f |= 1 << 1
+		w.flags(f, 1)
+		w.u32(entity)
+		w.utf8(name, 64)
+		w.enum8(role, 5)
+		w.u32(mute_seconds)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 2)
+		entity = r.u32()
+		name = r.utf8(64)
+		role = r.enum8(5) as Role
+		muted = (f & (1 << 0)) != 0
+		mute_permanent = (f & (1 << 1)) != 0
+		mute_seconds = r.u32()
+
+
+## A player's items, read-only (the answer to staff_view_items). Sent only to you.
+class StaffItems extends Message:
+	var entity: int = 0
+	var name: String = ""
+	## Every filled inventory slot.
+	var inventory: Array[InventorySlot] = []
+	## Every worn item.
+	var equipment: Array[EquipmentSlot] = []
+	## Every filled bank slot, from 0.
+	var bank: Array[BankSlot] = []
+
+	func message_id() -> int:
+		return MSG_STAFF_ITEMS
+
+	func message_name() -> String:
+		return "staff_items"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 24729
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.utf8(name, 64)
+		if w.list_len(inventory.size(), 30):
+			for item in inventory:
+				if item == null:
+					w.fail("inventory has a null element")
+				else:
+					item.encode_body(w)
+		if w.list_len(equipment.size(), 11):
+			for item in equipment:
+				if item == null:
+					w.fail("equipment has a null element")
+				else:
+					item.encode_body(w)
+		if w.list_len(bank.size(), 400):
+			for item in bank:
+				if item == null:
+					w.fail("bank has a null element")
+				else:
+					item.encode_body(w)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		name = r.utf8(64)
+		for _i in range(r.list_len(30)):
+			var item := InventorySlot.new()
+			item.decode_body(r)
+			inventory.append(item)
+		for _i in range(r.list_len(11)):
+			var item := EquipmentSlot.new()
+			item.decode_body(r)
+			equipment.append(item)
+		for _i in range(r.list_len(400)):
+			var item := BankSlot.new()
+			item.decode_body(r)
+			bank.append(item)
+
+
+## What came of a staff action you asked for. Sent only to you.
+class StaffResult extends Message:
+	var action: StaffAction = StaffAction.OPEN
+	var outcome: StaffOutcome = StaffOutcome.DONE
+	## The player it was about.
+	var name: String = ""
+	## For mute: how long.
+	var length: MuteLength = MuteLength.UNMUTE
+
+	func message_id() -> int:
+		return MSG_STAFF_RESULT
+
+	func message_name() -> String:
+		return "staff_result"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 68
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(action, 6)
+		w.enum8(outcome, 6)
+		w.utf8(name, 64)
+		w.enum8(length, 5)
+
+	func decode_body(r: Reader) -> void:
+		action = r.enum8(6) as StaffAction
+		outcome = r.enum8(6) as StaffOutcome
+		name = r.utf8(64)
+		length = r.enum8(5) as MuteLength
+
+
+## You've been muted or unmuted, or you're still muted. Sent only to you. While muted your chat lines
+## reach nobody.
+class MuteState extends Message:
+	var note: MuteNote = MuteNote.MUTED
+	## Muted until a staff member lifts it.
+	var permanent: bool = false
+	## Otherwise, how many seconds of the mute are left (0 for unmuted).
+	var seconds: int = 0
+
+	func message_id() -> int:
+		return MSG_MUTE_STATE
+
+	func message_name() -> String:
+		return "mute_state"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 7
+
+	func encode_body(w: Writer) -> void:
+		var f: int = 0
+		if permanent:
+			f |= 1 << 0
+		w.flags(f, 1)
+		w.enum8(note, 3)
+		w.u32(seconds)
+
+	func decode_body(r: Reader) -> void:
+		var f: int = r.flags(1, 1)
+		note = r.enum8(3) as MuteNote
+		permanent = (f & (1 << 0)) != 0
+		seconds = r.u32()

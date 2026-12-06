@@ -96,6 +96,8 @@ func (s *session) Disconnect(why region.DisconnectReason) {
 		s.end(endKick, proto.KickReasonMisbehaving)
 	case region.DisconnectIdle:
 		s.end(endKick, proto.KickReasonIdle)
+	case region.DisconnectKicked:
+		s.end(endKick, proto.KickReasonKicked)
 	default:
 		s.end(endAbrupt, 0)
 	}
@@ -168,7 +170,7 @@ func (s *session) handshake() bool {
 	}
 	s.name = who.name
 	join := region.Input{Kind: region.InputJoin, Session: s.id, Client: s, Name: who.name, Role: who.role, Look: who.look,
-		HP: persist.HPFull, Premium: who.premium}
+		HP: persist.HPFull, Premium: who.premium, Account: who.accountID}
 	if who.characterID != "" {
 		if !s.claim(who, &join) {
 			return false
@@ -236,6 +238,23 @@ func (s *session) claim(who joiner, join *region.Input) bool {
 			}
 		}
 		join.Bank = bank
+	}
+	if desk := s.srv.cfg.Staff; desk != nil {
+		// The account's mute holds in every world and across logins (staff tools).
+		ctx, cancel := context.WithTimeout(context.Background(), s.srv.cfg.ClaimTimeout)
+		m, err := desk.Mute(ctx, who.accountID)
+		cancel()
+		if err != nil {
+			// Refused rather than let a muted player in unmuted.
+			s.srv.log.Error("loading an account's mute failed", "account", who.accountID, "err", err)
+			s.srv.cfg.Saver.Enqueue(persist.Save{CharacterID: who.characterID, Lease: lease, Release: true, LeaseOnly: true})
+			s.end(endKick, proto.KickReasonUnavailable)
+			return false
+		}
+		now := s.srv.cfg.Now()
+		if m.Active(now) {
+			join.MutePermanent, join.MuteFor = m.Permanent, m.Left(now)
+		}
 	}
 	s.character, s.lease = who.characterID, lease
 	join.Character, join.Lease, join.HP, join.XP = who.characterID, lease, c.HP, c.XP
@@ -400,6 +419,7 @@ var kickText = map[proto.KickReason]string{
 	proto.KickReasonIdle:          "idle for too long",
 	proto.KickReasonAlreadyOnline: "already online",
 	proto.KickReasonUnavailable:   "couldn't load the character",
+	proto.KickReasonKicked:        "kicked by staff",
 }
 
 func closeText(s *session) string {

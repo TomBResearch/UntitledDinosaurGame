@@ -169,12 +169,16 @@ func test_bones_and_a_hide_under_a_raptor_are_all_in_the_menu() -> void:
 	for p: GameScreen.Picked in picks:
 		if p.creature != 0:
 			found.append("raptor")
+		elif p.player != 0:
+			found.append("player")
 		elif p.ground_item != null:
 			found.append(p.ground_item.item_id)
 		else:
 			found.append("ground")
 	found.sort()
-	assert_eq(found, ["bones", "bones", "ground", "protoceratops_hide", "raptor"] as Array[String],
+	# Ugg (from the welcome frame) stands at the spawn too: players are on the click layer, but have
+	# no entries for a player who isn't staff.
+	assert_eq(found, ["bones", "bones", "ground", "player", "protoceratops_hide", "raptor"] as Array[String],
 		"every thing the ray passes through, then the ground it stops at")
 	assert_eq(picks[picks.size() - 1].ground_item, null, "the ground is last")
 	assert_eq(picks[picks.size() - 1].creature, 0)

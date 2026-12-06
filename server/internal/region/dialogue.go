@@ -371,7 +371,8 @@ func (r *Region) endTalk(e *entity, tell bool) {
 // settings and rearranging the inventory. Anything else is doing something else, which ends it.
 func keepsTalk(msg proto.Message) bool {
 	switch msg.(type) {
-	case *proto.DialogueReply, *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate, *proto.ItemMove:
+	case *proto.DialogueReply, *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate, *proto.ItemMove,
+		*proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffViewItems:
 		return true
 	}
 	return false

@@ -78,6 +78,9 @@ class Picked:
 	var station_kind: int = -1
 	var station: int = -1
 	var bank: int = -1
+	## Another player (their entity id). A left click goes through them (pick skips them); the
+	## right-click menu lists them for their options (the Staff menu, for staff).
+	var player: int = 0
 	## The ray hit nothing at all (the sky): there's no point, and a left click there does nothing.
 	var nothing := false
 
@@ -109,6 +112,12 @@ var items := PlayerItems.new()
 var bank := PlayerBank.new()
 ## The right-click menu: every option for everything under the mouse (pick_all).
 var world_menu := WorldMenu.new()
+## Your role, as the server last said (own_role): moderators and up get the Staff menu option on
+## other players. Only a convenience: the server checks the fresh role for every staff action.
+var own_role: Proto.Role = Proto.Role.NORMAL
+## The staff menu for a player, and a player's items for staff (read-only).
+var staff_window := StaffWindow.new()
+var staff_items_window := StaffItemsWindow.new()
 ## "Use" picked on an inventory item: the slot and item, until the next click uses it on something
 ## (-1 and "": not using anything).
 var use_slot: int = -1
@@ -263,6 +272,24 @@ func _ready() -> void:
 		if net != null and net.state == NetClient.State.IN_WORLD:
 			net.send_dialogue_reply(step, 0, true))
 	$Hud.add_child(dialogue_box)
+	for w: PanelContainer in [staff_window, staff_items_window]:
+		w.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		w.position.y = 80
+		$Hud.add_child(w)
+	staff_window.name = "StaffWindow"
+	staff_items_window.name = "StaffItemsWindow"
+	staff_window.mute_requested.connect(func(entity: int, length: Proto.MuteLength) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_staff_mute(entity, length))
+	staff_window.kick_requested.connect(func(entity: int) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_staff_kick(entity))
+	staff_window.teleport_requested.connect(func(entity: int) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_staff_teleport(entity))
+	staff_window.view_items_requested.connect(func(entity: int) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_staff_view_items(entity))
 	quest_complete_box.name = "QuestComplete"
 	$Hud.add_child(quest_complete_box)
 	quest_complete_box.place_at_top(80.0)
@@ -273,7 +300,7 @@ func _ready() -> void:
 func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> void:
 	options = opts
 	net = client
-	ticket = join_ticket if join_ticket != "" else LaunchOptions.dev_ticket(opts.name)
+	ticket = join_ticket if join_ticket != "" else LaunchOptions.dev_ticket(opts.name, opts.dev_role)
 	net.sim_latency_ms = opts.lag_ms
 	_entities.attach(net)
 	_ground.attach(net, ItemCatalog.shared())
@@ -342,6 +369,11 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 		else:
 			_chat.add_system(text))
 	ground_shapes.attach(net)
+	net.own_role.connect(func(role: Proto.Role) -> void: own_role = role)
+	net.staff_panel.connect(staff_window.open)
+	net.staff_items.connect(func(m: Proto.StaffItems) -> void: staff_items_window.open(m, ItemCatalog.shared()))
+	net.staff_result.connect(func(m: Proto.StaffResult) -> void: _chat.add_system(ChatLog.staff_result_text(m)))
+	net.mute_state.connect(func(m: Proto.MuteState) -> void: _chat.add_system(ChatLog.mute_text(m)))
 	net.dialogue.connect(_on_dialogue)
 	net.dialogue_closed.connect(close_dialogue)
 	net.dialogue_message.connect(func(m: Proto.DialogueMessage) -> void:
@@ -644,7 +676,17 @@ func _unhandled_input(event: InputEvent) -> void:
 ## hits nothing.
 func pick(screen_point: Vector2) -> Picked:
 	var hits := _pick_hits(screen_point, 1)
-	return null if hits.is_empty() else picked_from(hits[0])
+	if hits.is_empty():
+		return null
+	var p := picked_from(hits[0])
+	if p.player == 0:
+		return p
+	# Other players have nothing to left-click: the click goes through them to what's behind.
+	for hit: Dictionary in _pick_hits(screen_point, WorldMenu.MAX_THINGS + 1):
+		p = picked_from(hit)
+		if p.player == 0:
+			return p
+	return null
 
 
 ## Everything under a screen point, nearest first: each thing the ray passes through (ground items,
@@ -664,7 +706,10 @@ func picked_from(hit: Dictionary) -> Picked:
 	p.point = hit["position"]
 	p.ground_item = GroundItems.from_collider(collider)
 	p.node = ResourceNodeView.entity_of(collider)
-	if CreatureView.is_creature(collider):
+	p.player = PlayerView.entity_of(collider)
+	if p.player != 0:
+		p.node = 0
+	elif CreatureView.is_creature(collider):
 		p.creature = p.node
 		p.node = 0
 	elif NpcView.is_npc(collider):
@@ -937,8 +982,9 @@ func world_menu_entries(picks: Array[Picked]) -> Array[WorldMenu.Entry]:
 	for p: Picked in picks:
 		var action := action_label(p)
 		var examine_text := examine_label(p)
-		if action != "" or examine_text != "":
-			things.append(WorldMenu.Thing.new(action, examine_text, p))
+		var staff_text := staff_label(p)
+		if action != "" or examine_text != "" or staff_text != "":
+			things.append(WorldMenu.Thing.new(action, examine_text, p, staff_text))
 	# Walk here goes where the ray stopped at the moment of the right click, not wherever the mouse
 	# is when it's picked. With nothing under the mouse it's still there, and does what a left click
 	# there would: nothing.
@@ -969,6 +1015,29 @@ func choose_world_entry(e: WorldMenu.Entry) -> void:
 				click_ground(p.point)
 		WorldMenu.Kind.EXAMINE:
 			examine(p)
+		WorldMenu.Kind.STAFF:
+			open_staff_menu(p.player)
+
+
+## Whether you're staff (moderator or above), as your join ticket said: whether to offer the Staff
+## menu. The server checks your fresh role for every staff action.
+func is_staff() -> bool:
+	return own_role >= Proto.Role.MODERATOR
+
+
+## "Staff menu Grok" for another player under the mouse, if you're staff; "" otherwise.
+func staff_label(p: Picked) -> String:
+	if p.player == 0 or not is_staff():
+		return ""
+	var v := _entities.view(p.player)
+	return "Staff menu %s" % v.player_name if v != null and not v.is_self else ""
+
+
+## Asks the server for a player's staff menu: it answers with staff_panel (the window opens) or
+## staff_result (refused).
+func open_staff_menu(entity: int) -> void:
+	if net != null and net.state == NetClient.State.IN_WORLD and entity != 0:
+		net.send_staff_open(entity)
 
 
 ## What the hover label says for p: "" (hidden) when there's nothing to left-click, or while a
@@ -1453,11 +1522,16 @@ func _on_kicked(reason: Proto.KickReason) -> void:
 			_show_overlay("That character, or another on your account, is already online.", "Try again", _reconnect)
 		Proto.KickReason.UNAVAILABLE:
 			_show_overlay("The world couldn't load your character just now.", "Try again", _reconnect)
+		Proto.KickReason.KICKED:
+			_show_overlay("A staff member removed you from the world. You're saved where you stood.", "Log in again", _reconnect)
 
 
 func _on_disconnected(detail: String, was_kicked: bool) -> void:
 	cancel_dash_aim()
 	close_dialogue()
+	staff_window.close_window()
+	staff_items_window.visible = false
+	own_role = Proto.Role.NORMAL
 	_entities.clear()
 	_ground.clear()
 	items.clear()
