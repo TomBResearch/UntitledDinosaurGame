@@ -195,11 +195,11 @@ func test_the_game_screen_sends_gather_and_shows_examine_and_messages() -> void:
 	g.choose_node_option(999, GameScreen.NODE_GATHER)
 	assert_eq(net.gathers.size(), 1, "a node that isn't in view")
 
-	g.open_node_menu(TREE, Vector2(100, 100))
-	var menu: PopupMenu = g.get_node("Hud/NodeMenu")
-	assert_not_null(menu)
-	assert_eq(menu.item_count, 3)
-	assert_eq(menu.get_item_text(0), "Chop Fern tree")
+	var p := GameScreen.Picked.new()
+	p.node = TREE
+	g.open_world_menu([p] as Array[GameScreen.Picked], Vector2(100, 100))
+	var menu: WorldMenu = g.get_node("Hud/WorldMenu")
+	assert_eq(menu.labels(), PackedStringArray(["Chop Fern tree", "Walk here", "Examine Fern tree", "Cancel"]))
 	menu.id_pressed.emit(0)
 	assert_eq(net.gathers, [TREE, TREE] as Array[int], "picking Chop from the menu")
 	menu.hide()

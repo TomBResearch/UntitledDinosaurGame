@@ -191,9 +191,9 @@ func test_no_label_while_a_menu_or_the_make_dialogue_is_open() -> void:
 	var g: GameScreen = _game()[0]
 	assert_eq(g.hover_text(_picked("tree")), "Chop Fern tree")
 	assert_eq(g.hover_text(null), "", "the ray hit nothing")
-	g.open_node_menu(TREE, Vector2(100, 100))
+	g.open_world_menu([_picked("tree")] as Array[GameScreen.Picked], Vector2(100, 100))
 	assert_eq(g.hover_text(_picked("tree")), "", "a right-click menu is open")
-	(g.get_node("Hud/NodeMenu") as ContextMenu).hide()
+	g.world_menu.hide()
 	await get_tree().process_frame
 	assert_eq(g.hover_text(_picked("tree")), "Chop Fern tree")
 	g.make_dialog.visible = true

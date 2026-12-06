@@ -105,17 +105,8 @@ var _rng := RandomNumberGenerator.new()
 var items := PlayerItems.new()
 ## Your bank, while it's open.
 var bank := PlayerBank.new()
-## The ground item menu: Take, Examine, Cancel (entries: [entity, item id, option]).
-var _ground_menu := ContextMenu.new()
-var _ground_entries: Array[Array] = []
-## The right-click menu for a resource node, and the node it's open for.
-var _node_menu := ContextMenu.new()
-var _menu_node: int = 0
-## The right-click menu for a station, and the station it's open for (its Proto.StationKind and its
-## number among that kind).
-var _station_menu := ContextMenu.new()
-var _menu_station_kind: int = -1
-var _menu_station: int = -1
+## The right-click menu: every option for everything under the mouse (pick_all).
+var world_menu := WorldMenu.new()
 ## "Use" picked on an inventory item: the slot and item, until the next click uses it on something
 ## (-1 and "": not using anything).
 var use_slot: int = -1
@@ -123,12 +114,6 @@ var use_item: String = ""
 ## The make-X dialogue, and the line saying what you're using.
 var make_dialog := MakeDialog.new()
 var _use_label := Label.new()
-## The right-click menu for a creature, and the creature it's open for.
-var _creature_menu := ContextMenu.new()
-var _menu_creature: int = 0
-## The right-click menu for an NPC, and the NPC it's open for.
-var _npc_menu := ContextMenu.new()
-var _menu_npc: int = 0
 ## The dialogue box: the line of the conversation you're in.
 var dialogue_box := DialogueBox.new()
 ## Your HP and maximum, as the server last said.
@@ -217,17 +202,9 @@ func _ready() -> void:
 	bank.closed.connect(_on_bank_closed)
 	_hunt_tracker.position = HUNT_TRACKER_AT
 	$Hud.add_child(_hunt_tracker)
-	_ground_menu.name = "GroundMenu"
-	_node_menu.name = "NodeMenu"
-	_creature_menu.name = "CreatureMenu"
-	_ground_menu.id_pressed.connect(_on_ground_menu_id)
-	$Hud.add_child(_ground_menu)
-	_node_menu.name = "NodeMenu"
-	_node_menu.id_pressed.connect(func(id: int) -> void: choose_node_option(_menu_node, id))
-	$Hud.add_child(_node_menu)
-	_station_menu.name = "StationMenu"
-	_station_menu.id_pressed.connect(func(id: int) -> void: choose_station_option(_menu_station_kind, _menu_station, id))
-	$Hud.add_child(_station_menu)
+	world_menu.name = "WorldMenu"
+	world_menu.chosen.connect(choose_world_entry)
+	$Hud.add_child(world_menu)
 	make_dialog.name = "MakeDialog"
 	make_dialog.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	make_dialog.position.y = 80
@@ -240,11 +217,6 @@ func _ready() -> void:
 	_use_label.position.y = 48
 	_use_label.visible = false
 	$Hud.add_child(_use_label)
-	_creature_menu.id_pressed.connect(func(id: int) -> void: choose_creature_option(_menu_creature, id))
-	$Hud.add_child(_creature_menu)
-	_npc_menu.name = "NpcMenu"
-	_npc_menu.id_pressed.connect(func(id: int) -> void: choose_npc_option(_menu_npc, id))
-	$Hud.add_child(_npc_menu)
 	hover_label.name = "HoverLabel"
 	$Hud.add_child(hover_label)
 	# Bottom centre, 10 px up, growing out from there to fit its keys.
@@ -658,29 +630,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		left_click(p)
 		get_viewport().set_input_as_handled()
 		return
-	# A right click after Use cancels it; otherwise it opens the menu of what was clicked.
+	# A right click after Use cancels it; otherwise it opens the menu of everything under the mouse.
 	if use_item != "":
 		cancel_use()
-	elif p.station >= 0:
-		open_station_menu(p.station_kind, p.station, button.position)
-	elif p.creature != 0:
-		open_creature_menu(p.creature, button.position)
-	elif p.npc != 0:
-		open_npc_menu(p.npc, button.position)
-	elif p.ground_item != null:
-		open_ground_menu(p.ground_item, button.position)
-	elif p.node != 0:
-		open_node_menu(p.node, button.position)
 	else:
-		return
+		open_world_menu(pick_all(button.position), button.position)
 	get_viewport().set_input_as_handled()
 
 
-## What's under a screen point, or null if the ray hits nothing.
+## What's under a screen point (the topmost thing, what a left click acts on), or null if the ray
+## hits nothing.
 func pick(screen_point: Vector2) -> Picked:
-	var hit := _pick(screen_point)
-	if hit.is_empty():
-		return null
+	var hits := _pick_hits(screen_point, 1)
+	return null if hits.is_empty() else picked_from(hits[0])
+
+
+## Everything under a screen point, nearest first: each thing the ray passes through (ground items,
+## creatures, NPCs, resource nodes, stations), ending with what stops it (the ground, a prop or a
+## Stash Cave), if it reaches one within WorldMenu.MAX_THINGS + 1 hits. Empty if it hits nothing.
+func pick_all(screen_point: Vector2) -> Array[Picked]:
+	var out: Array[Picked] = []
+	for hit: Dictionary in _pick_hits(screen_point, WorldMenu.MAX_THINGS + 1):
+		out.append(picked_from(hit))
+	return out
+
+
+## A ray hit ({position, collider}) sorted into a Picked.
+func picked_from(hit: Dictionary) -> Picked:
 	var collider: Object = hit["collider"]
 	var p := Picked.new()
 	p.point = hit["position"]
@@ -810,6 +786,12 @@ func left_click_action(p: Picked) -> LeftClick:
 		if me != null and p.point.distance_to(me.global_position) <= USE_HERE_M:
 			return LeftClick.USE_ITEM_HERE
 		return LeftClick.WALK
+	return action_of(p)
+
+
+## What p's own action is, Use aside: what a left click on it does with nothing in hand, and the
+## first entry it adds to the right-click menu. WALK for plain ground.
+func action_of(p: Picked) -> LeftClick:
 	if p.creature != 0:
 		return LeftClick.ATTACK
 	if p.npc != 0:
@@ -825,12 +807,26 @@ func left_click_action(p: Picked) -> LeftClick:
 	return LeftClick.WALK
 
 
-## The words for what a left click on p does: the first option of its right-click menu ("Chop Fern
+## The words for what a left click on p does: its action's entry in the right-click menu ("Chop Fern
 ## tree", "Attack Small raptor (level 6)"), or "Use Bones on Workbench" after Use. "" for plain
 ## ground, or something that has gone out of view.
 func left_click_label(p: Picked) -> String:
 	var action := left_click_action(p)
 	match action:
+		LeftClick.USE_ITEM_HERE:
+			return "Use %s here" % ItemCatalog.shared().name_of(use_item)
+		LeftClick.USE_ITEM_ON_STATION, LeftClick.USE_ITEM_ON_OTHER, LeftClick.USE_ITEM_ON_NOTHING:
+			var target := _name_of(p)
+			if target == "":
+				return ""
+			return "Use %s on %s" % [ItemCatalog.shared().name_of(use_item), target]
+	return action_label(p)
+
+
+## The words for p's own action (action_of), the first option of its catalog's menu labels: "Take
+## Hides", "Talk-to Grug", "Use Stash Cave". "" for plain ground, or something gone out of view.
+func action_label(p: Picked) -> String:
+	match action_of(p):
 		LeftClick.ATTACK:
 			var c := _entities.creature_view(p.creature)
 			return CreatureCatalog.shared().menu_labels(c.creature_id)[0] if c != null else ""
@@ -846,14 +842,16 @@ func left_click_label(p: Picked) -> String:
 			return RecipeCatalog.shared().station_menu_labels(p.station_kind)[0]
 		LeftClick.OPEN_BANK:
 			return "Use %s" % BankMarker.NAME
-		LeftClick.USE_ITEM_HERE:
-			return "Use %s here" % ItemCatalog.shared().name_of(use_item)
-		LeftClick.USE_ITEM_ON_STATION, LeftClick.USE_ITEM_ON_OTHER, LeftClick.USE_ITEM_ON_NOTHING:
-			var target := _name_of(p)
-			if target == "":
-				return ""
-			return "Use %s on %s" % [ItemCatalog.shared().name_of(use_item), target]
 	return ""
+
+
+## The words for examining p ("Examine Hides"), or "" if it has no examine text (plain ground, a
+## Stash Cave) or has gone out of view.
+func examine_label(p: Picked) -> String:
+	if action_of(p) == LeftClick.OPEN_BANK:
+		return ""
+	var n := _name_of(p)
+	return "" if n == "" else "Examine %s" % n
 
 
 ## The plain name of what p is ("Small raptor", "Workbench"), or "".
@@ -883,18 +881,6 @@ func left_click(p: Picked) -> void:
 	var action := left_click_action(p)
 	cancel_use()
 	match action:
-		LeftClick.ATTACK:
-			choose_creature_option(p.creature, CREATURE_ATTACK)
-		LeftClick.TALK:
-			choose_npc_option(p.npc, NPC_TALK)
-		LeftClick.TAKE:
-			take_ground_item(p.ground_item)
-		LeftClick.GATHER:
-			choose_node_option(p.node, NODE_GATHER)
-		LeftClick.USE_STATION:
-			use_station(p.station_kind, p.station, p.point)
-		LeftClick.OPEN_BANK:
-			use_bank(p.bank, p.point)
 		LeftClick.USE_ITEM_ON_STATION:
 			use_station(p.station_kind, p.station, p.point, slot, used)
 		LeftClick.USE_ITEM_ON_OTHER:
@@ -904,7 +890,80 @@ func left_click(p: Picked) -> void:
 		LeftClick.USE_ITEM_ON_NOTHING:
 			_chat.add_info(ChatLog.NOTHING_HAPPENS)
 		_:
+			act_on(p)
+
+
+## Does p's own action (action_of): sends its intent, or walks there if it's plain ground.
+func act_on(p: Picked) -> void:
+	match action_of(p):
+		LeftClick.ATTACK:
+			choose_creature_option(p.creature, CREATURE_ATTACK)
+		LeftClick.TALK:
+			choose_npc_option(p.npc, NPC_TALK)
+		LeftClick.TAKE:
+			if is_instance_valid(p.ground_item):
+				take_ground_item(p.ground_item)
+		LeftClick.GATHER:
+			choose_node_option(p.node, NODE_GATHER)
+		LeftClick.USE_STATION:
+			use_station(p.station_kind, p.station, p.point)
+		LeftClick.OPEN_BANK:
+			use_bank(p.bank, p.point)
+		_:
 			click_ground(p.point)
+
+
+## Shows p's examine text in chat (the server isn't asked).
+func examine(p: Picked) -> void:
+	if p.station >= 0:
+		choose_station_option(p.station_kind, p.station, STATION_EXAMINE)
+	elif p.creature != 0:
+		choose_creature_option(p.creature, CREATURE_EXAMINE)
+	elif p.npc != 0:
+		choose_npc_option(p.npc, NPC_EXAMINE)
+	elif p.ground_item != null:
+		if is_instance_valid(p.ground_item):
+			_chat.add_info(ItemCatalog.shared().examine_of(p.ground_item.item_id))
+	elif p.node != 0:
+		choose_node_option(p.node, NODE_EXAMINE)
+
+
+## The right-click menu's entries for what pick_all found (nearest first): every thing's action and
+## examine, by name, and Walk here to the point where the ray stopped (WorldMenu.arrange orders them).
+func world_menu_entries(picks: Array[Picked]) -> Array[WorldMenu.Entry]:
+	var things: Array[WorldMenu.Thing] = []
+	for p: Picked in picks:
+		var action := action_label(p)
+		var examine_text := examine_label(p)
+		if action != "" or examine_text != "":
+			things.append(WorldMenu.Thing.new(action, examine_text, p))
+	var walk: Picked = null
+	if not picks.is_empty():
+		walk = Picked.new()
+		walk.point = picks[picks.size() - 1].point
+	return WorldMenu.arrange(things, walk)
+
+
+## Opens the right-click menu at a screen point for what pick_all found there (nothing if it found
+## nothing).
+func open_world_menu(picks: Array[Picked], at: Vector2) -> void:
+	if picks.is_empty():
+		return
+	world_menu.show_entries(world_menu_entries(picks), at)
+
+
+## Does a right-click menu entry.
+func choose_world_entry(e: WorldMenu.Entry) -> void:
+	var p := e.target as Picked
+	if p == null:
+		return
+	match e.kind:
+		WorldMenu.Kind.ACTION:
+			act_on(p)
+		WorldMenu.Kind.WALK:
+			click_ground(p.point)
+		WorldMenu.Kind.EXAMINE:
+			examine(p)
 
 
 ## What the hover label says for p: "" (hidden) when there's nothing to left-click, or while a
@@ -938,12 +997,39 @@ func _update_hover(delta: float) -> void:
 	hover_label.show_text(hover_text(pick(_hover_at)), _hover_at)
 
 
-## Raycasts from the camera through a screen point: the hit (position, collider), or {}.
-func _pick(screen_point: Vector2) -> Dictionary:
+## Raycasts from the camera through a screen point: up to max_hits hits (position, collider, rid),
+## nearest first. The ray goes on through things you can click (see_through) and stops at anything
+## else, so nothing behind the ground or a wall is listed.
+func _pick_hits(screen_point: Vector2, max_hits: int) -> Array[Dictionary]:
 	var cam := _camera.camera
 	var from := cam.project_ray_origin(screen_point)
 	var to := from + cam.project_ray_normal(screen_point) * CLICK_RAY_M
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	var space := get_world_3d().direct_space_state
+	var exclude: Array[RID] = []
+	var hits: Array[Dictionary] = []
+	while hits.size() < max_hits:
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			break
+		hits.append(hit)
+		var collider: Object = hit["collider"]
+		if not see_through(collider):
+			break
+		var rid: RID = hit["rid"]
+		exclude.append(rid)
+	return hits
+
+
+## Whether a click ray carries on past this collider: an item on the ground, or a click shape (the
+## node layer: creatures, NPCs, resource nodes and stations). The ground, props and Stash Caves
+## stop it.
+static func see_through(collider: Object) -> bool:
+	if GroundItems.from_collider(collider) != null:
+		return true
+	var body := collider as CollisionObject3D
+	return body != null and body.get_collision_layer_value(ResourceNodeView.CLICK_LAYER)
 
 
 ## The first ground point straight down a ray (props and terrain only, not node click shapes).
@@ -991,19 +1077,6 @@ func use_station(kind: int, index: int, point: Vector3, slot: int = 0, item_id: 
 	if me != null:
 		me.face_point(point)
 	net.send_station_use(kind as Proto.StationKind, index, slot, item_id)
-
-
-## Opens the right-click menu for a station: for a camp fire "Cook Camp fire", "Examine Camp fire",
-## "Cancel".
-func open_station_menu(kind: int, index: int, at: Vector2) -> void:
-	_menu_station_kind = kind
-	_menu_station = index
-	_station_menu.clear()
-	var labels := RecipeCatalog.shared().station_menu_labels(kind)
-	for i in labels.size():
-		_station_menu.add_item(labels[i], i)
-	_station_menu.reset_size()
-	_station_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
 
 
 func choose_station_option(kind: int, index: int, option: int) -> void:
@@ -1129,49 +1202,10 @@ func take_ground_item(v: GroundItemView) -> void:
 	net.send_ground_take(v.entity_id)
 
 
-## The labels a ground item's menu shows (tests read this too).
+## A ground item's entries in the right-click menu: Take, Examine, Cancel (tests read this too).
 func ground_menu_labels(v: GroundItemView) -> PackedStringArray:
 	var name_text := ItemCatalog.shared().name_of(v.item_id)
 	return PackedStringArray(["Take %s" % name_text, "Examine %s" % name_text, "Cancel"])
-
-
-func open_ground_menu(v: GroundItemView, at: Vector2) -> void:
-	_ground_menu.clear()
-	_ground_entries = [[v.entity_id, v.item_id, "take"], [v.entity_id, v.item_id, "examine"], []]
-	var labels := ground_menu_labels(v)
-	for i in labels.size():
-		_ground_menu.add_item(labels[i], i)
-	_ground_menu.reset_size()
-	_ground_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
-
-
-func _on_ground_menu_id(id: int) -> void:
-	if id < 0 or id >= _ground_entries.size() or _ground_entries[id].is_empty():
-		return
-	var e: Array = _ground_entries[id]
-	var entity: int = e[0]
-	var item_id: String = e[1]
-	var option: String = e[2]
-	if option == "examine":
-		_chat.add_info(ItemCatalog.shared().examine_of(item_id))
-		return
-	var v := _ground.view(entity)
-	if v != null:
-		take_ground_item(v)
-
-
-## Opens the right-click menu for a node in view: "Chop Fern tree", "Examine Fern tree", "Cancel".
-func open_node_menu(entity: int, at: Vector2) -> void:
-	var n := _entities.node_view(entity)
-	if n == null:
-		return
-	_menu_node = entity
-	_node_menu.clear()
-	var labels := NodeCatalog.shared().menu_labels(n.node_id)
-	for i in labels.size():
-		_node_menu.add_item(labels[i], i)
-	_node_menu.reset_size()
-	_node_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
 
 
 ## Does a node menu entry: gather sends the intent (the server walks you there and decides the
@@ -1202,21 +1236,6 @@ func _on_gather_message(m: Proto.GatherMessage) -> void:
 		_chat.add_system(text)
 
 
-## Opens the right-click menu for a creature in view: "Attack Small raptor (level 6)", "Examine
-## Small raptor", "Cancel".
-func open_creature_menu(entity: int, at: Vector2) -> void:
-	var c := _entities.creature_view(entity)
-	if c == null:
-		return
-	_menu_creature = entity
-	_creature_menu.clear()
-	var labels := CreatureCatalog.shared().menu_labels(c.creature_id)
-	for i in labels.size():
-		_creature_menu.add_item(labels[i], i)
-	_creature_menu.reset_size()
-	_creature_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
-
-
 ## Does a creature menu entry: attack sends the intent (the server walks you there and fights),
 ## examine shows its examine text without asking the server.
 func choose_creature_option(entity: int, option: int) -> void:
@@ -1234,20 +1253,6 @@ func choose_creature_option(entity: int, option: int) -> void:
 			net.send_attack(entity)
 		CREATURE_EXAMINE:
 			_chat.add_info(CreatureCatalog.shared().examine_of(c.creature_id))
-
-
-## Opens the right-click menu for an NPC in view: "Talk-to Grug", "Examine Grug", "Cancel".
-func open_npc_menu(entity: int, at: Vector2) -> void:
-	var n := _entities.npc_view(entity)
-	if n == null:
-		return
-	_menu_npc = entity
-	_npc_menu.clear()
-	var labels := NpcCatalog.shared().menu_labels(n.npc_id)
-	for i in labels.size():
-		_npc_menu.add_item(labels[i], i)
-	_npc_menu.reset_size()
-	_npc_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
 
 
 ## Does an NPC menu entry: talk sends the intent (the server walks you there and opens the

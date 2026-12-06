@@ -98,8 +98,7 @@ func test_a_menu_counts_as_open_for_the_frame_it_closes_in() -> void:
 func test_every_right_click_menu_closes_on_leaving() -> void:
 	var g: GameScreen = GAME.instantiate()
 	add_child_autofree(g)
-	for path: String in ["Hud/GroundMenu", "Hud/NodeMenu", "Hud/StationMenu", "Hud/CreatureMenu"]:
-		assert_true(g.get_node(path) is ContextMenu, path)
+	assert_true(g.get_node("Hud/WorldMenu") is ContextMenu, "the world's right-click menu")
 	for path: String in ["Hud/Items/InventoryPanel", "Hud/Items/EquipmentPanel", "Hud/BankPanel"]:
 		assert_true(g.get_node(path).get("_menu") is ContextMenu, path)
 
@@ -116,8 +115,11 @@ func test_the_click_that_closes_a_menu_does_nothing_else() -> void:
 	# Use mode shows whether a click got through: any world click ends it.
 	g.use_slot = 4
 	g.use_item = "raw_lungfish"
-	g.open_station_menu(Proto.StationKind.CAMP_FIRE, 0, Vector2(50, 50))
-	var menu: ContextMenu = g.get_node("Hud/StationMenu")
+	var fire := GameScreen.Picked.new()
+	fire.station_kind = Proto.StationKind.CAMP_FIRE
+	fire.station = 0
+	g.open_world_menu([fire] as Array[GameScreen.Picked], Vector2(50, 50))
+	var menu: ContextMenu = g.get_node("Hud/WorldMenu")
 	assert_true(menu.visible)
 	g._unhandled_input(_left_press())
 	assert_eq(g.use_item, "raw_lungfish", "the click only closed the menu")

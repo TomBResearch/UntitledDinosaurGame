@@ -1,7 +1,7 @@
 ---
 title: Controls
 status: draft
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 # Controls
@@ -27,6 +27,7 @@ You play with the mouse, and the keyboard for chat and abilities.
 | Use an item on something | Pick **Use** on it, then click a creature, a tree or rock, a station, or the ground right by your feet ([Quests](quests.md)) |
 | Read your quests | Press the **Quests** button at the bottom right ([Quests](quests.md)) |
 | Move an item | Drag it to another space in your inventory |
+| See every option | Right-click: the menu lists what you can do with everything under the mouse, each with its name, like **Take Bones**, **Take Protoceratops hide**, **Attack Small raptor**, then **Walk here** and an **Examine** for each. The first option is what a left click would do. Handy when things lie on top of each other. |
 | See what a click will do | Point at something: a small label by the mouse says what a left click does, like **Chop Fern tree** or **Attack Small raptor** |
 | Close a right-click menu | Move the mouse off it, or click anywhere else. Clicking elsewhere only closes the menu: you don't walk there. |
 
