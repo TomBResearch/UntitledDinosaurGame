@@ -54,6 +54,9 @@ grep -E '^(--- |ok|PASS)' <<<"$pg_out"
 [[ "$(grep -c -- '--- PASS: TestPostgresContract ' <<<"$pg_out")" == 2 ]] || { echo "A Postgres contract didn't run"; exit 1; }
 grep -q -- '--- PASS: TestTheWorldRoleIsRestricted ' <<<"$pg_out" || { echo "The world role test didn't run"; exit 1; }
 
+echo "== Backup script: dump, check, prune and --check against a throwaway Postgres 17"
+"$REPO_ROOT/tools/test-backup.sh"
+
 echo "== Protocol decoder fuzzing (60 s)"
 (cd "$REPO_ROOT/server" && go test -run '^$' -fuzz '^FuzzDecode$' -fuzztime "${PROTO_FUZZTIME:-60s}" ./internal/proto)
 

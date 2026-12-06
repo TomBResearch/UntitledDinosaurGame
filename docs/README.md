@@ -42,6 +42,7 @@ Internal documentation for Untitled Dinosaur Game. Players never see this; the p
 
 - [operations/hosting.md](operations/hosting.md): the project server, Docker layout, domains, memory budget
 - [operations/deploy.md](operations/deploy.md): deploying to the live site, passwords, the playtest gate
+- [operations/backups.md](operations/backups.md): backing up the live database to the Mac (`tools/backup.sh`), checking a backup, and restoring one in an emergency
 - [operations/site.md](operations/site.md): building the wiki and docs site, the leak guard, and serving `/wiki/` and `/dev/`
 - [operations/local-stack.md](operations/local-stack.md): the whole M1 flow on one machine (platform, API, both worlds, the web client)
 - [decisions/](decisions/README.md): every significant technical choice, with its reasons

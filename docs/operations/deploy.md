@@ -109,3 +109,7 @@ ssh project-server 'cd /opt/udg && docker compose ps && docker compose logs --ta
 The world server and the API log JSON to stderr: joins, leaves, refused tickets and warnings, never chat text, tokens or tickets.
 
 To look at the database: `ssh project-server 'cd /opt/udg && docker compose exec postgres psql -U udg udg'`.
+
+## Backups
+
+`tools/backup.sh` dumps the live database to `~/Backups/udg/` on the Mac and keeps 30 days. `tools/backup.sh --check` proves the newest dump restores. Restoring the live database in an emergency (stop the worlds first) is in [backups.md](backups.md).
