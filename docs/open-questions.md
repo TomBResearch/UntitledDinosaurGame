@@ -19,12 +19,17 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 | # | Question | Proposal | Blocks |
 |---|---|---|---|
 | P1 | Production **email** for the shared platform (still Mailpit) | **Deferred by the owner** (2026-11-23). Later: a transactional email provider (for example SES). Until then, staff verify playtesters by hand. | Public playtests |
-| P3 | **Off-site backups** | Nightly `pg_dump` copied to S3, keeping 30 days | M7 |
+| P3 | **Off-site backups** | Nightly `pg_dump` copied to S3, keeping 30 days. **Deferred by the owner** (2026-12-06) until there are real users. Until then, the owner runs `tools/backup.sh` on the Mac (M7). | Real users |
 
 ## Answered
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-06 | M7 art | The greybox is **dressed as the starting valley**, keeping its layout and placed content. Models are **made by us in Blender**, with no downloaded packs. |
+| 2026-12-06 | M7 sound | **Synthesised by our own script** from recipes in the repo. No music yet. |
+| 2026-12-06 | M7 staff tools | Right-clicking a player shows **"Staff menu Player123"** to staff only. It opens a small popup with all the staff actions. Mutes last **1 hour, 24 hours, 7 days or permanent**, with Unmute. |
+| 2026-12-06 | M7 reports | A right-click **"Report Player123"** option, and **clicking a name in the chat box**, both open a popup with the platform's reasons and optional details. |
+| 2026-12-06 | M7 backups | For now, **a script the owner runs on the Mac**. Automated backups to S3 come later, once there are real users (P3). |
 | 2026-12-04 | M6 Grug's Cave Problem | As proposed, with two changes to the rewards: a **Fur cape** (not a Pelt cape) and **200 Crafting XP** (not Strength XP). **As proposed:** a free side quest with no requirements; Grug at the greybox cave mouth near the spawn; talk to him and he gives you 2 cooked Lungfish; kill the 3 small raptors in his cave (only those count); bring him 3 Bones; talk to him to finish. Also 1 quest point; Grug gives a new cape if you lose it; quest points show in the journal and nothing needs them yet. The cape's stats (Back slot, +1 defence, no requirement) are the proposal's first guess ([design/quests.md](design/quests.md#grugs-cave-problem-owner-2026-12-04)). |
 | 2026-12-04 | M6 Hunting | As proposed: **Hunt Master Krag** at the spawn camp gives one task at a time, at random from the creatures you qualify for (small raptor and Protoceratops at Hunting 1, 15–30 kills; the Raptor matriarch at Hunting 30 and combat 60, 3–5 kills). Each task kill gives Hunting XP equal to the creature's max HP, on top of combat XP, to whoever gets the drops. 10 Hunt points a task and 50 for every 10th in a row; skip a task for 30 points, which resets the streak (the only thing points buy in M6; a shop comes later). A task tracker. Creatures needing a Hunting level to damage are built in the engine and proved with test data only; the first real one comes with a new region ([design/skills.md](design/skills.md#hunting)). |
 | 2026-12-04 | M6 dialogue look | A box at the bottom of the screen: the NPC's name and line, options clicked or pressed 1–4, Space to continue, walking away or Esc to close ([design/quests.md](design/quests.md#dialogue)). |
