@@ -19,3 +19,14 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.mod
       - run: tools/slow-tests.sh
+      # The 300-bot load test's report: in the run's summary, and kept as an artifact.
+      - name: Load test report
+        if: always()
+        run: |
+          if [[ -f build/load-report.md ]]; then cat build/load-report.md >> "$GITHUB_STEP_SUMMARY"; else echo "The load test didn't write a report." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-report
+          path: build/load-report.md
+          if-no-files-found: ignore

@@ -53,6 +53,24 @@ Within a tick a player's frame is in event order: `chat`, `system_message` and t
 
 **Budget:** a region's tick must finish within **10 ms at p99** with its target population. The time is exported as a metric. If the tick runs over, the loop logs it and catches up by running the next tick immediately. It never skips simulation.
 
+### Bot tests
+
+Both run in the slow lane (`tools/slow-tests.sh`, nightly), as benchmarks in `internal/region`, so the fast check never runs them. Each benchmark iteration is one `Step()`, and only the step is timed.
+
+- **`BenchmarkBots`** (M0): 50 bots walk on an empty `test_greybox` for 6,000 ticks. It fails if the p99 tick is over 2 ms.
+- **`BenchmarkLoad300`** (M7, `load_test.go`): 300 bots play the whole `test_greybox` (its resource nodes, creatures, quest-area raptors and NPCs) for 6,000 ticks, five minutes of play.
+  - **Players:** they join one a tick over the first 15 s, each with every skill at a random level from 5 to 60, Premium, the starting kit with extra ammo, and a pack part full of logs.
+  - **Behaviour:** a third wield the bone club, a third the Fern slingshot and a third the Fern staff. They only send real intents (`move_to`, `attack`, `use_ability`, `gather`, `bank_open`, `bank_deposit`, `item_action` and `chat_say`), and they read only what a client could know. They walk to random places within 60 m, sometimes changing their mind. They attack a live creature within 100 m and press ability 2 or 4 now and then, gather from a node within 100 m they have the level for, bank what they gathered when their pack is full, and chat every 20–90 s, within the rate limit.
+  - **Fails if:** the p99 tick is over 10 ms, any bot is dropped, or any player's download goes over the [bandwidth budget](networking.md#bandwidth-budget): over 15 KB/s averaged over their time in the region, or over 60 KB/s in any one second, their join included.
+  - **Bytes counted:** what the session's WebSocket would carry. That's each frame `Deliver` is given, plus its WebSocket header (2 bytes, or 4 from 126 bytes, since server frames are unmasked and compression is off), plus a pong every 5 s for the client's pings.
+  - **Report:** p50, p99 and max tick, then the mean, median and busiest player's average KB/s and the busiest second (with and without each player's first second). It also lists the size of the largest join frame, the ten message types with the most bytes, and what the bots did. It goes to `build/load-report.md` (or `UDG_LOAD_REPORT`). The nightly job adds it to the run's summary and keeps it as the `load-report` artifact.
+
+  First results (2026-12-06, Apple M5 Pro):
+  - **Ticks:** p50 0.10 ms, p99 0.33 ms, max 1.0 ms.
+  - **Download:** 5.8 KB/s per player on average, 6.6 KB/s for the busiest player. The busiest second was 41.5 KB, a join with all 300 players in view (the join frame was 32.8 KB); leaving out joins, it was 30.1 KB.
+  - **Message types:** `path_started` is 71% of the bytes (about 70 B each) and `entity_enter` 23% (about 118 B each, mostly from players walking into view), with everything else under 2% each.
+  - **Scale:** every bot sees most of the others, three times the 100 entities the budget assumes. A join frame grows by about 100 B for each player in view, so a join alone would reach the 60 KB peak budget at around 550 players in view.
+
 ## Entities
 
 Plain structs in slices indexed by a per-region `EntityID` (u32, recycled with a generation counter: the slot index in the low 20 bits, so a region holds up to about a million entities, and the slot's generation in the high 12; 0 is never an id). There's no inheritance tree. Components are optional fields or side tables, checked only by the systems that need them:
