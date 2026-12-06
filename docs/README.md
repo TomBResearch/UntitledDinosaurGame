@@ -21,7 +21,7 @@ Internal documentation for Untitled Dinosaur Game. Players never see this; the p
 | [client.md](architecture/client.md) | Godot client structure, rendering limits, region streaming |
 | [backend.md](architecture/backend.md) | HTTP API: worlds, characters, join tickets, deletion hook |
 | [accounts.md](architecture/accounts.md) | How we use the shared account platform |
-| [content-pipeline.md](architecture/content-pipeline.md) | Blender → Godot → region export → server; `data/` files |
+| [content-pipeline.md](architecture/content-pipeline.md) | Blender → Godot → region export → server; `data/` files; sound recipes |
 | [security.md](architecture/security.md) | Authority rules, validation, rate limits, required tests |
 
 ## Design

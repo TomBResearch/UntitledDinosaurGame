@@ -5,6 +5,12 @@ extends Node3D
 ## entity manager passes in, plus any ErrorBlend correction still running. Its height comes from
 ## the path's waypoints (the server sends y), so it follows the navmesh up slopes and steps.
 
+## A foot lands (once per bob of the walk, every BOB_STRIDE_M walked): the footstep sound.
+signal stepped
+## The gathering swing reached the bottom of its lean (STRIKE_AT of the way through each swing):
+## the chop, strike, dig or splash. swing counts from 0 each time gathering starts.
+signal struck(swing: int)
+
 ## How fast the model turns to face where it's going, in radians a second (cosmetic).
 const TURN_SPEED := 12.0
 ## A small up-and-down bob while walking, so you can see who is moving (cosmetic).
@@ -14,6 +20,8 @@ const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
 ## The gathering animation: a lean forward and back, like a chop or a dig (cosmetic).
 const GATHER_SWING_S := 0.9
 const GATHER_LEAN_RAD := 0.35
+## How far through each gathering swing it strikes: where the lean is deepest.
+const STRIKE_AT := 0.5
 ## Where the HP bar (between the head and the name) and hit splats go over a player (metres).
 const BAR_HEIGHT_M := 1.9
 const SPLAT_HEIGHT_M := 1.3
@@ -35,6 +43,8 @@ var _walked_m: float = 0.0
 ## Whether the player is gathering (gather_started until gather_stopped), and for how long.
 var gathering: bool = false
 var _gather_s: float = 0.0
+## The skill of the node being gathered from, for its sound ("" while making things at a station).
+var gather_skill: String = ""
 var player_name: String = ""
 var combat_level: int = 0
 var dead: bool = false
@@ -255,14 +265,21 @@ func face_point(point: Vector3) -> void:
 		_model.rotation.y = _yaw
 
 
-## Starts or stops the gathering animation, facing the node at target.
-func set_gathering(on: bool, target: Vector3) -> void:
+## Starts or stops the gathering animation, facing the node at target. skill is the node's (for the
+## strike's sound); making things at a station has none.
+func set_gathering(on: bool, target: Vector3, skill: String = "") -> void:
 	gathering = on
+	gather_skill = skill if on else ""
 	_gather_s = 0.0
 	if on:
 		face_point(target)
 	elif _model != null:
 		_model.rotation.x = 0.0
+
+
+## How many gathering strikes have happened by a time into gathering.
+static func strikes_by(seconds: float) -> int:
+	return floori(seconds / GATHER_SWING_S - STRIKE_AT) + 1
 
 
 ## The gathering lean at a time into the swing, in radians: 0 at the start of each swing.
@@ -285,15 +302,22 @@ func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 	if heading != Vector3.ZERO:
 		_target_yaw = _yaw_of(heading)
 		var moved := before.distance_to(position)
+		var strides := floori(_walked_m / BOB_STRIDE_M)
 		_walked_m += moved
+		if floori(_walked_m / BOB_STRIDE_M) > strides:
+			stepped.emit()
 	else:
 		_walked_m = 0.0
 	_yaw = lerp_angle(_yaw, _target_yaw, minf(TURN_SPEED * dt_ms / 1000.0, 1.0))
 	_model.rotation.y = _yaw
 	_model.position.y = absf(sin(_walked_m * PI / BOB_STRIDE_M)) * BOB_HEIGHT_M
 	if gathering:
+		var swings := strikes_by(_gather_s)
 		_gather_s += dt_ms / 1000.0
 		_model.rotation.x = -gather_lean(_gather_s)
+		var now := strikes_by(_gather_s)
+		if now > swings:
+			struck.emit(now - 1)
 	elif _swing_s >= 0.0:
 		_swing_s += dt_ms / 1000.0
 		_model.rotation.x = -swing_lean(_swing_s)

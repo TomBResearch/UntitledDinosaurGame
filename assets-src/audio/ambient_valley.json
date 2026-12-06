@@ -1,0 +1,15 @@
+{
+  "about": "The valley around you, looped: wind in the ferns, insects humming, and the odd bird call. No music.",
+  "rate": 16000,
+  "length_s": 8.0,
+  "loop": true,
+  "crossfade_s": 1.0,
+  "peak_db": -17,
+  "layers": [
+    { "about": "Low wind, swelling and easing over the loop", "wave": "noise", "noise": "brown", "filter": { "type": "lowpass", "hz": 380, "lfo_hz": 0.25, "lfo_depth": 0.3 }, "tremolo": { "hz": 0.125, "depth": 0.45 } },
+    { "about": "Wind in the ferns", "wave": "noise", "noise": "pink", "gain_db": -9, "filter": { "type": "bandpass", "hz": 1100, "q": 0.6, "lfo_hz": 0.375, "lfo_depth": 0.4 }, "tremolo": { "hz": 0.25, "depth": 0.75 } },
+    { "about": "Insects", "wave": "noise", "gain_db": -20, "filter": { "type": "bandpass", "hz": 4700, "q": 6 }, "tremolo": { "hz": 23, "depth": 0.6 } },
+    { "about": "A small bird's chirp", "wave": "sine", "hz": 2900, "to_hz": 3700, "length_s": 0.09, "gain_db": -5, "env": { "attack_s": 0.01, "decay_s": 0.07 }, "vibrato": { "hz": 40, "depth": 0.03 }, "scatter": { "count": 7, "from_s": 0.3, "to_s": 7.5, "hz_jitter": 0.2, "gain_jitter_db": 9 } },
+    { "about": "A bigger bird's falling call, far off", "wave": "sine", "hz": 1900, "to_hz": 1350, "length_s": 0.22, "gain_db": -9, "env": { "attack_s": 0.02, "decay_s": 0.18 }, "scatter": { "count": 3, "from_s": 1.0, "to_s": 7.0, "hz_jitter": 0.08, "gain_jitter_db": 4 } }
+  ]
+}

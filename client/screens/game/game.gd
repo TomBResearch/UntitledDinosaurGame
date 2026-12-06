@@ -143,6 +143,11 @@ var _hover_camera := Transform3D()
 var hover_looks: int = 0
 ## The ability bar (keys 1-4), and attacks' shapes on the ground.
 var ability_bar := AbilityBar.new()
+## Sounds in the world, and the ambient loop (docs/architecture/client.md#sound).
+var sounds := SoundPlayer.new()
+## The Settings button at the top right, and the window it opens.
+var settings_button := Button.new()
+var settings_panel := SettingsPanel.new()
 var ground_shapes := GroundShapes.new()
 ## Dash was picked from the bar (or with the mouse off the world): the next ground click or tap is
 ## where to dash.
@@ -293,6 +298,20 @@ func _ready() -> void:
 	quest_complete_box.name = "QuestComplete"
 	$Hud.add_child(quest_complete_box)
 	quest_complete_box.place_at_top(80.0)
+	sounds.name = "Sounds"
+	add_child(sounds)
+	settings_button.name = "Settings"
+	settings_button.text = "Settings"
+	settings_button.toggle_mode = true
+	settings_button.focus_mode = Control.FOCUS_NONE
+	settings_button.toggled.connect(func(on: bool) -> void: settings_panel.visible = on)
+	$Hud.add_child(settings_button)
+	settings_panel.name = "SettingsPanel"
+	settings_panel.visibility_changed.connect(func() -> void:
+		settings_button.set_pressed_no_signal(settings_panel.visible))
+	$Hud.add_child(settings_panel)
+	settings_panel.bind(Sound.settings)
+	_place_top_buttons()
 
 
 ## Connects to the world with these options. join_ticket is the API's ticket for options.server_url
@@ -388,6 +407,8 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	_characters.pressed.connect(func() -> void:
 		_characters.disabled = true
 		leave_requested.emit())
+	_place_top_buttons()
+	sounds.attach(net, _entities, _camera.camera, Sound)
 	_demo_timer = DEMO_MIN_S
 	_connect()
 
@@ -460,6 +481,28 @@ func _load_region(id: String) -> void:
 	_region = scene.instantiate()
 	add_child(_region)
 	move_child(_region, 0)
+	sounds.set_ambient(SoundMap.ambient_for(id))
+
+
+## Puts the Settings button at the top right, left of Characters and Log out when they show, and
+## its window under it.
+func _place_top_buttons() -> void:
+	var right := -10.0
+	for b: Button in [_log_out, _characters]:
+		if b.visible:
+			right = minf(right, b.offset_left - 8.0)
+	settings_button.anchor_left = 1.0
+	settings_button.anchor_right = 1.0
+	settings_button.offset_right = right
+	settings_button.offset_left = right - 90.0
+	settings_button.offset_top = 8.0
+	settings_button.offset_bottom = 38.0
+	settings_panel.anchor_left = 1.0
+	settings_panel.anchor_right = 1.0
+	settings_panel.offset_right = right
+	settings_panel.offset_left = right - settings_panel.custom_minimum_size.x
+	settings_panel.offset_top = 44.0
+	settings_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
 
 func _on_self_spawned(view: PlayerView) -> void:

@@ -35,7 +35,9 @@ Rows marked *(planned)* don't exist yet.
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble, the gathering lean) and the placeholder caveman (`CavemanModel`, `caveman.tscn`), drawn from a look. *(planned)* creatures |
 | `entities/creature/` | `CreatureView`: a greybox raptor or protoceratops from its data, with its name and level, an HP bar, an attack lunge, a fall when it dies, and a click shape |
 | `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
-| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/`, `ui/quests/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel`, `QuestPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/quests/quest_complete.gd`: the `QuestCompleteBox`. `ui/make/`: the `MakeDialog` (make-X). `ui/abilities/`: the `AbilityBar`. `ui/context_menu/`: `ContextMenu` (every right-click menu) and `WorldMenu` (the world's). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue |
+| `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/`, `ui/quests/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel`, `QuestPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/quests/quest_complete.gd`: the `QuestCompleteBox`. `ui/make/`: the `MakeDialog` (make-X). `ui/abilities/`: the `AbilityBar`. `ui/settings/`: the `SettingsPanel` (volume and mute). `ui/context_menu/`: `ContextMenu` (every right-click menu) and `WorldMenu` (the world's). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue |
+| `autoload/sound.gd`, `audio/` | The `Sound` autoload (all its code is `UiSound`): the player's sound settings and the click on every button and menu. `audio/`: `SoundMap` (which sound plays for what), `SoundPlayer` (sounds in the world and the ambient loop), `SoundSettings` and `SettingsStore` (settings kept in the browser or a user file) ([Sound](#sound)) |
+| `assets/audio/` | **Generated** sounds (`.wav`), built from `assets-src/audio/` by `tools/synth-audio.py` ([content-pipeline.md](content-pipeline.md#sound)). Committed and checked. |
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
@@ -335,6 +337,34 @@ Staff (moderator and up) get a "Staff menu Player123" entry when they right-clic
 - **Teleport:** the server's `path_stopped` puts you there; the client snaps any jump of 20 m or more instead of sliding.
 - **Tests** (`tests/test_staff.gd`): click boxes on other players and not you; the menu entry for staff and not for a premium player, and that it sends `staff_open`; the window's buttons for a muted and an unmuted player and the intents they send; the items window; the chat lines; the kicked overlay. `tests/test_launch_options.gd`: the `role` option and dev ticket.
 
+### Sound
+
+Every sound is synthesised from a recipe ([content-pipeline.md](content-pipeline.md#sound), [ADR 0024](../decisions/0024-synthesised-sound.md)). The client plays them for what the server sends and for what it already draws. It decides nothing (rule 2), and nothing about sound goes to the server.
+
+| Sound | Plays when | Where |
+|---|---|---|
+| `step` | A walking player's foot lands: once per bob of the walk (`PlayerView.BOB_STRIDE_M`, 0.9 m) along the path the server sent. `PlayerView.stepped`, through `EntityManager.footstep`. | At their feet |
+| `hit`, `miss` | `hit`, with an amount above 0 or of 0 (`SoundMap.for_hit`) | At the target |
+| `death` | `died` (players and creatures) | At them |
+| `chop`, `mine`, `dig`, `splash`, `pick` | The bottom of each gathering swing (`PlayerView.STRIKE_AT`, halfway through each 0.9 s lean) between `gather_started` and `gather_stopped`, by the node's skill (`SoundMap.for_gather`). Angling splashes only on every third swing. Making things at a station is quiet. `PlayerView.struck`, through `EntityManager.gather_struck`. | At the player |
+| `eat` | `ate` | Flat |
+| `level_up` | `level_up` | Flat |
+| `click` | Any button's `pressed`, and any `PopupMenu`'s `index_pressed` (every right-click menu), hooked as nodes enter the tree (`UiSound._on_node_added`) | Flat |
+| `ambient_valley` | Looping from the region's load (`SoundMap.ambient_for`; every region is the valley for now) | Flat |
+
+The gathering strikes and footsteps follow the client's own cosmetic animation, not a server tick: the server doesn't send each swing, and doesn't need to.
+
+**Not sounded yet:** making things at stations (`make_started`), drinking (`drank`), shots and casts (`projectile`), abilities, creature footsteps, quest completion and respawn. They'd each be a recipe and a line in `SoundMap` and `SoundPlayer`; the server already sends all of them.
+
+- **In the world** (`SoundPlayer`, a child of the game screen): a pool of `VOICES` (12) `AudioStreamPlayer3D`s with inverse-distance fading (full loudness within `UNIT_M`, 6 m) cut off at `RANGE_M` (30 m). A sound further than that from you isn't played at all. If every voice is busy, a new sound takes the oldest voice, except footsteps, which wait. Each sound's pitch varies by up to ±6% so repeats don't sound the same.
+- **The listener** (`AudioListener3D`) stands at your character's head and turns with the camera, so your own sounds are as loud at any zoom, and left and right match the screen.
+- **Flat sounds** (`UiSound`, the `Sound` autoload) play through 4 `AudioStreamPlayer`s; it outlives screen changes, so the character and world screens click too.
+- **Settings** (`SoundSettings`): one volume (0–100%, default 80%) and a mute, on the Master bus. The bus gets the volume squared (50% is −12 dB), so the slider feels even. They're kept on this device by `SettingsStore`: `localStorage` on the web (`udg.sound.volume`, `udg.sound.muted`), `user://settings.cfg` on the desktop. A blocked `localStorage` (private browsing) keeps the setting until the page closes. Odd saved values fall back to the defaults.
+- **The Settings window** (`SettingsPanel`): the HUD's Settings button at the top right (left of Characters and Log out when they show) opens it, with the Volume slider and Mute all sound. Changes are heard at once and saved.
+- **Browsers block audio until the first click, tap or key.** Godot's web audio resumes its `AudioContext` on the first input event, so nothing extra is needed: the ambient loop, already started, is heard from that moment. Tried by suspending the context by hand, then clicking the ground: it resumed.
+- **On the web** (single-threaded, [ADR 0013](../decisions/0013-region-streaming-web-threads.md)) Godot plays sounds as Web Audio samples. It registers each one the first time it plays, which made that first play late, so `UiSound.register_all` registers every sound at start. Godot loops a sample by restarting it when it ends; at an 8 s loop that's once every 8 s, and it restarted within the same audio frame when tried.
+- **Tests** (`tests/test_sound.gd`): every sound's file exists and is used, only the ambient loops, the mapping for hits, misses and every gathering skill, hits, misses and deaths placed in the world, nothing past the range or out of view, the listener at your head, level-ups and eating flat, footsteps never stealing a voice, a footstep every stride and none standing still, strikes at the bottom of each swing and by the node's skill, settings defaults, reloads (memory and a real file), odd values, the Master bus, button and menu clicks, the Settings window saving what it changes, the button's place, and the game playing the region's ambience.
+
 ### Launch options and dev aids
 
 - **Web:** query string, for example `index.html?name=Grug&server=ws://127.0.0.1:8090/w/dev`.
@@ -380,6 +410,7 @@ Decided by the M0 streaming spike: [ADR 0013](../decisions/0013-region-streaming
 | Triangles on screen | under 400k |
 | Characters on screen | up to 100 at full detail, simpler models beyond 30 m |
 | Initial download | under 25 MB compressed before the login screen (engine plus core) |
+| Sound | at most 12 world sounds and 4 flat ones at once; every sound together about 113 KB in the download |
 
 Mobile browsers are an [open question](../open-questions.md).
 

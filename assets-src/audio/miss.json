@@ -1,0 +1,8 @@
+{
+  "about": "A swing that misses: a quick whoosh of air.",
+  "length_s": 0.3,
+  "peak_db": -9,
+  "layers": [
+    { "about": "Whoosh", "wave": "noise", "noise": "pink", "env": { "attack_s": 0.09, "decay_s": 0.18 }, "filter": { "type": "bandpass", "hz": 450, "to_hz": 2200, "q": 1.4 } }
+  ]
+}
