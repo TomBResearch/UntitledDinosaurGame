@@ -59,7 +59,10 @@ type entity struct {
 	pendingMove                           bool
 	moveTarget                            navmesh.Vec3
 	moveTokens, chatTokens, invalidTokens bucket
-	itemTokens, staffTokens               bucket
+	itemTokens, staffTokens, reportTokens bucket
+	// heard is the last chat lines the player was sent, in memory only, to go with a report they
+	// send (report.go). Nil when none are kept.
+	heard *heard
 	// items are the player's inventory and equipment: only the item module changes them. worn is
 	// the ids of what they're wearing, in slot order, as entity_enter and worn_changed send it.
 	items item.Holder

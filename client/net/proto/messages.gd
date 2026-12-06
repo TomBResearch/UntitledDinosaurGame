@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xe9b095a1
+const PROTOCOL_HASH: int = 0x645d109e
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -330,6 +330,30 @@ enum MuteNote {
 	STILL_MUTED = 2,
 }
 
+## Why you're reporting a player: the account platform's report reasons
+## (docs/architecture/security.md, "Reports").
+enum ReportReason {
+	CHEATING = 0,
+	HARASSMENT = 1,
+	OFFENSIVE_NAME = 2,
+	INAPPROPRIATE_CHAT = 3,
+	OTHER = 4,
+}
+
+## What came of a report (report_result).
+enum ReportOutcome {
+	## Sent to staff, with the chat you saw.
+	SENT = 0,
+	## You can't report yourself.
+	YOURSELF = 1,
+	## No such player: they aren't here, and nothing they said reached you.
+	UNKNOWN = 2,
+	## You've sent the most reports allowed in an hour (data/progression.json reports.per_hour).
+	RATE_LIMITED = 3,
+	## The report couldn't be sent just now. Try again.
+	FAILED = 4,
+}
+
 # Message ids.
 const MSG_HELLO: int = 1
 const MSG_PING: int = 2
@@ -357,6 +381,7 @@ const MSG_STAFF_MUTE: int = 41
 const MSG_STAFF_KICK: int = 42
 const MSG_STAFF_TELEPORT: int = 43
 const MSG_STAFF_VIEW_ITEMS: int = 44
+const MSG_REPORT_PLAYER: int = 45
 const MSG_WELCOME: int = 64
 const MSG_PONG: int = 65
 const MSG_PATH_STARTED: int = 66
@@ -425,6 +450,7 @@ const MSG_STAFF_PANEL: int = 201
 const MSG_STAFF_ITEMS: int = 202
 const MSG_STAFF_RESULT: int = 203
 const MSG_MUTE_STATE: int = 204
+const MSG_REPORT_RESULT: int = 205
 
 const _MAX_U63: int = 0x7fffffffffffffff
 
@@ -758,6 +784,8 @@ static func new_message(id: int) -> Message:
 			return StaffTeleport.new()
 		MSG_STAFF_VIEW_ITEMS:
 			return StaffViewItems.new()
+		MSG_REPORT_PLAYER:
+			return ReportPlayer.new()
 		MSG_WELCOME:
 			return Welcome.new()
 		MSG_PONG:
@@ -894,6 +922,8 @@ static func new_message(id: int) -> Message:
 			return StaffResult.new()
 		MSG_MUTE_STATE:
 			return MuteState.new()
+		MSG_REPORT_RESULT:
+			return ReportResult.new()
 	return null
 
 
@@ -1787,6 +1817,45 @@ class StaffViewItems extends Message:
 
 	func decode_body(r: Reader) -> void:
 		entity = r.u32()
+
+
+## Report a player to staff (docs/architecture/security.md, "Reports"), from the right-click menu or
+## a name in the chat box. The server finds them (the entity id if it's still them, otherwise by name
+## among the players here and the speakers of the chat lines you were sent), refuses yourself, limits
+## reports to reports.per_hour, and sends the report with the last chat lines you were sent to the
+## account platform. The answer is report_result.
+class ReportPlayer extends Message:
+	## Their entity id, or 0 if you don't know it.
+	var entity: int = 0
+	## Their name, as you were shown it.
+	var name: String = ""
+	var reason: ReportReason = ReportReason.CHEATING
+	## Anything you'd like to add (at most data/progression.json reports.details_max_chars characters).
+	var details: String = ""
+
+	func message_id() -> int:
+		return MSG_REPORT_PLAYER
+
+	func message_name() -> String:
+		return "report_player"
+
+	func direction() -> Dir:
+		return Dir.FROM_CLIENT
+
+	func max_body_size() -> int:
+		return 857
+
+	func encode_body(w: Writer) -> void:
+		w.u32(entity)
+		w.utf8(name, 48)
+		w.enum8(reason, 5)
+		w.utf8(details, 800)
+
+	func decode_body(r: Reader) -> void:
+		entity = r.u32()
+		name = r.utf8(48)
+		reason = r.enum8(5) as ReportReason
+		details = r.utf8(800)
 
 
 ## Reply to hello once the ticket is accepted.
@@ -3931,3 +4000,30 @@ class MuteState extends Message:
 		note = r.enum8(3) as MuteNote
 		permanent = (f & (1 << 0)) != 0
 		seconds = r.u32()
+
+
+## What came of a report you sent (report_player). Sent only to you.
+class ReportResult extends Message:
+	var outcome: ReportOutcome = ReportOutcome.SENT
+	## The player you reported, as you named them.
+	var name: String = ""
+
+	func message_id() -> int:
+		return MSG_REPORT_RESULT
+
+	func message_name() -> String:
+		return "report_result"
+
+	func direction() -> Dir:
+		return Dir.FROM_SERVER
+
+	func max_body_size() -> int:
+		return 50
+
+	func encode_body(w: Writer) -> void:
+		w.enum8(outcome, 5)
+		w.utf8(name, 48)
+
+	func decode_body(r: Reader) -> void:
+		outcome = r.enum8(5) as ReportOutcome
+		name = r.utf8(48)

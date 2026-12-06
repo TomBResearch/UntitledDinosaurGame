@@ -372,7 +372,7 @@ func (r *Region) endTalk(e *entity, tell bool) {
 func keepsTalk(msg proto.Message) bool {
 	switch msg.(type) {
 	case *proto.DialogueReply, *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate, *proto.ItemMove,
-		*proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffViewItems:
+		*proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffViewItems, *proto.ReportPlayer:
 		return true
 	}
 	return false

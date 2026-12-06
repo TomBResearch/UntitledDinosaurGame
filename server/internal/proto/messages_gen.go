@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0xe9b095a1
+const ProtocolHash uint32 = 0x645d109e
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -50,6 +50,7 @@ const (
 	MsgStaffKick            MsgID = 42
 	MsgStaffTeleport        MsgID = 43
 	MsgStaffViewItems       MsgID = 44
+	MsgReportPlayer         MsgID = 45
 	MsgWelcome              MsgID = 64
 	MsgPong                 MsgID = 65
 	MsgPathStarted          MsgID = 66
@@ -118,6 +119,7 @@ const (
 	MsgStaffItems           MsgID = 202
 	MsgStaffResult          MsgID = 203
 	MsgMuteState            MsgID = 204
+	MsgReportResult         MsgID = 205
 )
 
 // String returns the message's schema name.
@@ -175,6 +177,8 @@ func (id MsgID) String() string {
 		return "staff_teleport"
 	case MsgStaffViewItems:
 		return "staff_view_items"
+	case MsgReportPlayer:
+		return "report_player"
 	case MsgWelcome:
 		return "welcome"
 	case MsgPong:
@@ -311,6 +315,8 @@ func (id MsgID) String() string {
 		return "staff_result"
 	case MsgMuteState:
 		return "mute_state"
+	case MsgReportResult:
+		return "report_result"
 	}
 	return fmt.Sprintf("message(%d)", uint8(id))
 }
@@ -370,6 +376,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromClient, 5, true
 	case MsgStaffViewItems:
 		return FromClient, 5, true
+	case MsgReportPlayer:
+		return FromClient, 857, true
 	case MsgWelcome:
 		return FromServer, 44, true
 	case MsgPong:
@@ -506,6 +514,8 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 		return FromServer, 68, true
 	case MsgMuteState:
 		return FromServer, 7, true
+	case MsgReportResult:
+		return FromServer, 50, true
 	}
 	return 0, 0, false
 }
@@ -564,6 +574,8 @@ func newMessage(id MsgID) Message {
 		return &StaffTeleport{}
 	case MsgStaffViewItems:
 		return &StaffViewItems{}
+	case MsgReportPlayer:
+		return &ReportPlayer{}
 	case MsgWelcome:
 		return &Welcome{}
 	case MsgPong:
@@ -700,6 +712,8 @@ func newMessage(id MsgID) Message {
 		return &StaffResult{}
 	case MsgMuteState:
 		return &MuteState{}
+	case MsgReportResult:
+		return &ReportResult{}
 	}
 	return nil
 }
@@ -1141,6 +1155,40 @@ const (
 )
 
 const muteNoteCount = 3
+
+// Why you're reporting a player: the account platform's report reasons
+// (docs/architecture/security.md, "Reports").
+type ReportReason uint8
+
+// ReportReason values.
+const (
+	ReportReasonCheating          ReportReason = 0
+	ReportReasonHarassment        ReportReason = 1
+	ReportReasonOffensiveName     ReportReason = 2
+	ReportReasonInappropriateChat ReportReason = 3
+	ReportReasonOther             ReportReason = 4
+)
+
+const reportReasonCount = 5
+
+// What came of a report (report_result).
+type ReportOutcome uint8
+
+// ReportOutcome values.
+const (
+	// Sent to staff, with the chat you saw.
+	ReportOutcomeSent ReportOutcome = 0
+	// You can't report yourself.
+	ReportOutcomeYourself ReportOutcome = 1
+	// No such player: they aren't here, and nothing they said reached you.
+	ReportOutcomeUnknown ReportOutcome = 2
+	// You've sent the most reports allowed in an hour (data/progression.json reports.per_hour).
+	ReportOutcomeRateLimited ReportOutcome = 3
+	// The report couldn't be sent just now. Try again.
+	ReportOutcomeFailed ReportOutcome = 4
+)
+
+const reportOutcomeCount = 5
 
 // A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
 // waypoints, stopping at the last one. Position at tick t is speed * (t - start_tick) along it.
@@ -1876,6 +1924,38 @@ func (m *StaffViewItems) decode(d *decoder) {
 
 // MessageID returns MsgStaffViewItems.
 func (*StaffViewItems) MessageID() MsgID { return MsgStaffViewItems }
+
+// Report a player to staff (docs/architecture/security.md, "Reports"), from the right-click menu or
+// a name in the chat box. The server finds them (the entity id if it's still them, otherwise by name
+// among the players here and the speakers of the chat lines you were sent), refuses yourself, limits
+// reports to reports.per_hour, and sends the report with the last chat lines you were sent to the
+// account platform. The answer is report_result.
+type ReportPlayer struct {
+	// Their entity id, or 0 if you don't know it.
+	Entity uint32
+	// Their name, as you were shown it.
+	Name   string
+	Reason ReportReason
+	// Anything you'd like to add (at most data/progression.json reports.details_max_chars characters).
+	Details string
+}
+
+func (m *ReportPlayer) encode(e *encoder) {
+	e.u32(m.Entity)
+	e.str(m.Name, 48)
+	e.enum(uint8(m.Reason), reportReasonCount)
+	e.str(m.Details, 800)
+}
+
+func (m *ReportPlayer) decode(d *decoder) {
+	m.Entity = d.u32()
+	m.Name = d.str(48)
+	m.Reason = ReportReason(d.enum(reportReasonCount))
+	m.Details = d.str(800)
+}
+
+// MessageID returns MsgReportPlayer.
+func (*ReportPlayer) MessageID() MsgID { return MsgReportPlayer }
 
 // Reply to hello once the ticket is accepted.
 type Welcome struct {
@@ -3595,6 +3675,26 @@ func (m *MuteState) decode(d *decoder) {
 
 // MessageID returns MsgMuteState.
 func (*MuteState) MessageID() MsgID { return MsgMuteState }
+
+// What came of a report you sent (report_player). Sent only to you.
+type ReportResult struct {
+	Outcome ReportOutcome
+	// The player you reported, as you named them.
+	Name string
+}
+
+func (m *ReportResult) encode(e *encoder) {
+	e.enum(uint8(m.Outcome), reportOutcomeCount)
+	e.str(m.Name, 48)
+}
+
+func (m *ReportResult) decode(d *decoder) {
+	m.Outcome = ReportOutcome(d.enum(reportOutcomeCount))
+	m.Name = d.str(48)
+}
+
+// MessageID returns MsgReportResult.
+func (*ReportResult) MessageID() MsgID { return MsgReportResult }
 
 // Message is one protocol message. Only the generated message types implement it.
 type Message interface {
