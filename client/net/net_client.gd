@@ -131,6 +131,8 @@ signal staff_items(msg: Proto.StaffItems)
 signal staff_result(msg: Proto.StaffResult)
 ## You've been muted or unmuted, or you're still muted (mute_state).
 signal mute_state(msg: Proto.MuteState)
+## What came of a report you sent (report_result).
+signal report_result(msg: Proto.ReportResult)
 signal kicked(reason: Proto.KickReason)
 ## The connection is gone. kicked is true if a kick explained it first.
 signal disconnected(detail: String, was_kicked: bool)
@@ -384,6 +386,18 @@ func send_staff_view_items(entity: int) -> void:
 	_send(m)
 
 
+## Reports a player to staff (anyone may): entity if they're in view (0 if not), and their name as
+## shown. The server finds them, sends the report with the chat you were sent, and answers with
+## report_result.
+func send_report_player(entity: int, player_name: String, reason: Proto.ReportReason, details: String) -> void:
+	var m := Proto.ReportPlayer.new()
+	m.entity = entity
+	m.name = player_name
+	m.reason = reason
+	m.details = details
+	_send(m)
+
+
 ## Asks to turn auto-retaliate on or off.
 func send_set_auto_retaliate(on: bool) -> void:
 	var m := Proto.SetAutoRetaliate.new()
@@ -611,6 +625,8 @@ func _dispatch(m: Proto.Message, received_ms: float) -> void:
 			staff_result.emit(m as Proto.StaffResult)
 		Proto.MSG_MUTE_STATE:
 			mute_state.emit(m as Proto.MuteState)
+		Proto.MSG_REPORT_RESULT:
+			report_result.emit(m as Proto.ReportResult)
 		Proto.MSG_KICK:
 			_kicked = true
 			kicked.emit((m as Proto.Kick).reason)

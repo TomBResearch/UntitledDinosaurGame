@@ -10,6 +10,8 @@ extends Control
 
 ## A line to send. Already stripped, never empty.
 signal submitted(text: String)
+## Another player's name was clicked (to report them): their entity id when they spoke, and name.
+signal name_clicked(entity: int, player_name: String)
 
 const DATA_PATH := "res://data/progression.json"
 const NAME_COLOR := Color(0.55, 0.82, 1.0)
@@ -32,6 +34,8 @@ func _ready() -> void:
 	_input.text_submitted.connect(_on_text_submitted)
 	_input.gui_input.connect(_on_input_gui_input)
 	_input.focus_exited.connect(_on_input_focus_exited)
+	_view.meta_underlined = false
+	_view.meta_clicked.connect(_on_meta_clicked)
 	close()
 
 
@@ -44,9 +48,11 @@ static func max_chars_from_data() -> int:
 	return roundi(max_chars)
 
 
-## Adds a player's line.
-func add_chat(speaker: String, text: String, role: Proto.Role, from_self: bool) -> void:
-	_add(ChatLog.Line.new(speaker, text, role, from_self))
+## Adds a player's line. entity is the speaker's: clicking another player's name reports them.
+func add_chat(speaker: String, text: String, role: Proto.Role, from_self: bool, entity: int = 0) -> void:
+	var line := ChatLog.Line.new(speaker, text, role, from_self)
+	line.entity = entity
+	_add(line)
 
 
 ## Adds a line of game text (system_message).
@@ -66,6 +72,17 @@ func add_info(text: String) -> void:
 	var line := ChatLog.Line.new("", text, Proto.Role.NORMAL, false)
 	line.is_info = true
 	_add(line)
+
+
+## Clicks another player's name in the newest line they said, as a click in the log does (tests).
+## False if there's no such name.
+func click_name(player_name: String) -> bool:
+	for i in range(chat_log.size() - 1, -1, -1):
+		var line := chat_log.lines[i]
+		if line.name == player_name and not line.is_self:
+			_on_meta_clicked(_meta(line))
+			return true
+	return false
 
 
 ## What the log shows, as plain text (for tests).
@@ -149,6 +166,29 @@ func _draw_line(line: ChatLog.Line, first: bool) -> void:
 		_view.add_text("[%s] " % badge)
 		_view.pop()
 	_view.push_color(SELF_NAME_COLOR if line.is_self else NAME_COLOR)
-	_view.add_text(line.name + ": ")
+	if line.is_self:
+		_view.add_text(line.name)
+	else:
+		# Another player's name is a link: clicking it reports them.
+		_view.push_meta(_meta(line))
+		_view.add_text(line.name)
+		_view.pop()
+	_view.add_text(": ")
 	_view.pop()
 	_view.add_text(line.text)
+
+
+## What a name link carries: who said it.
+static func _meta(line: ChatLog.Line) -> Dictionary:
+	return {"entity": line.entity, "name": line.name}
+
+
+func _on_meta_clicked(meta: Variant) -> void:
+	if not meta is Dictionary:
+		return
+	var d: Dictionary = meta
+	if not d.has("name"):
+		return
+	var entity: int = d.get("entity", 0)
+	var who: String = d["name"]
+	name_clicked.emit(entity, who)
