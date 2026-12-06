@@ -152,13 +152,11 @@ func test_a_left_click_talks_and_the_label_says_so() -> void:
 	assert_eq(g.left_click_label(p), "Use Bones on Grug")
 	g.cancel_use()
 
-	# The right-click menu: Talk-to, Examine (no server), Cancel.
-	g.open_npc_menu(GRUG, Vector2(100, 100))
-	var menu: PopupMenu = g.get_node("Hud/NpcMenu")
-	assert_eq(menu.item_count, 3)
-	assert_eq(menu.get_item_text(0), "Talk-to Grug")
-	assert_eq(menu.get_item_text(1), "Examine Grug")
-	menu.id_pressed.emit(GameScreen.NPC_TALK)
+	# The right-click menu: Talk-to, Walk here, Examine (no server), Cancel.
+	g.open_world_menu([p] as Array[GameScreen.Picked], Vector2(100, 100))
+	var menu: WorldMenu = g.get_node("Hud/WorldMenu")
+	assert_eq(menu.labels(), PackedStringArray(["Talk-to Grug", "Walk here", "Examine Grug", "Cancel"]))
+	menu.id_pressed.emit(0)
 	menu.hide()
 	g.choose_npc_option(GRUG, GameScreen.NPC_EXAMINE)
 	assert_string_contains((g.get_node("Hud/ChatBox") as ChatBox).shown_text(), NpcCatalog.shared().examine_of(GRUG_ID))

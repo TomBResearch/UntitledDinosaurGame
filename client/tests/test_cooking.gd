@@ -213,9 +213,12 @@ func test_the_game_screen_cooks_and_eats() -> void:
 	g.choose_station_option(Proto.StationKind.CAMP_FIRE, 0, GameScreen.STATION_EXAMINE)
 	assert_string_contains(chat.shown_text(), RecipeCatalog.shared().station_examine(Proto.StationKind.CAMP_FIRE))
 	assert_eq(net.station_uses.size(), 1, "examine doesn't ask the server")
-	g.open_station_menu(Proto.StationKind.CAMP_FIRE, 0, Vector2(50, 50))
-	assert_eq((g.get_node("Hud/StationMenu") as PopupMenu).get_item_text(0), "Cook Camp fire")
-	(g.get_node("Hud/StationMenu") as PopupMenu).hide()
+	var fire := GameScreen.Picked.new()
+	fire.station_kind = Proto.StationKind.CAMP_FIRE
+	fire.station = 0
+	g.open_world_menu([fire] as Array[GameScreen.Picked], Vector2(50, 50))
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Cook Camp fire", "Walk here", "Examine Camp fire", "Cancel"]))
+	g.world_menu.hide()
 	# Use on a raw fish, then on a fire: station_use with the item.
 	g._on_item_action(Proto.ItemContainer.INVENTORY, 4, "raw_lungfish", "use")
 	assert_eq(g.use_item, "raw_lungfish")
