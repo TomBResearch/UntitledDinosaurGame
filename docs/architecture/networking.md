@@ -82,6 +82,7 @@ Checked by the server per player; a message over its limit is dropped and counte
 | `chat_say` | 1 a second, burst 3 | region. Over 120 characters once cleaned is invalid too ([world-server.md](world-server.md#local-chat)). |
 | `item_action`, `item_move`, the bank intents, `ground_take`, `set_stance`, `set_auto_retaliate` and `dialogue_reply` | 10 a second, burst 10, shared | region ([world-server.md](world-server.md#items)) |
 | The staff intents (`staff_open`, `staff_mute`, `staff_kick`, `staff_teleport`, `staff_view_items`) **(M7)** | 30 a minute, burst 5, shared; over it isn't audited | region ([world-server.md](world-server.md#staff-actions)) |
+| `report_player` **(M7)** | 6 a minute, burst 3. Details over 200 characters once cleaned are invalid too; the 10 reports sent an hour are the report desk's ([security.md](security.md#reports)) | region |
 | `ping` | 1 a second, burst 3; extra pings aren't answered | session |
 | Upload | 4 KB/s, burst 16 KB; over it disconnects | session |
 | `move_to` further than 150 m from you | invalid | region |
@@ -140,6 +141,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `staff_open` **(M7)** | a player's entity id: ask for the staff window on them. The server answers `staff_panel`, or `staff_result` if refused ([staff actions](world-server.md#staff-actions)). | 30/min with the staff intents |
 | `staff_mute` **(M7)** | a player's entity id and a length: `hour`, `day`, `week`, `permanent`, or `unmute` | 30/min with the staff intents |
 | `staff_kick`, `staff_teleport`, `staff_view_items` **(M7)** | a player's entity id | 30/min with the staff intents |
+| `report_player` **(M7)** | report a player (anyone may): their entity id (0 if not known), their name as shown, a reason (`cheating`, `harassment`, `offensive_name`, `inappropriate_chat`, `other`) and optional details. The server answers `report_result` ([reports](security.md#reports)). | 6/min, burst 3 |
 | `logout` | – | – |
 
 ### Server → client (events)
@@ -205,6 +207,7 @@ These are the messages for M0–M3. The schema, [`protocol/messages.schema`](../
 | `staff_items` **(M7)** | the answer to `staff_view_items`: the player's entity, name, inventory, equipment and bank as they are now (same slot formats as above). Only to the staff member. The largest server message: about 24.7 KB with every slot full of the longest ids. |
 | `staff_result` **(M7)** | how a staff action went: the action, the outcome (`done`, `not_staff`, `rank`, `gone`, `unavailable`, `dead`), the player's name and the mute length. Only to the staff member; a done open or view sends its window instead. |
 | `mute_state` **(M7)** | `muted` (with how long, or permanent), `unmuted`, or `still_muted` (on joining while muted, and after each line you tried to say, with what's left). Only to you. |
+| `report_result` **(M7)** | how a report went: `sent`, `yourself`, `unknown` (nobody by that name here or in the chat you were sent, or their account has gone), `rate_limited` (10 sent in the last hour) or `failed` (it couldn't be sent), and the name. Only to the reporter. |
 | `kick` **(M0)** | reason: `refresh`, `bad_ticket`, `shutdown`, `misbehaving`, `idle`, `already_online`, `unavailable` or `kicked` (see [Connection lifecycle](#connection-lifecycle)) |
 
 ## Bandwidth budget

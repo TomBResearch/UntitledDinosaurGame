@@ -132,7 +132,7 @@ Planned with the owner on 2026-12-06 ([open-questions.md](../open-questions.md#a
 - **Backups:** for now, a script the owner runs on the Mac. Automated off-site backups wait until there are real users (P3).
 
 Wave 1 starts four tasks in parallel. Wave 2 builds on the art pipeline and the world's service API client once they're merged, and wave 3 measures the finished valley.
-- **Protocol numbers:** message ids are shared by both directions, and 80–84 were already server messages, so staff tools use client 40–44 and server 200–204; reports should use client 45–46 and server 205–206.
+- **Protocol numbers:** message ids are shared by both directions, and 80–84 were already server messages, so staff tools use client 40–44 and server 200–204. Reports use client 45 (`report_player`) and server 205 (`report_result`); 46 and 206 are still free.
 - **Migration:** staff tools' is 0011.
 - **Blender:** there's one live Blender for the Blender MCP, so art tasks build their models from Python scripts in `assets-src/` run by headless Blender (`blender -b --python`). Only one session at a time uses the live Blender to look at its work.
 

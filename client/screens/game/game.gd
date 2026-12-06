@@ -380,7 +380,11 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.staff_items.connect(func(m: Proto.StaffItems) -> void: staff_items_window.open(m, ItemCatalog.shared()))
 	net.staff_result.connect(func(m: Proto.StaffResult) -> void: _chat.add_system(ChatLog.staff_result_text(m)))
 	net.mute_state.connect(func(m: Proto.MuteState) -> void: _chat.add_system(ChatLog.mute_text(m)))
-	net.report_result.connect(func(m: Proto.ReportResult) -> void: _chat.add_system(ChatLog.report_result_text(m)))
+	net.report_result.connect(func(m: Proto.ReportResult) -> void:
+		if m.outcome == Proto.ReportOutcome.SENT:
+			_chat.add_info(ChatLog.report_result_text(m)) # not a warning
+		else:
+			_chat.add_system(ChatLog.report_result_text(m)))
 	net.dialogue.connect(_on_dialogue)
 	net.dialogue_closed.connect(close_dialogue)
 	net.dialogue_message.connect(func(m: Proto.DialogueMessage) -> void:
