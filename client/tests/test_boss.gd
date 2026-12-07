@@ -22,7 +22,7 @@ func test_the_call_names_her() -> void:
 func test_she_is_drawn_as_a_big_raptor() -> void:
 	var c := CreatureCatalog.shared()
 	assert_true(c.has("raptor_matriarch"))
-	assert_eq(c.shape_of("raptor_matriarch"), "raptor")
+	assert_eq(c.shape_of("raptor_matriarch"), "raptor_matriarch")
 	assert_gt(c.scale_of("raptor_matriarch"), c.scale_of("small_raptor"))
 	assert_eq(c.level_of("raptor_matriarch"), 80)
 	var m := Proto.EntityEnter.new()

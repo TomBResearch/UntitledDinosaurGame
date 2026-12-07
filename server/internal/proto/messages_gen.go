@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x645d109e
+const ProtocolHash uint32 = 0xc28ed838
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -473,7 +473,7 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgAbilityMessage:
 		return FromServer, 1, true
 	case MsgGroundShape:
-		return FromServer, 38, true
+		return FromServer, 76, true
 	case MsgProjectile:
 		return FromServer, 59, true
 	case MsgRangedMessage:
@@ -3100,6 +3100,11 @@ type GroundShape struct {
 	Width  uint16
 	// The tick it lands.
 	LandTick uint32
+	// The creature that cast it (its entity), or 0 for none (a dev player's test shape).
+	Source uint32
+	// Its attack's id in that creature's data (data/creatures/*.json boss.attacks: "pounce",
+	// "tail_sweep"), so the client can show the creature making it; "" for none.
+	Attack string
 }
 
 func (m *GroundShape) encode(e *encoder) {
@@ -3113,6 +3118,8 @@ func (m *GroundShape) encode(e *encoder) {
 	e.u16(m.Length)
 	e.u16(m.Width)
 	e.u32(m.LandTick)
+	e.u32(m.Source)
+	e.str(m.Attack, 32)
 }
 
 func (m *GroundShape) decode(d *decoder) {
@@ -3126,6 +3133,8 @@ func (m *GroundShape) decode(d *decoder) {
 	m.Length = d.u16()
 	m.Width = d.u16()
 	m.LandTick = d.u32()
+	m.Source = d.u32()
+	m.Attack = d.str(32)
 }
 
 // MessageID returns MsgGroundShape.

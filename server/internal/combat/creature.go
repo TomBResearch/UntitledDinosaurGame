@@ -69,15 +69,16 @@ type CreatureFile struct {
 	Model CreatureModelFile `json:"model"`
 }
 
-// CreatureModelFile is a creature's greybox look on the client.
+// CreatureModelFile is a creature's look on the client: its model (client/assets/models/<shape>.glb),
+// its body colour and its size.
 type CreatureModelFile struct {
 	Shape  string  `json:"shape"`
 	Colour string  `json:"colour"`
 	Scale  float64 `json:"scale"`
 }
 
-// Shapes the client knows how to draw.
-var creatureShapes = map[string]bool{"raptor": true, "protoceratops": true}
+// Models the client has (client/assets/models/<shape>.glb; CreatureModel.MODELS in the client).
+var creatureShapes = map[string]bool{"small_raptor": true, "protoceratops": true, "raptor_matriarch": true}
 
 // Creature is one creature type.
 type Creature struct {

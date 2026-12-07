@@ -20,7 +20,7 @@ func testCreatures(t *testing.T) *combat.CreatureCatalog {
 			LeashM: 10, RespawnMs: 1000, XPPct: 100}
 		f.Attack.Level, f.Attack.Style, f.Attack.SpeedMs, f.Defence.Level = 1, "crush", 2400, 1
 		f.Wander.MinMs, f.Wander.MaxMs = 1000, 2000
-		f.Model.Shape, f.Model.Colour, f.Model.Scale = "raptor", "#000000", 1
+		f.Model.Shape, f.Model.Colour, f.Model.Scale = "small_raptor", "#000000", 1
 		files = append(files, combat.NamedCreatureFile{Name: "creatures/" + c.id + ".json", File: f})
 	}
 	cat, problems := combat.NewCreatureCatalog(files, nil, nil)

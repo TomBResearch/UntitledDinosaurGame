@@ -8,7 +8,8 @@ Every model is built by a Python script run by headless Blender, exported as `.g
 |---|---|
 | `assets-src/models/<id>.py` | A model's script: builds `client/assets/models/<id>.glb` |
 | `assets-src/models/lib/udg_blender.py` | Shared helpers: palette squares, `MeshBuilder` (flat-shaded faces, each on one palette square, with bone weights), shapes (tubes, ellipsoids, spikes, strips), the armature, keyframing from poses, the export and preview renders |
-| `assets-src/models/palette.json` | The shared palette: each colour's name and square, and the tint row |
+| `assets-src/models/lib/udg_creature.py` | The dinosaurs' helpers: the raptor skeleton, meshes and animations (`RaptorSpec` builds the small raptor or the matriarch), planted actions (each frame's lowest foot put on the ground), stride measuring, and preview renders on a ground plane ([art.md](../design/art.md#the-dinosaurs)) |
+| `assets-src/models/palette.json` | The shared palette: each colour's name and square, the tint row and the creature row |
 | `assets-src/concept/` | The concept sheets, for reference only ([art.md](../design/art.md#concept-sheets)) |
 | `client/assets/models/` | The built `.glb` files, `palette.png`, and `palette.tres` (a matte material on the palette, for props) |
 
@@ -35,8 +36,8 @@ tools/build-models.py --check          # is everything committed up to date? (wr
 4. Finish with `udg.export_glb(out, __file__, extra_inputs)`, listing any other file the script reads in `extra_inputs`, so the staleness check covers it.
 
 **In Godot:**
-- The `.glb` imports with tangents, LODs and shadow meshes off (`caveman.glb.import`). Flat shading needs no tangents, and the caveman's parts are merged at run time.
-- Don't set loop modes or materials in the `.import` file's `_subresources`: Godot then writes every unused slice setting for every animation, about 600 KB of text. The client sets loops in code (`CavemanModel.LOOPING`).
+- The `.glb` imports with tangents, LODs and shadow meshes off (`caveman.glb.import`, and the same for each creature). Flat shading needs no tangents, and the caveman's parts are merged at run time. Godot writes a new model's `.import` with them on, so set them off before committing it.
+- Don't set loop modes or materials in the `.import` file's `_subresources`: Godot then writes every unused slice setting for every animation, about 600 KB of text. The client sets loops in code (`CavemanModel.LOOPING`, `CreatureModel.LOOPING`).
 - Godot imports the caveman's 1.1 MB `.glb` to about 240 KB, which is what the web download carries.
 
 **Third-party assets:** none. Every model is made here. Anything from outside would need its source and licence recorded in `assets-src/LICENSES.md` and a new decision.
@@ -219,7 +220,7 @@ A creature, `data/creatures/<id>.json` (one per file, named after its id; the fi
   "respawn_ms": 30000,
   "xp_pct": 100,
   "drops": "small_raptor",
-  "model": { "shape": "raptor", "colour": "#8a7a3f", "scale": 1.0 }
+  "model": { "shape": "small_raptor", "colour": "#8a7a3f", "scale": 1.0 }
 }
 ```
 
@@ -243,7 +244,7 @@ Two optional fields make a creature more than a wanderer: `aggressive_m` (above 
 
 Each attack: `at` is `target` (the shape goes where the target stands; `leap` makes the boss jump onto it, landing as it lands) or `self` (round the boss; a cone or line faces the target); it's only cast while the target is within `range_m`; `shape` is a ground shape's kind and sizes (`radius_m`, `inner_m`, `angle_deg`, `length_m`, `width_m`); `warn_ms` must be at least `abilities.json`'s `ground_shapes.min_warn_ms` (checked by `content`); `damage` is fixed; `every_ms` (longer than `warn_ms`) and `first_ms` time it from the start of a fight; `repeat` casts it `times` times in a row, `gap_ms` apart, at or below `below_hp_pct` of its HP. `call` brings `count` of an ordinary creature (not a boss), once a fight. Shapes are server-only, like the rest of a creature's stats.
 
-`model.shape` is one the client draws: `raptor` or `protoceratops` (`creatureShapes` in `server/internal/combat/creature.go`, `CreatureView._parts_of` on the client). `drops` names the creature's drop table in `data/drops/` (leave it out for a creature that drops nothing). The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
+`model.shape` is the model the client draws, `client/assets/models/<shape>.glb`: `small_raptor`, `protoceratops` or `raptor_matriarch` (`creatureShapes` in `server/internal/combat/creature.go`, `CreatureModel.MODELS` on the client). `colour` colours its body through the palette's creature row, and `scale` sizes it ([art.md](../design/art.md#the-dinosaurs)). A boss's attack ids are also the names of the model's animations for them (`pounce`, `tail_sweep`). `drops` names the creature's drop table in `data/drops/` (leave it out for a creature that drops nothing). The combat rules themselves are `data/combat.json`, which is server-only ([world-server.md](world-server.md#combat)).
 
 ### Quests
 

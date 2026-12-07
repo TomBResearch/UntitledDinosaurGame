@@ -60,7 +60,7 @@
     }
   },
   "model": {
-    "shape": "raptor",
+    "shape": "raptor_matriarch",
     "colour": "#7a4630",
     "scale": 1.8
   }

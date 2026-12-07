@@ -32,8 +32,9 @@ var (
 )
 
 // castShape shows s to everyone who can see from (the caster) and lands it warn ticks from now for
-// damage on everyone in it. by is who the hit comes from (0: nobody). It returns the shape's id.
-func (r *Region) castShape(from *entity, by EntityID, s shape.Shape, warn uint32, damage int) (uint32, error) {
+// damage on everyone in it. by is who the hit comes from (0: nobody), and attack its attack's id in
+// by's data ("" for none): the client shows by making that attack. It returns the shape's id.
+func (r *Region) castShape(from *entity, by EntityID, attack string, s shape.Shape, warn uint32, damage int) (uint32, error) {
 	switch {
 	case !s.Valid():
 		return 0, errBadShape
@@ -53,7 +54,8 @@ func (r *Region) castShape(from *entity, by EntityID, s shape.Shape, warn uint32
 	}
 	r.mShape = proto.GroundShape{ID: g.id, Kind: proto.ShapeKind(s.Kind), Origin: quantise(s.Origin),
 		Facing: uint16(math.Round(facing)) % 36000, Radius: cmU16(s.Radius), Inner: cmU16(s.Inner),
-		Angle: uint16(math.Round(s.AngleDeg)), Length: cmU16(s.Length), Width: cmU16(s.Width), LandTick: g.land}
+		Angle: uint16(math.Round(s.AngleDeg)), Length: cmU16(s.Length), Width: cmU16(s.Width), LandTick: g.land,
+		Source: uint32(by), Attack: attack}
 	r.broadcast(from, &r.mShape)
 	return g.id, nil
 }

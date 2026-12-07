@@ -1038,6 +1038,11 @@ message ground_shape = 143 server {
   width: u16
   # The tick it lands.
   land_tick: u32
+  # The creature that cast it (its entity), or 0 for none (a dev player's test shape).
+  source: u32
+  # Its attack's id in that creature's data (data/creatures/*.json boss.attacks: "pounce",
+  # "tail_sweep"), so the client can show the creature making it; "" for none.
+  attack: string<32>
 }
 
 # Someone in view fired a ranged weapon or cast with a voodoo weapon at someone (the client draws the

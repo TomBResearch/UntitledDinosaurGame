@@ -18,7 +18,11 @@ The palette is 16×16 squares of 8 px (128×128 px). It's drawn from `palette.js
 |---|---|
 | 0 | The valley's colours, sampled from the 14-colour strip on `valley-mood.png`: grass, path sand, earth, water, leaves, pine, bark, rock, sky, haze and fire. |
 | 1 | The caveman's and his gear's: pelt, hide, fur, bone, sinew, wood, eyes, mouth, stone and shell. |
-| 2–14 | Free for later models (dinosaurs, props and the valley). |
+| 2–5 | Free for gear and items. |
+| 6 | **The creature row.** Like the tint row, these squares aren't drawn from the texture: a creature's shader colours them from its data colour (see [The dinosaurs](#the-dinosaurs)). |
+| 7 | The dinosaurs' fixed colours: the raptors' yellow eyes, claws and the small raptor's rust crest. |
+| 8 | Free for more dinosaurs. |
+| 9–14 | Free for the valley. |
 | 15 | **The tint row.** These squares aren't drawn from the texture. The caveman's shader colours them from the look's skin tone and hair colour (see below). |
 
 Unused squares are magenta, so a face with a missing colour stands out.
@@ -61,8 +65,9 @@ Under the daylight, skin tones and hair colours come out at 0.83–1.04 times th
 | The caveman (Sturdy) | 1.75 m to the top of his head, about 1.85 m with hair. His head is about 0.47 m from chin to crown, so he's about 3.7 heads tall, chunky and short-legged like the concept. The navmesh agent is 1.8 m tall and 0.4 m in radius. |
 | Body types | Width and height from `appearance.json` (Lean 0.85 × 1.04, Broad 1.2 × 0.97). Width is built into each body's mesh; height stretches the whole model in the client. |
 | His hand | His grip is at 0.56 m when standing. |
-| Small creature (raptor) | About 1 m tall at the hip and 2 m long. |
-| Large creature (matriarch) | About 2 m at the hip and 4–5 m long. |
+| Small raptor | About 0.62 m at the hip, 1.1 m to the top of its head and 2.1 m from snout to tail: up to the caveman's chest, as on its concept sheet. |
+| Protoceratops | About 0.85 m to the top of its frill and 1.9 m long: sheep-sized, low and wide. |
+| Raptor matriarch | The small raptor's skeleton at her data scale (1.8): about 1.1 m at the hip, 2 m to the top of her head and 3.8 m long, so she looks down on the caveman. Heavier-bodied, bigger-headed, with a feather mane and scars. |
 | Trees | 4–8 m. |
 | Resource nodes and stations | Waist to head height, so the caveman reads as working on them. |
 
@@ -75,8 +80,8 @@ These are the per-model budgets. The whole-scene ones (draw calls, triangles and
 | Model | Triangles | Draws | Notes |
 |---|---|---|---|
 | The caveman, with all he wears | **3,000** | 1, plus 1 for his shadow | Body 1,554; hair up to 312; beard up to 178; gear 116–244 a piece. With the heaviest hair, beard, tunic, leggings, cape and necklace together, about 2,760, leaving about 240 for held weapons. A GUT test checks every combination. |
-| Small creature | 2,000 | 1 | |
-| Large creature or boss | 8,000 | 1 | |
+| Small creature | 2,000 | 1, plus 1 for its shadow | The small raptor 932, the Protoceratops 1,068. A GUT test checks each. |
+| Large creature or boss | 8,000 | 1, plus 1 for its shadow | The Raptor matriarch 1,360. Low-poly like the rest, so she's well under. |
 | Held weapon or tool | 100–300 | Merged into the caveman | |
 | Prop or resource node | 50–800 | 1 | |
 | Tree | 300–1,200 | 1 | |
@@ -90,11 +95,11 @@ These are the per-model budgets. The whole-scene ones (draw calls, triangles and
 | What | Name |
 |---|---|
 | Model script | `assets-src/models/<id>.py`, building `client/assets/models/<id>.glb` |
-| Shared Blender helpers | `assets-src/models/lib/udg_blender.py` |
+| Shared Blender helpers | `assets-src/models/lib/udg_blender.py`, and `lib/udg_creature.py` for the dinosaurs |
 | Meshes in a `.glb` | `<group>__<option>` (`body__sturdy`, `hair__topknot`, `beard__long`), and `gear__<item id>__<body type>` for worn gear made for each body |
 | Bones | Lower case, `_r` and `_l` for his right and left: `hips`, `spine`, `chest`, `neck`, `head`, `upperarm_r`, `forearm_r`, `hand_r`, `thigh_r`, `shin_r`, `foot_r`, and the same with `_l`. The root is `root`. |
 | Gear sockets | `socket_<name>`: bones that don't bend the mesh and only hold gear (see below) |
-| Animations | Lower case: `idle`, `walk`, `run`, `attack_<style>`, `hit`, `die`, `cast`, and the gathering ones by what he does (`chop`, `mine`, `dig`, `fish`, `pick`, `make`) |
+| Animations | Lower case: `idle`, `walk`, `run`, `attack_<style>`, `hit`, `die`, `cast`, and the gathering ones by what he does (`chop`, `mine`, `dig`, `fish`, `pick`, `make`). A creature's own moves are named by its attack ids in data (`pounce`, `tail_sweep`), and `call`. |
 | Palette colours | Lower case words, as in `palette.json`: `pelt`, `bone`, `rock_slate` |
 
 Ids match `data/` where there is one (item ids, appearance ids, creature ids).
@@ -158,6 +163,51 @@ Ammo isn't drawn.
 | `make` | 0.9 s | Yes | Any other skill at a node |
 
 Walk and run land a foot at their start and halfway through, which is where the client plays footsteps. The arms swing against the legs and the hips twist with the stride.
+
+## The dinosaurs
+
+Each creature is a model named by its data's `model.shape`, which is its creature id: `small_raptor.py`, `protoceratops.py` and `raptor_matriarch.py` build `client/assets/models/<id>.glb`. Each is one skinned mesh (`body`) on one skeleton, so it's one draw. The raptors share their skeleton, meshes and animations (`lib/udg_creature.py`); the matriarch is the same raptor built heavier (`RaptorSpec`): a thicker body, a bigger head, more teeth, a layered feather mane down her head, neck and back, and pale scars on her thighs and snout.
+
+**Colour comes from data** (rule 3). A creature's body faces sit in the palette's creature row, and its shader colours them from `model.colour` in its data, so a new colour is a data change with no rebuild. Each square is the colour times a scale, then mixed towards white:
+
+| Square | Used for | Scale | Lighten |
+|---|---|---|---|
+| creature | the body | 1 | 0 |
+| creature_shade | inner legs, toes, under the frill | 0.8 | 0 |
+| creature_stripe | the raptors' back stripes, the matriarch's brow | 0.62 | 0 |
+| creature_dark | the matriarch's mane and crest, feather tips, the frill's rim, nostrils | 0.45 | 0 |
+| creature_belly | the belly, throat and lower jaw | 1 | 0.55 |
+| creature_light | the matriarch's scars | 1 | 0.28 |
+
+The eyes, claws and the small raptor's crest are fixed colours in row 7. Data's `model.scale` sizes the whole model.
+
+**Proportions** follow the concept sheets: the small raptor is lean and long-tailed with a big head, big yellow eyes, a feathered crest and forearms, and a raised sickle claw on each foot; the Protoceratops is a low, wide quadruped with a big tilted frill, cheek horns and a hooked beak.
+
+**Animations** (every creature has the first six; the matriarch also has her three moves):
+
+| Animation | Small raptor | Protoceratops | When |
+|---|---|---|---|
+| `idle` | 3.6 s, loops | 3.6 s, loops (grazing) | Standing |
+| `walk` | 0.8 s, loops | 0.9 s, loops | Moving slower than its run (below) |
+| `run` | 0.6 s, loops | 0.6 s, loops | Moving at 3 m/s or faster (Protoceratops 2.25, the matriarch 3.5) |
+| `attack` | 0.6 s (a bite) | 0.8 s (a headbutt) | It hit someone |
+| `hit` | 0.45 s | 0.45 s | Taking damage while standing still |
+| `die` | 1.2 s | 1.2 s | Dying. It stays down until the server removes it. |
+| `pounce` | 1.3 s (the matriarch) | | Her pounce: a crouch, a leap and a landing at 1.0 s |
+| `tail_sweep` | 2.1 s (the matriarch) | | Her tail sweep: she coils and whips round, landing at 1.4 s |
+| `call` | 1.6 s (the matriarch) | | She rears up and roars when she calls for help |
+
+The matriarch's animations are the small raptor's, played at her size. Her pounce and tail sweep land when their ground shapes do: the client plays the build-up over the time the server gave and the rest at its own pace ([client.md](../architecture/client.md#creatures)).
+
+**Feet stay planted.** The build puts the lowest foot on the ground in every frame of every animation but the death (and lifts the pounce off it on purpose). A walk or run cycle is one stride; the client moves through the cycle by the distance the creature covers, so the feet keep pace with the ground at any speed:
+
+| Model | Walk stride | Run stride |
+|---|---|---|
+| Small raptor | 1.15 m | 1.32 m |
+| Protoceratops | 0.59 m (back feet) | 0.88 m |
+| Raptor matriarch | 2.07 m (1.15 at her scale of 1.8) | 2.38 m |
+
+GUT tests check each model's animations, budget, feet on the ground and strides.
 
 ## Concept sheets
 

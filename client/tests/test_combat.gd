@@ -81,7 +81,7 @@ func test_the_catalog_has_names_levels_and_looks_but_no_stats() -> void:
 	assert_eq(c.name_of("small_raptor"), "Small raptor")
 	assert_eq(c.level_of("small_raptor"), 6)
 	assert_ne(c.examine_of("small_raptor"), "")
-	assert_eq(c.shape_of("small_raptor"), "raptor")
+	assert_eq(c.shape_of("small_raptor"), "small_raptor")
 	assert_eq(c.label_of("small_raptor"), "Small raptor (level 6)")
 	assert_eq(c.menu_labels("small_raptor"),
 		PackedStringArray(["Attack Small raptor (level 6)", "Examine Small raptor", "Cancel"]))
@@ -103,15 +103,17 @@ func test_a_creature_view_has_a_label_a_bar_and_a_click_shape() -> void:
 	assert_true(CreatureView.is_creature(click))
 	assert_false(v.bar.visible, "no bar at full HP")
 	v.set_dead(true)
-	v.update_view(0.0, 1000.0)
-	assert_almost_eq((v.get_node("Model") as Node3D).rotation.z, PI / 2.0, 0.001, "dead: on its side")
+	v.update_view(0.0, 300.0)
+	assert_eq(v.model().animation(), CreatureModel.DIE, "dead: it falls")
+	assert_almost_eq(v.model().animation_position(), 0.3, 0.01)
 	assert_false(v.bar.visible)
-	# A body that comes into view is already lying down.
+	# A body that comes into view is already lying down: the end of its fall.
 	var body := CreatureView.new()
 	body.setup(_raptor_enter(RAPTOR + 1, Vector3i.ZERO, true), 20, CreatureCatalog.shared())
 	add_child_autofree(body)
 	body.update_view(0.0, 0.0)
-	assert_almost_eq((body.get_node("Model") as Node3D).rotation.z, PI / 2.0, 0.001)
+	assert_eq(body.model().animation(), CreatureModel.DIE)
+	assert_almost_eq(body.model().animation_position(), body.model().animation_length(CreatureModel.DIE), 0.01)
 
 
 func test_a_protoceratops_is_drawn_as_its_own_shape() -> void:
@@ -124,16 +126,15 @@ func test_a_protoceratops_is_drawn_as_its_own_shape() -> void:
 	var v := CreatureView.new()
 	v.setup(m, 20, c)
 	add_child_autofree(v)
-	var model: Node3D = v.get_node("Model")
-	for part: String in ["Body", "Head", "Beak", "Frill", "LegFrontLeft", "LegBackRight"]:
-		assert_true(model.has_node(part), "a protoceratops has a %s" % part)
-	assert_false(model.has_node("Neck"), "and no raptor neck")
+	assert_eq(v.model().shape, "protoceratops")
+	assert_true(v.model().skeleton().find_bone("front_toe_l") >= 0, "it stands on four feet")
 	assert_eq(v.label_text(), "Protoceratops (level 8)")
-	# Lower than a raptor, so its name sits lower; the raptor keeps its old look.
+	# Lower than a raptor, so its name sits lower.
 	var raptor := CreatureView.new()
 	raptor.setup(_raptor_enter(RAPTOR + 1, Vector3i.ZERO), 20, c)
 	add_child_autofree(raptor)
-	assert_true((raptor.get_node("Model") as Node3D).has_node("Neck"))
+	assert_eq(raptor.model().shape, "small_raptor")
+	assert_eq(raptor.model().skeleton().find_bone("front_toe_l"), -1)
 	assert_lt((v.get_node("Name") as Node3D).position.y, (raptor.get_node("Name") as Node3D).position.y)
 
 
