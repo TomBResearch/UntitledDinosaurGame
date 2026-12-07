@@ -1,7 +1,7 @@
 extends GutTest
 ## The world's right-click menu lists every option for everything under the mouse, not just the
 ## topmost thing: the click ray goes on through things you can click and stops at the ground, the
-## entries come in order (actions topmost first, Walk here, Examines, Cancel) with exact duplicates
+## entries come in order (actions topmost first, Walk here, players' options, Examines, Cancel) with exact duplicates
 ## shown once, and a left click still acts on the topmost thing only.
 
 const GAME := preload("res://screens/game/game.tscn")
@@ -176,28 +176,29 @@ func test_bones_and_a_hide_under_a_raptor_are_all_in_the_menu() -> void:
 		else:
 			found.append("ground")
 	found.sort()
-	# Ugg (from the welcome frame) stands at the spawn too: players are on the click layer, but have
-	# no entries for a player who isn't staff.
+	# Ugg (from the welcome frame) stands at the spawn too: players are on the click layer, and a
+	# player who isn't staff gets only "Report Ugg" for him.
 	assert_eq(found, ["bones", "bones", "ground", "player", "protoceratops_hide", "raptor"] as Array[String],
 		"every thing the ray passes through, then the ground it stops at")
 	assert_eq(picks[picks.size() - 1].ground_item, null, "the ground is last")
 	assert_eq(picks[picks.size() - 1].creature, 0)
 
 	# The menu: the topmost thing's action first (what a left click does), the others', Walk here,
-	# the Examines, Cancel; the two piles of bones are one entry.
+	# Report Ugg, the Examines, Cancel; the two piles of bones are one entry.
 	g._unhandled_input(_right_click(centre))
 	assert_true(g.world_menu.visible)
 	var labels := g.world_menu.labels()
-	assert_eq(labels.size(), 8, str(labels))
+	assert_eq(labels.size(), 9, str(labels))
 	assert_eq(labels[0], g.left_click_label(g.pick(centre)))
 	var actions := Array(labels.slice(0, 3))
 	actions.sort()
 	assert_eq(actions, ["Attack Small raptor (level 6)", "Take Bones", "Take Protoceratops hide"])
 	assert_eq(labels[3], "Walk here")
-	var examines := Array(labels.slice(4, 7))
+	assert_eq(labels[4], "Report Ugg")
+	var examines := Array(labels.slice(5, 8))
 	examines.sort()
 	assert_eq(examines, ["Examine Bones", "Examine Protoceratops hide", "Examine Small raptor"])
-	assert_eq(labels[7], "Cancel")
+	assert_eq(labels[8], "Cancel")
 
 	# Picking Take Protoceratops hide takes the hide, whatever is drawn on top of it.
 	g.world_menu.id_pressed.emit(labels.find("Take Protoceratops hide"))
@@ -219,8 +220,8 @@ func test_walk_here_and_examine_from_the_menu() -> void:
 	await wait_physics_frames(3)
 	var centre := g.get_viewport().get_visible_rect().size / 2.0
 	g._unhandled_input(_right_click(centre))
-	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Cancel"]), "plain ground")
-	g.world_menu.id_pressed.emit(1)
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Report Ugg", "Cancel"]), "plain ground, and Ugg")
+	g.world_menu.id_pressed.emit(2)
 	assert_eq(net.sent.size(), 0, "Cancel sends nothing")
 	g.world_menu.hide()
 	await get_tree().process_frame
@@ -265,7 +266,7 @@ func test_walk_here_goes_where_the_mouse_was_at_the_right_click() -> void:
 	g.left_click(at_click)
 	assert_eq(net.moves.size(), 1)
 	g._unhandled_input(_right_click(centre))
-	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Cancel"]))
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Report Ugg", "Cancel"]))
 	# The view turns (and the mouse moves) before Walk here is picked.
 	var rig: OrbitCamera = g.get_node("CameraRig")
 	rig.orbit(Vector2(300.0, 0.0))

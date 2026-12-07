@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **You can report a player to staff.** Right-click another player and pick **Report**, or click their name in the chat box. Choose a reason, add details if you like, and send it: the last 50 chat lines you saw go with it, so staff can see what was said. Up to 10 reports an hour. See [Chat](chat.md#reporting-a-player).
 - **Staff can now keep chat friendly.** A staff member can mute a player for an hour, a day, a week or for good, and lift it again. If you're muted, the chat box tells you for how long, and nobody hears your chat until it ends. Staff can also remove a player from the world; if that's you, you're saved where you stood and can log in again.
 - **Right-click menus now list everything under the mouse**, not just the thing on top. If bones lie on top of a hide, or a creature stands on your drops, right-click to **Take** the hide, **Attack** the creature or **Examine** any of them, each named. The first option is still what a left click does. **Walk here** walks to the spot you right-clicked, and **Cancel** at the bottom closes the menu. Right-clicking where there's nothing to interact with now opens a menu too, with **Walk here** and **Cancel**. See [Controls](controls.md).
 - **Hunt Master Krag** has set up by the camp fire where you arrive. Talk to him to get a Hunting task, hear how many kills are left, or skip a task for Hunt points (he tells you the cost first). He's the only one who gives Hunting tasks. See [Hunting](hunting.md#getting-a-task).

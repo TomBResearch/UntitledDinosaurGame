@@ -118,6 +118,8 @@ var own_role: Proto.Role = Proto.Role.NORMAL
 ## The staff menu for a player, and a player's items for staff (read-only).
 var staff_window := StaffWindow.new()
 var staff_items_window := StaffItemsWindow.new()
+## Reporting a player (anyone may): from the right-click menu or a name in the chat box.
+var report_window := ReportWindow.new()
 ## "Use" picked on an inventory item: the slot and item, until the next click uses it on something
 ## (-1 and "": not using anything).
 var use_slot: int = -1
@@ -272,12 +274,16 @@ func _ready() -> void:
 		if net != null and net.state == NetClient.State.IN_WORLD:
 			net.send_dialogue_reply(step, 0, true))
 	$Hud.add_child(dialogue_box)
-	for w: PanelContainer in [staff_window, staff_items_window]:
+	for w: PanelContainer in [staff_window, staff_items_window, report_window]:
 		w.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		w.position.y = 80
 		$Hud.add_child(w)
 	staff_window.name = "StaffWindow"
 	staff_items_window.name = "StaffItemsWindow"
+	report_window.name = "ReportWindow"
+	report_window.report_requested.connect(func(entity: int, who: String, reason: Proto.ReportReason, details: String) -> void:
+		if net != null and net.state == NetClient.State.IN_WORLD:
+			net.send_report_player(entity, who, reason, details))
 	staff_window.mute_requested.connect(func(entity: int, length: Proto.MuteLength) -> void:
 		if net != null and net.state == NetClient.State.IN_WORLD:
 			net.send_staff_mute(entity, length))
@@ -374,11 +380,17 @@ func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> 
 	net.staff_items.connect(func(m: Proto.StaffItems) -> void: staff_items_window.open(m, ItemCatalog.shared()))
 	net.staff_result.connect(func(m: Proto.StaffResult) -> void: _chat.add_system(ChatLog.staff_result_text(m)))
 	net.mute_state.connect(func(m: Proto.MuteState) -> void: _chat.add_system(ChatLog.mute_text(m)))
+	net.report_result.connect(func(m: Proto.ReportResult) -> void:
+		if m.outcome == Proto.ReportOutcome.SENT:
+			_chat.add_info(ChatLog.report_result_text(m)) # not a warning
+		else:
+			_chat.add_system(ChatLog.report_result_text(m)))
 	net.dialogue.connect(_on_dialogue)
 	net.dialogue_closed.connect(close_dialogue)
 	net.dialogue_message.connect(func(m: Proto.DialogueMessage) -> void:
 		_chat.add_system(ChatLog.dialogue_text(m, ItemCatalog.shared())))
 	_chat.submitted.connect(_on_chat_submitted)
+	_chat.name_clicked.connect(open_report)
 	net.disconnected.connect(_on_disconnected)
 	_log_out.visible = opts.use_platform
 	_log_out.pressed.connect(func() -> void:
@@ -473,7 +485,7 @@ func _on_path_stopped(m: Proto.PathStopped) -> void:
 
 ## A chat line: in the chat box, and over the speaker's head if they're in view.
 func _on_chat(m: Proto.Chat) -> void:
-	_chat.add_chat(m.name, m.text, m.role, m.entity == net.entity_id)
+	_chat.add_chat(m.name, m.text, m.role, m.entity == net.entity_id, m.entity)
 	var speaker := _entities.view(m.entity)
 	if speaker != null:
 		speaker.say(m.text)
@@ -983,8 +995,9 @@ func world_menu_entries(picks: Array[Picked]) -> Array[WorldMenu.Entry]:
 		var action := action_label(p)
 		var examine_text := examine_label(p)
 		var staff_text := staff_label(p)
-		if action != "" or examine_text != "" or staff_text != "":
-			things.append(WorldMenu.Thing.new(action, examine_text, p, staff_text))
+		var report_text := report_label(p)
+		if action != "" or examine_text != "" or staff_text != "" or report_text != "":
+			things.append(WorldMenu.Thing.new(action, examine_text, p, staff_text, report_text))
 	# Walk here goes where the ray stopped at the moment of the right click, not wherever the mouse
 	# is when it's picked. With nothing under the mouse it's still there, and does what a left click
 	# there would: nothing.
@@ -1017,6 +1030,10 @@ func choose_world_entry(e: WorldMenu.Entry) -> void:
 			examine(p)
 		WorldMenu.Kind.STAFF:
 			open_staff_menu(p.player)
+		WorldMenu.Kind.REPORT:
+			var v := _entities.view(p.player)
+			if v != null:
+				open_report(p.player, v.player_name)
 
 
 ## Whether you're staff (moderator or above), as your join ticket said: whether to offer the Staff
@@ -1031,6 +1048,22 @@ func staff_label(p: Picked) -> String:
 		return ""
 	var v := _entities.view(p.player)
 	return "Staff menu %s" % v.player_name if v != null and not v.is_self else ""
+
+
+## "Report Grok" for another player under the mouse (anyone may report); "" otherwise.
+func report_label(p: Picked) -> String:
+	if p.player == 0:
+		return ""
+	var v := _entities.view(p.player)
+	return "Report %s" % v.player_name if v != null and not v.is_self else ""
+
+
+## Opens the report window for a player (entity 0 if not in view). Never for yourself: the server
+## refuses that too.
+func open_report(entity: int, who: String) -> void:
+	if who == "" or (net != null and entity != 0 and entity == net.entity_id):
+		return
+	report_window.open(entity, who)
 
 
 ## Asks the server for a player's staff menu: it answers with staff_panel (the window opens) or
@@ -1531,6 +1564,7 @@ func _on_disconnected(detail: String, was_kicked: bool) -> void:
 	close_dialogue()
 	staff_window.close_window()
 	staff_items_window.visible = false
+	report_window.close_window()
 	own_role = Proto.Role.NORMAL
 	_entities.clear()
 	_ground.clear()

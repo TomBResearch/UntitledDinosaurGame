@@ -19,6 +19,7 @@ The server decides everything that matters. The client sends **intents**, and th
 | `ground_take` **(M2)** | Rate limit (shared). The item exists and is yours (anyone else's, or something that isn't an item, is invalid); you walk to it, and take it once you're within reach, if your inventory has room. |
 | `item_use_on` **(M6)** | Rate limit (shared with the item intents). The slot really holds the item the client named, and the target is 0 (the ground where you stand) or an NPC, creature or resource node within click range (otherwise invalid); you walk to it. Only a quest's use stage for that item and target does anything, through the item module. No intent sets a quest stage: talk and bring stages move on through the server's dialogue, kill stages on kills whose drops are yours, and have and reach stages on what the server sees ([world-server.md](world-server.md#quests)). |
 | `staff_open`, `staff_mute`, `staff_kick`, `staff_teleport`, `staff_view_items` **(M7)** | Rate limit (30 a minute, burst 5, over it is invalid and not audited). Then the world's staff desk re-checks the actor's fresh role and the target's with strict rank, and audits the attempt, before anything happens ([Staff actions](#staff-actions)). |
+| `report_player` **(M7)** | Rate limit (6 a minute, burst 3, over it is invalid), the reason is one of the platform's, the details are cleaned like chat and at most 200 characters (over it is invalid). The target must be a real character: the player with that entity id and name, or a player here by that name, or the speaker of a chat line you were sent. Yourself is refused. Then the world's report desk keeps the limit of 10 sent an hour and sends it ([Reports](#reports)). |
 | `chat_say` | Rate limit (over it is invalid), cleaned of control and invisible characters, at most 120 characters (over it is invalid), not muted, then the word filter. See [world-server.md](world-server.md#local-chat). |
 
 **Rule:** if an intent is invalid, drop it, count it in a metric, and never crash or answer with details. If invalid intents keep coming (more than 50 a minute), disconnect the player and log it.
@@ -28,7 +29,7 @@ The server decides everything that matters. The client sends **intents**, and th
 | Secret | Where |
 |---|---|
 | `WORLD_TICKET_KEY` | API and worlds (`/opt/udg/.env`) |
-| `DINOSAUR_SERVICE_KEY` | API and worlds (the worlds look up staff roles with it, M7), plus the platform's `SERVICE_KEYS` |
+| `DINOSAUR_SERVICE_KEY` | API and worlds (the worlds look up staff roles and send reports with it, M7), plus the platform's `SERVICE_KEYS` |
 | `POSTGRES_PASSWORD` | `/opt/udg/.env` (the API's database user, `udg`) |
 | `WORLD_DB_PASSWORD` | `/opt/udg/.env`: the worlds' restricted database role, `udg_world` ([ADR 0017](../decisions/0017-world-saves-to-postgres-directly.md)) |
 
@@ -55,6 +56,16 @@ Moderators, admins and the owner can mute (1 hour, 24 hours, 7 days or permanent
 - **Mutes** are kept on the account (`account_mutes`), so they follow it to every world and every character, and hold across logins until they end.
 - **Dev worlds:** dev tickets may claim a role (`dev:Name#moderator`) only when `cmd/world` runs with `-dev-tickets -dev-commands` and without `WORLD_TICKET_KEY`, so never in production ([world-server.md](world-server.md#staff-actions)). Without dev roles a dev ticket's role is ignored.
 
+## Reports
+
+Any player can report another, from the right-click "Report Player123" or by clicking their name in the chat box. The window offers the platform's reasons (cheating, harassment, offensive name, inappropriate chat, other) and optional details. The client only sends `report_player`; staff read reports in the platform's admin tools, not in the game.
+
+- **The world sends it, not the client:** the world's report desk (`internal/report`) POSTs `/service/reports` to the platform with `DINOSAUR_SERVICE_KEY`: `gameId` `dinosaur`, `instanceId` the world, `reporterId` and `targetId` (accounts), `reason`, `details`, and `context`, the chat lines below. The request shape is the platform's (`TomBResearch/UntitledAccountSystem`, `src/routes/service.ts`), which allows nothing else.
+- **Chat context:** each player's last 50 chat lines (`reports.chat_lines`) are kept on the server, in memory only, while they're in the region: exactly the lines they were sent (their own and those within the chat radius, after the word filter), with who said them and when. They go with a report and nowhere else. Neither the lines nor the details are ever logged or saved in our database; the log says only who reported whom, the reason and how many lines went.
+- **Limits:** 10 reports sent an hour per account (`reports.per_hour`), the platform's own limit for players, which it doesn't apply to service reports, so the world keeps it. It's world-wide, so leaving and joining again doesn't reset it, and a report the platform didn't take doesn't count. The `report_player` rate limit keeps a flood off the platform.
+- **What the reporter is told:** sent, yourself, nobody by that name, too many reports, or it couldn't be sent (the platform down or answering an error, no service key, or a target with no account). A target whose account has gone is "nobody by that name".
+- **Dev players** have no account, so a report about one can't be sent. On a dev world (dev roles' conditions: `-dev-tickets -dev-commands` and no `WORLD_TICKET_KEY`) the desk gives dev players made-up account ids from their names, so a stand-in platform can take their reports. A dev player's own reports carry no `reporterId`, and their limit is kept by name.
+
 ## Required tests
 
 Every security-relevant change comes with negative tests:
@@ -71,5 +82,6 @@ Every security-relevant change comes with negative tests:
 - Quests: `item_use_on` with the wrong item, an empty slot, or a target that's too far, unknown or not an NPC, creature or node is invalid and changes nothing; the dialogue hooks refuse an unknown player or quest, a quest not started, and moving a stage back; dev players' quests are never saved (`TestForgedQuestMessagesAreRefused`, `TestTheHooksRefuseWhatTheyShould`, `TestDevPlayersQuestsAreNeitherLoadedNorSaved` in `server/internal/region/quests_test.go`).
 - The item invariant test: random action sequences on a holder, its bank and the ground never create or destroy items except through sources and sinks (`TestItemInvariant` and `FuzzItemInvariant` in `server/internal/item`).
 - Each staff action: every lower rank and an equal rank are refused, and every attempt is audited (`TestEveryStaffActionRefusesLowerAndEqualRanks`, all six actions × every actor and target role, in `server/internal/region/staff_test.go`); the role is the fresh one (`TestStaffActionsUseTheFreshRole`: demoted, banned, promoted, platform down); nothing happens unaudited (`TestNothingHappensUnaudited`, `internal/staff`); a normal player's kick sent over the wire is refused (`TestADevModeratorCanKickOverTheWire`, `internal/world`); dev roles are never on in production (`TestProductionNeverHasDevCommands`, `cmd/world`).
+- Reports: you can't report yourself, an unknown target is refused, 10 an hour (and leaving doesn't reset it), the chat lines are only those the reporter was sent and at most 50, a failed send is told and not counted, and neither chat nor details reach the log (`server/internal/region/report_test.go`); the request is the platform's shape with the service key (`TestReportsPostsThePlatformsShape`, `internal/platform`); over the wire (`TestAReportOverTheWire`, `internal/world`).
 - Chat: a line over the rate limit or over 120 characters is dropped and counted as invalid; a muted player's line reaches nobody; control, bidi and zero-width characters never reach other players (`server/internal/region/chat_test.go`).
 - The deletion hook: a wrong or missing service key is refused, it answers `204` for an unknown account, it's idempotent, and characters are gone afterwards (`server/internal/api/internal_test.go`, `internal/joine2e/deletion_test.go`). It can't be reached through Caddy (`routing_test.go`, and `tools/deploy.sh` from outside).

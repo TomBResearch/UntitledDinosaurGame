@@ -31,5 +31,10 @@
   },
   "eating": {
     "delay_ms": 1800
+  },
+  "reports": {
+    "per_hour": 10,
+    "chat_lines": 50,
+    "details_max_chars": 200
   }
 }

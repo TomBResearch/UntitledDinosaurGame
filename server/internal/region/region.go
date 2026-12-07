@@ -29,6 +29,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/recipe"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/report"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/skills"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff"
 )
@@ -90,6 +91,8 @@ const (
 	InputNotice
 	// InputStaff is the staff Desk's decision on a staff action a player here asked for (Staff).
 	InputStaff
+	// InputReport is the report Desk's answer to a report a player here sent (Report).
+	InputReport
 )
 
 // Input is one item in a region's inbox.
@@ -142,6 +145,8 @@ type Input struct {
 	MuteFor       time.Duration
 	// InputStaff: the decision.
 	Staff *staff.Decision
+	// InputReport: the decision.
+	Report *report.Decision
 }
 
 // hpFullSaved is how full HP is saved.
@@ -186,6 +191,9 @@ type Config struct {
 	MoveLimit, ChatLimit, ItemLimit, InvalidLimit Limit
 	// StaffLimit is the staff intents' rate limit. Over it is invalid, and isn't audited.
 	StaffLimit Limit
+	// ReportLimit is report_player's rate limit, which keeps a flood off the platform. Over it is
+	// invalid. The hourly limit on reports sent (reports.per_hour) is the report Desk's.
+	ReportLimit Limit
 
 	// Saver gets each saved character's saves: every SaveEvery ticks if it changed, and when it leaves
 	// the region for any reason (releasing its lease). Nil saves nothing.
@@ -252,6 +260,16 @@ type Config struct {
 	// unavailable.
 	Staff StaffDesk
 
+	// Reports sends players' reports to the platform (report.go): the world's report.Desk. Nil: every
+	// report fails.
+	Reports ReportDesk
+	// ReportChatLines (data/progression.json reports.chat_lines) is how many of the last chat lines
+	// each player was sent are kept, in memory only, to go with a report they send. 0 keeps none.
+	ReportChatLines int
+	// ReportDetailsMaxChars (data/progression.json reports.details_max_chars) is the longest a
+	// report's details may be, in code points after cleaning. Longer is invalid.
+	ReportDetailsMaxChars int
+
 	// DevCommands lets dev players (dev tickets, never saved) use the "::" chat commands in
 	// devcommands.go, such as "::xp lumberjacking 500". Off by default, and never for saved
 	// characters whatever it's set to.
@@ -275,6 +293,7 @@ func DefaultConfig(tickHz int, walkSpeed float64) Config {
 		ChatLimit:        Limit{PerMinute: 60, Burst: 3},   // 1/s, burst 3
 		ItemLimit:        Limit{PerMinute: 600, Burst: 10}, // 10/s
 		StaffLimit:       Limit{PerMinute: 30, Burst: 5},   // one every 2 s, burst 5
+		ReportLimit:      Limit{PerMinute: 6, Burst: 3},    // one every 10 s, burst 3
 		InvalidLimit:     Limit{PerMinute: 50, Burst: 50},  // more than 50 a minute disconnects
 		SaveEvery:        uint32(60 * tickHz),              // world-server.md: every 60 s if changed
 	}
@@ -286,6 +305,8 @@ func ConfigFor(c *content.Content) Config {
 	cfg.ChatRadius = c.Progression.Chat.RadiusM
 	cfg.ChatMaxChars = c.Progression.Chat.MaxChars
 	cfg.ChatFilter = c.ChatFilter
+	cfg.ReportChatLines = c.Progression.Reports.ChatLines
+	cfg.ReportDetailsMaxChars = c.Progression.Reports.DetailsMaxChars
 	hz := c.Progression.Server.TickHz
 	cfg.IdleTicks = uint32(c.Progression.Session.IdleLogoutS * hz)
 	cfg.IdleWarnTicks = uint32(c.Progression.Session.IdleWarningS * hz)
@@ -377,6 +398,9 @@ type Stats struct {
 	// Staff actions: over the rate limit (invalid), handed to the desk, decisions that were done and
 	// refused, players kicked, and teleports.
 	StaffRateLimited, StaffAsked, StaffDone, StaffRefused, Kicked, Teleports uint64
+	// Reports: over the rate limit (invalid), refused here (yourself, or nobody to report), handed to
+	// the desk, and sent.
+	ReportRateLimited, ReportRefused, ReportAsked, ReportSent uint64
 }
 
 // Region is one region's simulation. Everything except Inbox, ID and Clock belongs to the goroutine
@@ -499,6 +523,7 @@ type Region struct {
 	mStaffPanel  proto.StaffPanel
 	mStaffItems  proto.StaffItems
 	mStaffResult proto.StaffResult
+	mReport      proto.ReportResult
 	mMute        proto.MuteState
 
 	drops    []drops.Drop // a dying creature's drops, reused
@@ -686,6 +711,10 @@ func (r *Region) handle(in Input) {
 		if in.Staff != nil {
 			r.staffDecided(in.Staff)
 		}
+	case InputReport:
+		if in.Report != nil {
+			r.reportDecided(in.Report)
+		}
 	case InputNotice:
 		m, ok := in.Msg.(*proto.SystemMessage)
 		if !ok {
@@ -740,6 +769,10 @@ func (r *Region) join(in Input) {
 	e.itemTokens.fill(r.cfg.ItemLimit, r.tick, r.ticksPerMinute)
 	e.invalidTokens.fill(r.cfg.InvalidLimit, r.tick, r.ticksPerMinute)
 	e.staffTokens.fill(r.cfg.StaffLimit, r.tick, r.ticksPerMinute)
+	e.reportTokens.fill(r.cfg.ReportLimit, r.tick, r.ticksPerMinute)
+	if r.cfg.ReportChatLines > 0 {
+		e.heard = newHeard(r.cfg.ReportChatLines)
+	}
 	r.sessions[in.Session] = e.id
 
 	// welcome first, then your skills, then everything in view (which includes the player itself).
@@ -944,7 +977,7 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		// The dead can talk and change stance, and nothing else until they respawn. Staff actions go
 		// to the desk, which refuses a dead player's teleport.
 		switch msg.(type) {
-		case *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate,
+		case *proto.ChatSay, *proto.SetStance, *proto.SetAutoRetaliate, *proto.ReportPlayer,
 			*proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffTeleport, *proto.StaffViewItems:
 		default:
 			return
@@ -1017,6 +1050,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 		r.useOnIntent(e, m)
 	case *proto.StaffOpen, *proto.StaffMute, *proto.StaffKick, *proto.StaffTeleport, *proto.StaffViewItems:
 		r.staffIntent(e, m)
+	case *proto.ReportPlayer:
+		r.reportIntent(e, m)
 	default:
 		r.Stats.UnknownIntent++
 		r.invalid(e)
@@ -1025,7 +1060,8 @@ func (r *Region) intent(e *entity, msg proto.Message) {
 
 // chat handles chat_say (docs/architecture/world-server.md, "Local chat"): rate limit, clean, length,
 // mute, filter, then a chat message to every player within ChatRadius, the speaker included, in this
-// tick's frame. Chat text is never logged.
+// tick's frame. Each of them keeps the line, in memory only, to go with a report (report.go). Chat
+// text is never logged.
 func (r *Region) chat(e *entity, m *proto.ChatSay) {
 	if !e.chatTokens.take(r.cfg.ChatLimit, r.tick, r.ticksPerMinute) {
 		r.Stats.ChatRateLimited++
@@ -1059,13 +1095,16 @@ func (r *Region) chat(e *entity, m *proto.ChatSay) {
 		}
 	}
 	r.Stats.ChatSent++
-	r.mChat = proto.Chat{Entity: uint32(e.id), Name: e.name, Role: e.role, Text: string(text)}
+	said := string(text) // shared by every listener's heard lines: strings never change
+	r.mChat = proto.Chat{Entity: uint32(e.id), Name: e.name, Role: e.role, Text: said}
 	r.scratch = mustAppend(r.scratch[:0], &r.mChat)
 	r.mChat.Text = ""
+	line := heardLine{tick: r.tick, speaker: e.session, name: e.name, account: e.account, text: said}
 	r2 := r.cfg.ChatRadius * r.cfg.ChatRadius
 	r.grid.forWatchers(r, e, func(w *entity) {
 		if w.pos.DistSq(e.pos) <= r2 {
 			w.out = append(w.out, r.scratch...)
+			w.heard.add(line)
 		}
 	})
 }

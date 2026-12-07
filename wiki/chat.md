@@ -1,7 +1,7 @@
 ---
 title: Chat
 status: draft
-updated: 2026-11-24
+updated: 2026-12-06
 ---
 
 # Chat
@@ -27,3 +27,17 @@ Chat is **local**: everyone within **40 metres** of you hears it, and nobody fur
 - You can send about **one message a second**. You can send a quick burst of three, but after that, wait a moment between messages. If you send lots more, too fast, the game disconnects you.
 - Rude words are hidden with stars (`****`).
 - Players who break the rules can be muted. If you're muted, nobody hears you, and the chat box tells you so.
+
+## Reporting a player
+
+If someone is cheating, harassing you, has an offensive name or is saying things they shouldn't, report them to staff:
+
+- **Right-click them** and pick **Report** and their name, or
+- **click their name in the chat box.**
+
+Pick a reason (cheating, harassment, offensive name, inappropriate chat, or other), add a few words if you like (up to **200 characters**), and press **Send report**. The chat box tells you when it's been sent.
+
+- The last **50 chat lines** you saw go with your report, so staff can see what was said. They go to staff and nowhere else.
+- You can send up to **10 reports an hour**.
+- You can report someone who has just logged out, as long as you saw them chat.
+- You can't report yourself.

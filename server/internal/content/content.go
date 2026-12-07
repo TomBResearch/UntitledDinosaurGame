@@ -73,6 +73,16 @@ type Progression struct {
 		// DelayMs: after eating you can't eat again, or attack, for this long (docs/design/combat.md).
 		DelayMs int `json:"delay_ms"`
 	} `json:"eating"`
+	Reports struct {
+		// PerHour: the most reports a player may send in an hour, like the account platform's own
+		// limit (docs/architecture/security.md, "Reports").
+		PerHour int `json:"per_hour"`
+		// ChatLines: how many of the last chat lines a player was sent go with their report (the
+		// platform takes at most MaxReportChatLines).
+		ChatLines int `json:"chat_lines"`
+		// DetailsMaxChars: the longest a report's details may be, in Unicode code points.
+		DetailsMaxChars int `json:"details_max_chars"`
+	} `json:"reports"`
 }
 
 // Skill is one entry in data/skills.json.
@@ -91,6 +101,14 @@ type ChatFilterFile struct {
 
 // MaxChatChars is the most max_chars can be: chat text is string<480> on the wire, 4 bytes a character.
 const MaxChatChars = 120
+
+// MaxReportChatLines is the most chat lines the account platform takes with a report, and
+// MaxReportDetailsChars the longest report details report_player can carry (string<800>, 4 bytes a
+// character).
+const (
+	MaxReportChatLines    = 50
+	MaxReportDetailsChars = 200
+)
 
 // Content is everything loaded from data/.
 type Content struct {
@@ -258,6 +276,15 @@ func Load(dir string) (*Content, error) {
 	}
 	if d := p.Eating.DelayMs; d < 0 || d > 10_000 {
 		problems = append(problems, fmt.Errorf("progression.json: eating.delay_ms must be 0..10000, got %d", d))
+	}
+	if r := p.Reports; r.PerHour < 1 || r.PerHour > 10 {
+		problems = append(problems, fmt.Errorf("progression.json: reports.per_hour must be 1..10 (the platform's limit), got %d", r.PerHour))
+	}
+	if n := p.Reports.ChatLines; n < 0 || n > MaxReportChatLines {
+		problems = append(problems, fmt.Errorf("progression.json: reports.chat_lines must be 0..%d, got %d", MaxReportChatLines, n))
+	}
+	if n := p.Reports.DetailsMaxChars; n < 0 || n > MaxReportDetailsChars {
+		problems = append(problems, fmt.Errorf("progression.json: reports.details_max_chars must be 0..%d, got %d", MaxReportDetailsChars, n))
 	}
 	if g := p.Gathering; !(g.StandM >= 0.5 && g.StandM < p.Interact.ReachM) {
 		problems = append(problems, fmt.Errorf("progression.json: gathering.stand_m must be at least 0.5 and less than interact.reach_m"))

@@ -10,7 +10,8 @@
 //
 // Staff actions (mute, kick, teleport, view items) check the actor's fresh role with the account
 // platform's service API (-platform, with DINOSAUR_SERVICE_KEY), and keep mutes and their audit in
-// the database (or, without one, in memory and the log). -dev-commands on a world without join
+// the database (or, without one, in memory and the log). Players' reports go to the same service API
+// (POST /service/reports), with the chat lines the reporter was sent. -dev-commands on a world without join
 // tickets also lets a dev ticket name a role, "dev:Mod#moderator", to try them locally.
 //
 // SIGTERM (or Ctrl-C) shuts it down cleanly: no new connections; if anyone is playing, a warning and
@@ -41,6 +42,7 @@ import (
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/persist/pgpersist"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/platform"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/region"
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/report"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/staff/pgstaff"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/ticket"
@@ -63,7 +65,7 @@ func run() error {
 	devCommands := flag.Bool("dev-commands", false, `let dev players use "::" chat commands such as "::xp lumberjacking 500" (development only; never saved characters)`)
 	premiumOnly := flag.Bool("premium-only", false, "only accounts with Premium (and staff) may join")
 	platformURL := flag.String("platform", "https://accounts.untitledgames.co.uk",
-		"the account platform, whose service API gives staff's fresh roles (with DINOSAUR_SERVICE_KEY)")
+		"the account platform, whose service API gives staff's fresh roles and takes reports (with DINOSAUR_SERVICE_KEY)")
 	origins := flag.String("origins", "localhost:*,127.0.0.1:*",
 		"comma-separated browser origins allowed to connect besides the server's own host")
 	shutdownWarning := flag.Duration("shutdown-warning", 60*time.Second,
@@ -117,6 +119,18 @@ func run() error {
 	desk := staff.NewDesk(staff.DeskConfig{Accounts: accounts, Store: staffStore, World: worldNum, DevRoles: devRoles, Log: log})
 	cfg.Staff = desk
 	wcfg.Staff = desk
+
+	// Reports (report.Desk): sent to the platform's service API with the same key. On a dev world
+	// (as for dev roles) dev players get made-up account ids, so a stand-in platform takes them.
+	var sink platform.ReportSink
+	if key := os.Getenv("DINOSAUR_SERVICE_KEY"); key != "" {
+		sink = platform.NewReports(*platformURL, key)
+	} else if os.Getenv("WORLD_TICKET_KEY") != "" {
+		log.Warn("DINOSAUR_SERVICE_KEY is not set: reports can't be sent to the platform")
+	}
+	reports := report.NewDesk(report.DeskConfig{Sink: sink, World: *worldID, PerHour: data.Progression.Reports.PerHour,
+		DevIDs: devRoles, Log: log})
+	cfg.Reports = reports
 	wcfg.DevRoles = devRoles
 	if devRoles {
 		log.Warn("DEV ROLES ARE ON: a dev ticket can name a role (\"dev:Mod#moderator\") and use staff tools. Development only.")
@@ -174,6 +188,7 @@ func run() error {
 		ticking.Go(func() { r.Run(regionCtx, interval) })
 	}
 	ticking.Go(func() { desk.Run(regionCtx) })
+	ticking.Go(func() { reports.Run(regionCtx) })
 	srv := world.New(wcfg, regions, spawn, regionCtx.Done(), log)
 	if saver != nil {
 		// The saver writes saves and renews leases until the shutdown has queued the last saves.

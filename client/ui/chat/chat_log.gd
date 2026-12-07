@@ -24,6 +24,8 @@ class Line:
 	var is_notice: bool = false
 	## A game line that isn't a warning (examine text): shown plainly rather than in red.
 	var is_info: bool = false
+	## The speaker's entity id (0 for a game message), for reporting them from their name.
+	var entity: int = 0
 
 	func _init(line_name: String, line_text: String, line_role: Proto.Role, self_line: bool) -> void:
 		name = line_name
@@ -258,6 +260,25 @@ static func staff_result_text(m: Proto.StaffResult) -> String:
 			return "That couldn't be done just now. Try again."
 		Proto.StaffOutcome.DEAD:
 			return "You can't teleport while you're dead."
+	return ""
+
+
+## What came of a report you sent (report_result).
+static func report_result_text(m: Proto.ReportResult) -> String:
+	var who := m.name if m.name != "" else "that player"
+	match m.outcome:
+		Proto.ReportOutcome.SENT:
+			return "Thanks, your report about %s was sent. Staff will look at it." % who
+		Proto.ReportOutcome.YOURSELF:
+			return "You can't report yourself."
+		Proto.ReportOutcome.UNKNOWN:
+			if m.name == "":
+				return "There's nobody by that name to report."
+			return "There's nobody called %s to report." % m.name
+		Proto.ReportOutcome.RATE_LIMITED:
+			return "You've sent a lot of reports. Try again later."
+		Proto.ReportOutcome.FAILED:
+			return "Your report couldn't be sent just now. Try again."
 	return ""
 
 
