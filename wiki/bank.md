@@ -1,12 +1,12 @@
 ---
 title: The bank
 status: draft
-updated: 2026-12-02
+updated: 2026-12-07
 ---
 
 # The bank
 
-Your pockets only hold so much. Visit a **Stash Cave** to keep items in your bank. In the test area there's one just west of where you arrive.
+Your pockets only hold so much. Visit a **Stash Cave** to keep items in your bank. There's one a short walk north-west of the camp where you arrive: a big mossy rock with a dark doorway under a log, and baskets just inside.
 
 ## Using a Stash Cave
 

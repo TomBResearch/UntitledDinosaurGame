@@ -143,13 +143,14 @@ func cell_for(a: Vector3, b: Vector3, c: Vector3) -> String:
 		if r.has_point(Vector2(centre.x, centre.z)):
 			return "earth"
 	if normal.y < cos(deg_to_rad(steep_slope_deg)):
-		return "grass_olive" if _jitter(centre) > -0.3 else "grass_dark"
-	# Patches of three greens, so the meadow isn't one flat colour.
-	var n := 0.55 * sin(centre.x * 0.09 + 1.7) * cos(centre.z * 0.07 - 0.3) \
-		+ 0.4 * sin((centre.x - centre.z) * 0.045 + 0.4) + 0.3 * _jitter(centre)
-	if n < 0.25:
+		return "grass_olive"
+	# Broad soft patches of two greens, the same over both triangles of a square so the meadow
+	# doesn't read as a mosaic; the light does the rest.
+	var q := Vector2(floorf(centre.x / spacing_m) + 0.5, floorf(centre.z / spacing_m) + 0.5) * spacing_m
+	var n := 0.6 * sin(q.x * 0.045 + 1.7) * cos(q.y * 0.038 - 0.3) + 0.4 * sin((q.x - q.y) * 0.027 + 0.4)
+	if n < 0.45:
 		return "grass_light"
-	if n < 0.62:
+	if n < 0.8:
 		return "grass_mid"
 	return "grass_olive"
 

@@ -39,8 +39,9 @@ var _paths: Array[PackedVector2Array] = [
 	PackedVector2Array([Vector2(-14, -12), Vector2(-10, -25), Vector2(-8, -38), Vector2(-10, -52), Vector2(-20, -56), Vector2(-32, -57), Vector2(-39, -58)]),
 	PackedVector2Array([Vector2(-42, -58), Vector2(-50, -62), Vector2(-60, -68), Vector2(-64, -70)]),
 ]
-## Bare earth: Grug's cave floor and the trampled ground of the spawn camp.
-const EARTH: Array[Rect2] = [Rect2(-62.5, -40, 15, 24), Rect2(-6.5, 16, 15, 9.5)]
+## Bare earth: Grug's cave floor (out to the walls' outsides, so no grass shows at their feet) and
+## the trampled ground of the spawn camp.
+const EARTH: Array[Rect2] = [Rect2(-67, -48, 24, 32), Rect2(-6.5, 16, 15, 9.5)]
 
 ## Kept clear of everything scattered: Grug's cave (walls, roof and floor) and its mouth.
 const CAVE := Rect2(-68, -50, 26, 40)
@@ -49,7 +50,7 @@ const CAVE := Rect2(-68, -50, 26, 40)
 const TALL_CLEAR: Array[Vector3] = [
 	Vector3(0, 21, 14), # spawn camp
 	Vector3(-14, 3, 7), # Stash Cave
-	Vector3(-68, -72, 10), # the matriarch's lair
+	Vector3(-68, -72, 16), # the matriarch's lair, where she fights
 	Vector3(-18, 40, 12), # raptors
 	Vector3(-16, -22, 14), # protoceratops
 	Vector3(-50, -10, 9), # in front of Grug's cave
@@ -306,7 +307,7 @@ func _dress_lair(root: Node, valley: Node) -> void:
 	valley.add_child(lair)
 	lair.owner = root
 	_prop(root, lair, "Nest", "landmarks", "lair_nest", _ground(-68, -72), 0.4, false)
-	_prop(root, lair, "ClawStone", "landmarks", "claw_stone", _ground(-75, -65), _facing(-75, -65, -60, -66))
+	_prop(root, lair, "ClawStone", "landmarks", "claw_stone", _ground(-82, -62), _facing(-82, -62, -60, -66))
 	_prop(root, lair, "StandingStoneNorth", "landmarks", "standing_stone", _ground(-54.5, -59.5), 0.3)
 	_prop(root, lair, "StandingStoneSouth", "landmarks", "standing_stone", _ground(-57.5, -70.5), 1.9)
 	_prop(root, lair, "BonesWest", "landmarks", "bones", _ground(-63, -76.5), 2.2, false)
@@ -365,10 +366,13 @@ func _rules() -> Array[Rule]:
 	conifer.path_clear_m = 4.0
 	conifer.marker_clear_m = 6.0
 	conifer.cast_shadow = true
+	# On the hills, the plateau and the map's edges, as in the concept; not out in the meadows
+	# players cross, where a tall tree would hide them.
 	conifer.density = func(x: float, z: float) -> float:
 		var d := Vector2(x, z).distance_to(Vector2(-4, 12))
-		var edge := maxf(absf(x), absf(z))
-		return clampf((d - 30.0) / 35.0, 0.0, 1.0) * (0.6 + 0.4 * clampf((edge - 50.0) / 30.0, 0.0, 1.0))
+		var hill := clampf((_terrain.height_at(x, z) - 2.0) / 3.0, 0.0, 1.0)
+		var edge := clampf((maxf(absf(x), absf(z)) - 62.0) / 20.0, 0.0, 1.0)
+		return clampf((d - 30.0) / 20.0, 0.0, 1.0) * maxf(hill, edge)
 	rules.append(conifer)
 	var cycad := Rule.new("cycad", 45)
 	cycad.tall = true
