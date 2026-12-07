@@ -554,6 +554,47 @@ func TestTheStanceIsSavedAndLoaded(t *testing.T) {
 	}
 }
 
+// "::item" puts items in a dev player's inventory, through the ledger, as far as they fit.
+func TestDevItemCommand(t *testing.T) {
+	c, _ := testData(t)
+	h := newHarness(t)
+	h.r.cfg.DevCommands = true
+	h.r.cfg.Items = c.Items
+	h.r.cfg.ChatLimit = Limit{PerMinute: 1 << 20, Burst: 1 << 10}
+	ledger := &itemLedger{}
+	h.r.cfg.Ledger = ledger
+	cl, _ := h.joinWithItems(1, "Ugg", item.Holder{})
+	cl.take()
+	for _, line := range []string{"::item flint_spear", "::item hide_cap 2", "::item shells 250", "::item nonsense 1", "::item shells -3"} {
+		h.say(1, line)
+	}
+	h.r.Step()
+	e := h.entity(1)
+	for id, want := range map[string]int64{"flint_spear": 1, "hide_cap": 2, "shells": 250} {
+		if got := e.items.Count(c.Items.Get(id)); got != want {
+			t.Errorf("%d %s, want %d", got, id, want)
+		}
+	}
+	if _, ok := first[*proto.InventoryChanged](cl.take()); !ok {
+		t.Error("the inventory wasn't sent")
+	}
+	if ledger.byReason[item.ReasonDev] == 0 {
+		t.Error("not through the ledger")
+	}
+	h.say(1, "::item bone_club 40")
+	h.r.Step()
+	if got := e.items.Count(c.Items.Get("bone_club")); got != item.InventorySize-4 {
+		t.Errorf("%d bone clubs, want the %d spaces left", got, item.InventorySize-4)
+	}
+	// Not without dev commands.
+	h.r.cfg.DevCommands = false
+	h.say(1, "::item shells 5")
+	h.r.Step()
+	if got := e.items.Count(c.Items.Get("shells")); got != 250 {
+		t.Errorf("%d shells without dev commands", got)
+	}
+}
+
 func TestDevHPCommand(t *testing.T) {
 	h := newHarness(t)
 	h.r.cfg.DevCommands = true

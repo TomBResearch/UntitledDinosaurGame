@@ -175,7 +175,7 @@ def head(mb: MeshBuilder) -> None:
     paint(mb, start, lambda c, n, cell: "mouth" if n.z > 0.55 else ("bone" if c.y > H(0, 0.22, 0).y else cell))
     for _, side in SIDES:
         c = H(0.13 * side, 0.07, 0.075)
-        udg.ellipsoid(mb, c, HR(0.032, 0.036, 0.034), 6, 4, hw, "raptor_eye")
+        udg.ellipsoid(mb, c, HR(0.032, 0.036, 0.034), 6, 4, hw, "dino_eye")
         udg.ellipsoid(mb, c + V((0.026 * side, 0.008, 0.0)) * HEAD, HR(0.012, 0.016, 0.02), 5, 3, hw, "eye")
         # A nostril on each side of the beak's top.
         udg.ellipsoid(mb, H(0.05 * side, 0.245, 0.0), HR(0.013, 0.02, 0.013), 4, 2, hw, "creature_dark")

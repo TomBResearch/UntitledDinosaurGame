@@ -77,6 +77,10 @@ var _dead_s: float = 0.0
 var _idle_s: float = 0.0
 ## Whether they were walking along a path when last drawn.
 var moving: bool = false
+## The tool shown in their hand while gathering ("" for none: what they wear shows).
+var gather_tool: String = ""
+## What they wear (item ids), as the server last said.
+var _worn: Array[String] = []
 ## Whether the player is gathering (gather_started until gather_stopped), and for how long.
 var gathering: bool = false
 var _gather_s: float = 0.0
@@ -286,8 +290,25 @@ func apply_look(look: Dictionary) -> void:
 
 ## Draws what the player is wearing (item ids, from entity_enter and worn_changed).
 func apply_worn(ids: Array[String]) -> void:
+	_worn = ids.duplicate()
 	weapon_style = weapon_style_of(ids)
-	_model.apply_worn(ids)
+	if _model != null:
+		_model.apply_worn(held_while(ids, gather_tool))
+
+
+## What the caveman shows of what he wears while gathering with a tool (gather_started.tool_id, ""
+## for none): the tool takes the main hand's place until he stops.
+static func held_while(ids: Array[String], tool: String, items: ItemCatalog = null) -> Array[String]:
+	if tool == "":
+		return ids
+	if items == null:
+		items = ItemCatalog.shared()
+	var out: Array[String] = []
+	for id in ids:
+		if items.slot_of(id) != "main_hand":
+			out.append(id)
+	out.append(tool)
+	return out
 
 
 func model() -> CavemanModel:
@@ -335,11 +356,18 @@ func face_point(point: Vector3) -> void:
 
 
 ## Starts or stops the gathering animation, facing the node at target. skill is the node's (for the
-## strike's sound); making things at a station has none.
-func set_gathering(on: bool, target: Vector3, skill: String = "") -> void:
+## strike's sound); making things at a station has none. tool is the item the server says they
+## gather with (gather_started.tool_id), shown in their hand until they stop; "" shows what they
+## wear. Told again while gathering the same skill (a new tool), the swing carries on.
+func set_gathering(on: bool, target: Vector3, skill: String = "", tool: String = "") -> void:
+	if not (on and gathering and skill == gather_skill):
+		_gather_s = 0.0
 	gathering = on
 	gather_skill = skill if on else ""
-	_gather_s = 0.0
+	var holding := tool if on else ""
+	if holding != gather_tool:
+		gather_tool = holding
+		apply_worn(_worn)
 	if on:
 		face_point(target)
 

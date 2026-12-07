@@ -112,10 +112,12 @@ type entity struct {
 	skills    skills.Set
 	xpChanged bool
 	// Gathering: the node the player is gathering from (0: none; walking to one is a goal), whether
-	// they are, and the tick of their next attempt.
+	// they are, the tick of their next attempt, and the tool they gather with ("" by hand; shown in
+	// their hand, gather_started.tool_id).
 	gatherNode  EntityID
 	gathering   bool
 	nextAttempt uint32
+	gatherTool  string
 	// Making (make.go): the station whose make menu is open, the recipe being made (nil: none), how
 	// many more to make, and the tick of the next action.
 	menu     stationRef

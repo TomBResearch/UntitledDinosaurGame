@@ -19,6 +19,8 @@ extends RefCounted
 ##   look     join with this look, to see the caveman's options in the world: five appearance ids,
 ##            body type, skin tone, hair style, hair colour and beard
 ##            (look=broad,tone_5,topknot,black,long). Any world with dev tickets honours it
+##   perf     print the debug line (fps, draw calls, triangles...) to the log (the browser's
+##            console on the web) every couple of seconds, to measure the rendering budgets
 
 const DEFAULT_SERVER_URL := "ws://127.0.0.1:8090/w/dev"
 ## On a deployed site the world is on the page's own host. Until the world list (M1) there's one.
@@ -35,6 +37,7 @@ var server_given: bool = false
 var demo_walk: bool = false
 var screenshot_path: String = ""
 var quit_after_s: float = 0.0
+var print_perf: bool = false
 var lag_ms: float = 0.0
 ## The role a dev ticket asks for ("" for none: normal). See dev_ticket.
 var dev_role: String = ""
@@ -95,6 +98,8 @@ static func _from_pairs(pairs: Dictionary[String, String]) -> LaunchOptions:
 	var demo: String = pairs.get("demo", "0")
 	o.demo_walk = pairs.has("demo") and demo not in ["0", "false", "no"]
 	o.screenshot_path = pairs.get("shot", "")
+	var perf: String = pairs.get("perf", "0")
+	o.print_perf = pairs.has("perf") and perf not in ["0", "false", "no"]
 	var quit: String = pairs.get("quit", "0")
 	o.quit_after_s = maxf(quit.to_float(), 0.0)
 	var lag: String = pairs.get("lag", "0")

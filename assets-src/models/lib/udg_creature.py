@@ -450,7 +450,7 @@ def raptor_head(mb: MeshBuilder, sp: RaptorSpec) -> None:
     # Eyes: big and yellow, with a dark pupil looking out and a little forward.
     for _, side in SIDES:
         c = H(sp, 0.083 * side, 0.06, 0.055)
-        udg.ellipsoid(mb, c, (0.036 * h, 0.042 * h, 0.04 * h), 6, 4, head, "raptor_eye")
+        udg.ellipsoid(mb, c, (0.036 * h, 0.042 * h, 0.04 * h), 6, 4, head, "dino_eye")
         udg.ellipsoid(mb, c + V((0.03 * side * h, 0.01 * h, 0.0)), (0.014 * h, 0.018 * h, 0.024 * h),
                       5, 3, head, "eye")
         # A heavy brow over it.

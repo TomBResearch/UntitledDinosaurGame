@@ -65,12 +65,14 @@ func test_the_caveman_shows_a_look() -> void:
 	assert_eq(model.skin_colour(), c.colour_of("skinTone", "tone_6"))
 	assert_eq(model.hair_colour(), c.colour_of("hairColour", "grey"))
 	assert_almost_eq(model.scale.y, 0.97, 0.001, "the body type's height stretches him")
-	assert_eq(model.parts_showing(), ["beard__long", "body__broad", "gear__pelt_loincloth__broad", "hair__topknot"] as Array[String],
-			"the broad body (its width is built in), the look's hair and beard, the starting pelt loincloth made for it")
+	assert_eq(model.parts_showing(), ["beard__long", "body__broad", "feet__broad", "gear__pelt_loincloth__broad",
+			"hair__topknot", "hands__broad", "legs__broad"] as Array[String],
+			"the broad body (its width is built in) with its legs, hands and feet, the look's hair and beard, the starting pelt loincloth made for it")
 	model.apply({"hairStyle": "bald", "beard": "none"})
 	assert_eq(model.showing("hair"), "bald")
 	assert_eq(model.showing("beard"), "none")
-	assert_eq(model.parts_showing(), ["body__sturdy", "gear__pelt_loincloth__sturdy"] as Array[String], "bald and beardless: nothing there")
+	assert_eq(model.parts_showing(), ["body__sturdy", "feet__sturdy", "gear__pelt_loincloth__sturdy", "hands__sturdy",
+			"legs__sturdy"] as Array[String], "bald and beardless: nothing there")
 
 
 func test_the_fur_cape_is_drawn_on_the_back() -> void:

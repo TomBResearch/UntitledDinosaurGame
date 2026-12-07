@@ -88,7 +88,8 @@ func test_a_node_view_has_a_click_shape_and_a_used_up_look() -> void:
 	tree.setup(_node_enter(TREE, "fern_tree", Vector3i.ZERO), c)
 	add_child_autofree(tree)
 	tree.set_depleted(true)
-	assert_false((tree.get_node("Canopy") as Node3D).visible, "a chopped tree is a stump")
+	var stump := (tree.get_node("Body") as MeshInstance3D).mesh
+	assert_eq(stump, ResourceNodeView.model_mesh("fern_tree", true), "a chopped tree is its stump model")
 	assert_eq(ResourceNodeView.entity_of(null), 0)
 
 

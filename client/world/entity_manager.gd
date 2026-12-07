@@ -387,11 +387,11 @@ func _on_gather_started(m: Proto.GatherStarted) -> void:
 		return
 	var n := node_view(m.node)
 	if n == null:
-		v.set_gathering(true, v.position)
+		v.set_gathering(true, v.position, "", m.tool_id)
 		return
 	if nodes_catalog == null:
 		nodes_catalog = NodeCatalog.shared()
-	v.set_gathering(true, n.position, nodes_catalog.skill_of(n.node_id))
+	v.set_gathering(true, n.position, nodes_catalog.skill_of(n.node_id), m.tool_id)
 
 
 func _on_gather_stopped(m: Proto.GatherStopped) -> void:

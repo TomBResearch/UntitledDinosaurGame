@@ -85,12 +85,12 @@ func test_a_herb_patch_is_picked_down_to_a_stub() -> void:
 	v.setup(m, NodeCatalog.shared())
 	add_child(v)
 	var body := v.get_node("Body") as MeshInstance3D
-	var full := (body.mesh as CylinderMesh).height
+	var full := body.get_aabb().size.y
 	assert_eq(ResourceNodeView.entity_of(v.get_node("Click")), PATCH)
 	v.set_depleted(true)
-	assert_lt((body.mesh as CylinderMesh).height, full)
+	assert_lt(body.get_aabb().size.y, full, "picked down to a stub")
 	v.set_depleted(false)
-	assert_eq((body.mesh as CylinderMesh).height, full)
+	assert_almost_eq(body.get_aabb().size.y, full, 0.001, "grown back")
 
 
 func test_brew_drink_and_boost_messages_are_worded_from_the_data() -> void:

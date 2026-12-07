@@ -25,6 +25,7 @@ Rows marked *(planned)* don't exist yet.
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
 | `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
 | `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
+| `core/model_library.gd` | `ModelLibrary`: the built models' meshes by name, each `.glb` loaded once and its meshes shared |
 | `core/recipe_catalog.gd` | `RecipeCatalog`: the stations from `data/stations.json` and the recipes from `data/recipes/` (names, actions, levels, outputs) |
 | `core/ability_catalog.gd` | `AbilityCatalog`: the abilities' names and descriptions from `data/abilities.json` (what's on each key and every number are the server's) |
 | `core/quest_catalog.gd`, `core/player_quests.gd` | `QuestCatalog`: every quest's name, journal text, requirements and rewards from the generated `quests.json` (no triggers). `PlayerQuests`: your quests' stages and progress and your quest points, as the server sent them, and the journal written so far ([Quests](#quests)) |
@@ -35,7 +36,7 @@ Rows marked *(planned)* don't exist yet.
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble, and which animation plays) and the caveman (`CavemanModel`, `caveman.tscn`, `caveman.gdshader`), drawn from a look and what he wears ([The caveman](#the-caveman)) |
 | `entities/creature/` | `CreatureView`: a creature, animated for what the server says it's doing, with its name and level, an HP bar and a click shape; `CreatureModel`: its model ([below](#creatures)) |
-| `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
+| `entities/node/` | `ResourceNodeView`: a resource node drawn as its model, swapped for its used-up model when the server says so, with a click shape ([Gathering](#gathering)) |
 | `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/`, `ui/quests/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel`, `QuestPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/quests/quest_complete.gd`: the `QuestCompleteBox`. `ui/make/`: the `MakeDialog` (make-X). `ui/abilities/`: the `AbilityBar`. `ui/settings/`: the `SettingsPanel` (volume and mute). `ui/context_menu/`: `ContextMenu` (every right-click menu) and `WorldMenu` (the world's). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue |
 | `autoload/sound.gd`, `audio/` | The `Sound` autoload (all its code is `UiSound`): the player's sound settings and the click on every button and menu. `audio/`: `SoundMap` (which sound plays for what), `SoundPlayer` (sounds in the world and the ambient loop), `SoundSettings` and `SettingsStore` (settings kept in the browser or a user file) ([Sound](#sound)) |
 | `assets/models/` | **Generated** models (`.glb`) and the shared palette (`palette.png`, and `palette.tres`, a material for props), built from `assets-src/models/` by `tools/build-models.py` ([content-pipeline.md](content-pipeline.md#models)). Committed and checked. |
@@ -43,6 +44,7 @@ Rows marked *(planned)* don't exist yet.
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
+| `regions/props/` | `PropModel` (one model mesh placed in a scene), `Scatter` and `ScatterLayer` (repeated scenery drawn with instancing), used by the regions and the station scenes ([content-pipeline.md](content-pipeline.md#the-test-region-test_greybox)) |
 | `tools/export_region.gd` | Editor script that exports region data for the server |
 | `data/` | **Generated** from `data/` by `dataval -emit-client` (ignored by git). `content_hash.txt` goes in `hello`. |
 | `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, skills, items, the bank and ground items, quests). `tests/helpers/` has a fake game API transport. |
@@ -188,20 +190,20 @@ The rules are the server's ([world-server.md](world-server.md#items)); the clien
 - **Clicks:** a left click does the item's first option from `data/items.json` (worn items: Remove), except that a left click never drops: an item whose first option is Drop is examined instead. A right click opens a menu of every option ("Equip Pelt loincloth", …, "Cancel"). Dragging an inventory item onto another inventory slot sends `item_move`. Clicks on the panels never reach the ground.
 - **Intents:** `item_action` carries the item id the slot shows, so a click on a slot that changed meanwhile does nothing. Nothing changes on screen until the server answers. `item_refused` shows in the chat box in red ("You don't have enough inventory space.", "You need level 5 Defence to wear that.", "You don't have enough room in your bank.", "You can't reach that.", "Too late, it's gone.").
 - **Examine** shows the item's examine text from the client's data in the chat box, in plain colour, without asking the server.
-- **Worn items** are drawn on the caveman: `entity_enter.worn` and `worn_changed` show the `Gear` child named after each item id (`CavemanModel.apply_worn`). The character screens' preview wears the starting kit (`ItemCatalog.starting_worn`).
+- **Worn items** are drawn on the caveman: `entity_enter.worn` and `worn_changed` give the worn pieces and the weapon or tool in his hand ([The caveman](#the-caveman), `CavemanModel.apply_worn`). The character screens' preview wears the starting kit (`ItemCatalog.starting_worn`).
 - **Tests** (`tests/test_items.gd`): the catalog, `PlayerItems`, dispatch of the item messages, both panels' slots and menus, left clicks and drags, refusal text, the HUD's tabs, and worn gear on the caveman.
 
 ### Gathering
 
 The rules are the server's ([world-server.md](world-server.md#gathering)); the client draws nodes and sends `gather`.
 
-- **Nodes** arrive as `entity_enter` with kind `resource_node` and the node id as `type_id`. The `EntityManager` keeps a `ResourceNodeView` for each, built from `NodeCatalog`: a tree (trunk and canopy), a rock or a dig site in the data's colours. `node_state` switches the used-up look (a stump, a flattened rock, a dug-out pit, in the used-up colour).
+- **Nodes** arrive as `entity_enter` with kind `resource_node` and the node id as `type_id`. The `EntityManager` keeps a `ResourceNodeView` for each: the node's model, the mesh named after its id in `trees.glb`, `rocks.glb` or `gathering_spots.glb` ([art.md](../design/art.md#the-starting-valley)). `node_state` swaps it for the `<id>__depleted` mesh (a stump, a mined-out scatter of chips, a dug-out pit, a picked patch). Trees and rocks cast shadows; flat spots don't. A node with no model (a new one before its art) falls back to greybox shapes in the data's colours.
 - **Clicks:** each node has a `StaticBody3D` click shape on physics layer 2 with its entity id. A left click that hits one sends `gather` (the action, "Chop"), turns you to face it and clears the click marker; a right click lists "Chop Fern tree" and "Examine Fern tree" in [the world menu](#the-world-menu). Examine shows the node's text in the chat box without asking the server. The camera's collision ray and the demo walk only look at layer 1, so nodes don't pull the camera in.
-- **Animation:** between `gather_started` and `gather_stopped`, a player faces the node and plays the skill's gathering animation (chop, mine, dig, fish or pick, or `make` for anything else), one 0.9 s loop per swing, with the tool landing halfway ([The caveman](#the-caveman)). A newcomer gets `gather_started` straight after a gathering player's `entity_enter`.
+- **Animation:** between `gather_started` and `gather_stopped`, a player faces the node and plays the skill's gathering animation (chop, mine, dig, fish or pick, or `make` for anything else), one 0.9 s loop per swing, with the tool landing halfway ([The caveman](#the-caveman)). The tool in his hand is the one the server gathers with (`gather_started.tool_id`, owner 2026-12-07): it takes the main hand's place until `gather_stopped`, then his equipped weapon or tool is back (`PlayerView.held_while`). A new `gather_started` with another tool swaps it without restarting the swing. A newcomer gets `gather_started` straight after a gathering player's `entity_enter`.
 - **Messages:** `gather_message` is worded in the chat box with the node's action and tool from the data (`ChatLog.gather_text`): "Your inventory is full.", "You need an axe to chop that.", "You need level 15 Lumberjacking to chop that.", "You need level 30 Lumberjacking to use your obsidian axe.", "You need a better pick to mine that.", "You can't reach that." in red, and "There's nothing left to chop here." in plain colour.
-- **Fishing spots** are drawn as a patch of coloured water with a ripple ring spreading from it; used up, the ring stops (the fish moved off).
+- **Fishing spots** are drawn as their model with a ripple ring spreading from it; used up, the ring stops (the fish moved off).
 - **Web export:** `data/nodes/*.json` and `data/recipes/*.json` are in each preset's include filter.
-- **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu.
+- **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu. `tests/test_valley.gd`: every node in `data/nodes/` has a model and a used-up model and swaps between them, every valley mesh keeps to its budget and the palette, the stations show their models, and the dressed region (ground, props, cave cutaway, scatter and its budget, nothing cosmetic that collides).
 
 ### Combat
 
@@ -279,7 +281,7 @@ The rules are the server's ([world-server.md](world-server.md#the-bank)).
 - **Bank panel** (`BankPanel`, `Hud/BankPanel`, left of the inventory): opens on `bank_opened` and closes on `bank_closed` (you walked away) or its Close button. `GameScreen.bank` (`PlayerBank`) follows `bank_opened` and `bank_changed`. The grid scrolls, eight to a row, and shows only filled slots (the bank has no gaps), with the count used out of 400.
 - **Amounts:** buttons 1, 5, 10, X (type an amount; it's remembered) and All, shared by withdrawing and depositing. A left click on a bank item sends `bank_withdraw` with that amount; a right click offers Withdraw-1, -5, -10, -X (once typed), -All and Examine. "All" is 2,147,483,647: the server takes what there is.
 - **Depositing:** while the bank is open, the inventory panel's `banking` is set: a left click on an inventory item sends `bank_deposit` with the chosen amount, and its menu offers every amount instead of the item's own options. The inventory tab opens with the bank. Deposit inventory and Deposit worn items send `bank_deposit_all`.
-- **Ground items** (`GroundItems`): each `ground_item` becomes a `GroundItemView` (a small bundle with the item's name, and a stack's amount, over it, and a collider to click), removed on `entity_leave`, `welcome` or a disconnect. There are no item models yet.
+- **Ground items** (`GroundItems`): each `ground_item` becomes a `GroundItemView`: the item's ground model from `items.glb` (`ItemModels.ground_mesh`, in the shared `palette.tres`), the item's name (and a stack's amount) over it, and a box collider a little bigger than the model (at least 0.4 × 0.3 × 0.4 m) to click. Removed on `entity_leave`, `welcome` or a disconnect.
 - **Tests** (`tests/test_bank.gd`, `tests/test_region_export.gd`): `PlayerBank`, the panel's grid, amounts, menus and buttons, depositing from the inventory, ground items coming and going, the game screen opening and closing the bank, dispatch of the new messages, and banks numbered the same way by the exporter and the client.
 
 ### NPCs and dialogue
@@ -379,9 +381,10 @@ The gathering strikes and footsteps follow the client's own cosmetic animation, 
 
 Every player, Grug and Krag, and the character screens' preview are a `CavemanModel` (`entities/player/caveman.tscn`): the model built by `assets-src/models/caveman.py` ([art.md](../design/art.md#the-caveman), [ADR 0025](../decisions/0025-scripted-blender-models.md)).
 
-- **Parts:** `caveman.glb` holds every body type, hair style, beard and gear stand-in as its own skinned mesh under one skeleton. For a look and what he wears, `CavemanModel` picks the parts (a body; a hair style and a beard unless bald or none; each worn item that has a model for his body type) and draws them **merged into one mesh**. Each set of parts is merged once and shared by every caveman showing it, so a caveman is one draw call, plus one for his shadow. The parts' own nodes are freed when he's ready.
+- **Parts:** `caveman.glb` holds every body type (torso, arms and head; and its legs, hands and feet as their own parts), hair style (and its capped cut), beard and worn piece as its own skinned mesh under one skeleton. For a look and what he wears, `CavemanModel` picks the parts (a body with its legs, hands and feet; a hair style and a beard unless bald or none; each worn item that has a model for his body type; the weapon or tool in his hand) and draws them **merged into one mesh**. Each set of parts is merged once and shared by every caveman showing it, so a caveman is one draw call, plus one for his shadow. The parts' own nodes are freed when he's ready.
 - **Colour:** one `ShaderMaterial` (`caveman.gdshader`) per pair of skin tone and hair colour, shared. Faces in the palette's tint row are coloured from the look's ids in `data/appearance.json`, through the tints in `CavemanModel.TINTS` (the same as `palette.json`; a test checks), never from the art. A body type's width is in its mesh; its height scales the model.
-- **Gear:** a worn item shows if the model has `gear__<item id>__<body type>`. For now those are stand-ins for the pelt loincloth, hide tunic, hide leggings, fur cape and tooth necklace. Other worn items and every held weapon or tool show nothing until the Gear and items task models them. `socket(name)` gives a node that follows a gear socket (`main_hand`, `head`, `back`, …; `CavemanModel.SLOT_SOCKETS` lists each equipment slot's) for those models to hang on.
+- **Worn gear:** a worn item shows if the model has `gear__<item id>__<body type>`: all ten pieces, on all three body types ([art.md](../design/art.md#gear)). A piece can **cover** a body part, read from its glTF node extra `udg_covers` (Godot imports it as the `extras` metadata): gloves take the hands' place, boots the feet's, leggings the legs', and the hide cap swaps his hair for its capped cut (`hair__<style>__capped`; nothing for bald). So a full hide set costs about what bare skin does.
+- **Held items:** a worn weapon or tool with a model in `items.glb` (`ItemModels`, `entities/item/item_models.gd`, read once) is built into a part of its own the first time a body type needs it (`held__<item id>__<body type>`, `CavemanModel.held_part`): the item's grip-space mesh moved to that body type's grip socket (`socket_main_hand__<body type>`, or `socket_off_hand__` for slingshots) and bound wholly to `hand_r` or `hand_l` through the shared skin, then merged like any part. So a weapon follows his hand through every attack and gathering animation, and he is still one draw. Held items marked upright (spears, staffs, fishing spears and shovels: the node extra `udg_carry`) make `idle`, `walk` and `run` play as `idle_carry`, `walk_carry` and `run_carry` (`CavemanModel.CARRIED`, the same lengths, so the stride still matches). While he gathers, the tool the server named takes the main hand's place ([Gathering](#gathering)). `socket(name)` still gives a node that follows a gear socket (`CavemanModel.SLOT_SOCKETS`), for effects.
 - **Animation:** the `AnimationPlayer` is stepped by hand. Left alone (the preview, Grug and Krag), he idles. A `PlayerView` drives him instead, each frame choosing what plays and how far in (`PlayerView.animation_for`), in this order:
   1. **Dead:** `die`, from `died` (or already down if he came into view dead) until `respawned`.
   2. **An action** plays through once: an attack (from `hit` with him as attacker, or a `projectile` he shot) for his main hand's weapon style (`PlayerView.ATTACKS`: crush is `attack_club`, stab `attack_spear`, slash `attack_dagger`, ranged `attack_slingshot`, voodoo `attack_staff`, nothing `attack_punch`); `cast` for Bind and Blast; or `hit` when he takes damage standing still. A second attack within 0.5 s (a shot's projectile, then its hit) doesn't restart it, and a shot doesn't cut a cast short.
@@ -389,8 +392,10 @@ Every player, Grug and Krag, and the character screens' preview are a `CavemanMo
   4. **Moving:** `run` at 2.6 m/s or faster (players move at 4 m/s), otherwise `walk`. How far into the stride comes from the distance he has moved along the server's path, not the clock, so his feet don't slide, and footsteps sound when a foot lands.
   5. **Standing:** `idle`.
 
+  Holding something upright, 4 and 5 play their `_carry` versions.
+
   Changing animation blends over 0.15 s. None of this decides anything: every state comes from the server's messages (rule 2).
-- **Tests** (`tests/test_caveman.gd`): every animation is in the model and only the right ones loop, every look with the most gear is within 3,000 triangles, the parts share one skin and a look is one shared mesh, a socket for every slot in the right place, the tint row matches `palette.json`, one material per pair of colours, and the animation for standing, running and walking, footsteps at the contacts, the feet don't slide (the planted foot travels two steps' length a cycle), each weapon style's attack, an attack playing through once, casting, flinching only when standing, each gathering skill, and dying. `tests/test_appearance.gd`: every appearance option has a part, and the colours are the data's. `tests/test_lighting.gd`: the region and the preview use the daylight from `core/lighting.gd`, so the colours read as the data's ([art.md](../design/art.md#light)).
+- **Tests** (`tests/test_caveman.gd`, `tests/test_gear.gd`): every animation is in the model and only the right ones loop, every look with the most gear is within 3,000 triangles (and with the heaviest kit: a full hide set or the heaviest pieces that don't cover anything, plus the heaviest held item), every equippable item has a model for every body type in the right hand, a held item is bound wholly to the hand with its grip at the socket, covering, carrying upright, the gathering tool shown and put back, Krag's spear, every item has a ground model lying on the ground and a ground item draws it, the parts share one skin and a look is one shared mesh, a socket for every slot in the right place, the tint row matches `palette.json`, one material per pair of colours, and the animation for standing, running and walking, footsteps at the contacts, the feet don't slide (the planted foot travels two steps' length a cycle), each weapon style's attack, an attack playing through once, casting, flinching only when standing, each gathering skill, and dying. `tests/test_appearance.gd`: every appearance option has a part, and the colours are the data's. `tests/test_lighting.gd`: the region and the preview use the daylight from `core/lighting.gd`, so the colours read as the data's ([art.md](../design/art.md#light)).
 
 ### Creatures
 
@@ -420,9 +425,10 @@ Every creature is a `CreatureModel` (`entities/creature/creature_model.gd`): `cl
   - `lag=150` adds 150 ms of round-trip latency (75 ms each way).
   - `shot=<path>` saves the window to a PNG every 2 s (desktop).
   - `quit=<seconds>` quits after that long.
+  - `perf` prints the HUD's top line to the console (the browser's, on the web) every 2 s, for measuring a web build from outside it.
   - `role=moderator` (or `normal`, `premium`, `admin`, `owner`) makes the dev ticket `dev:<name>#moderator`, to try the [staff tools](#staff-tools). Only a world with dev roles on honours it ([world-server.md](world-server.md#staff-actions)); elsewhere you're a normal player.
   - `look=broad,tone_5,topknot,black,long` (body type, skin tone, hair style, hair colour and beard ids from `data/appearance.json`) makes the dev ticket `dev:<name>/broad,tone_5,topknot,black,long`, so everyone sees you with that look. It's for trying [the caveman](#the-caveman)'s options in the world. Any world with dev tickets honours it.
-- The HUD's top line shows fps, the estimated tick, the best round trip, how far the clock is still slewing, entities in view, KB received and where your character is drawn (metres).
+- The HUD's top line shows fps, draw calls and triangles in the last frame, the estimated tick, the best round trip, how far the clock is still slewing, entities in view, KB received and where your character is drawn (metres).
 
 ### Web export
 
@@ -457,6 +463,26 @@ Decided by the M0 streaming spike: [ADR 0013](../decisions/0013-region-streaming
 | Sound | at most 12 world sounds and 4 flat ones at once; every sound together about 113 KB in the download |
 
 Mobile browsers are an [open question](../open-questions.md).
+
+**The starting valley, measured** (M7, 2026-12-07): a web release build in Chromium on the owner's Mac, 1024 × 768, against a local world server, from the HUD (`perf`). Before is the undressed greybox, measured the same way at the start of the task.
+
+| Where | Draws | Triangles |
+|---|---|---|
+| The spawn, default camera: before (greybox) | about 620 | about 339k |
+| The spawn: after | 520 | 127k |
+| By the Stash Cave and the grove (the busiest view) | 575–590 | 127–130k |
+| The spawn camp's stations | 340–400 | 120–126k |
+| The quarry, the river | 340–360 | 111–120k |
+| Grug's cave, inside | 306–346 | 92–118k |
+| The ramp, the lair | 180–270 | 72–87k |
+
+Frame rate: the HUD showed 140–144 fps everywhere while the game was on screen, which is the display's 144 Hz cap, so the Mac has room to spare; at the lair, `requestAnimationFrame` in the page measured 143.5 fps with the worst frame 14 ms. These numbers are from a fast Mac, not the budget's 2020 integrated GPU. A page in the background drops to 1–3 fps, so the numbers only mean anything with the game on screen.
+
+So dressing the valley brought triangles well under budget and draw calls down by about a sixth, but the spawn and the Stash Cave are still over 400 draws. Left for the M7 Performance pass:
+- **Shadows** are most of the draws: the Compatibility renderer draws the shadowed sun in its own pass, and each shadow-casting mesh again for every one of the 4 cascades it falls in. Fewer cascades (2), a shorter shadow distance, or no shadows from resource nodes and small props would cut the most.
+- **Resource nodes** are each their own `MeshInstance3D` (about 40 in the valley, most casting shadows). Instancing them per kind is possible but the client swaps meshes when one is used up.
+- **Name labels** (`Label3D`) are a draw each.
+- **Ground cover** draws per 32 m square within 40 m: about 5–9 draws for each of grass, flowers, pebbles, reeds and ferns near the camera.
 
 ## Web export settings
 

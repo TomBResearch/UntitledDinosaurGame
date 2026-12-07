@@ -66,8 +66,12 @@ def palette_png() -> bytes:
     size = n * px
     grid = [[(255, 0, 255)] * n for _ in range(n)]  # unused squares are loud magenta
     seen: dict[tuple[int, int], str] = {}
+    ids: set[str] = set()
 
     def put(at: list, colour: tuple, cid: str) -> None:
+        if cid in ids:
+            raise SystemExit(f"palette.json: {cid} is used twice")
+        ids.add(cid)
         x, y = at
         if not (0 <= x < n and 0 <= y < n):
             raise SystemExit(f"palette.json: {cid} is outside the {n}x{n} grid")

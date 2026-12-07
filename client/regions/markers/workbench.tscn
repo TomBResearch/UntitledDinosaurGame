@@ -1,94 +1,19 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://regions/markers/station_marker.gd" id="1_bench"]
+[ext_resource type="Script" path="res://regions/markers/station_marker.gd" id="1_station"]
+[ext_resource type="Script" path="res://regions/props/prop_model.gd" id="2_prop"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood"]
-albedo_color = Color(0.5294118, 0.37254903, 0.23137255, 1)
-roughness = 0.9
-
-[sub_resource type="BoxMesh" id="BoxMesh_top"]
-size = Vector3(1.5, 0.12, 0.65)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_leg"]
-top_radius = 0.13
-bottom_radius = 0.15
-height = 0.55
-radial_segments = 7
-rings = 1
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hide"]
-albedo_color = Color(0.627451, 0.54901963, 0.42352942, 1)
-roughness = 1.0
-
-[sub_resource type="BoxMesh" id="BoxMesh_hide"]
-size = Vector3(0.5, 0.02, 0.4)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shell"]
-albedo_color = Color(0.95686275, 0.8627451, 0.8, 1)
-roughness = 0.4
-
-[sub_resource type="SphereMesh" id="SphereMesh_shell"]
-radius = 0.05
-height = 0.06
-radial_segments = 8
-rings = 4
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stone"]
-albedo_color = Color(0.5372549, 0.5137255, 0.47058824, 1)
-roughness = 0.95
-
-[sub_resource type="SphereMesh" id="SphereMesh_stone"]
-radius = 0.09
-height = 0.12
-radial_segments = 7
-rings = 3
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_click"]
-size = Vector3(1.6, 0.9, 0.8)
+[sub_resource type="BoxShape3D" id="Shape_click"]
+size = Vector3(1.7, 0.9, 0.9)
 
 [node name="Workbench" type="Marker3D"]
-script = ExtResource("1_bench")
+script = ExtResource("1_station")
 station_id = "workbench"
 
-[node name="LegLeft" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.275, 0)
-material_override = SubResource("StandardMaterial3D_wood")
-mesh = SubResource("CylinderMesh_leg")
-
-[node name="LegRight" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.275, 0)
-material_override = SubResource("StandardMaterial3D_wood")
-mesh = SubResource("CylinderMesh_leg")
-
-[node name="Top" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.61, 0)
-material_override = SubResource("StandardMaterial3D_wood")
-mesh = SubResource("BoxMesh_top")
-
-[node name="Hide" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, -0.3, 0.68, 0.02)
-material_override = SubResource("StandardMaterial3D_hide")
-mesh = SubResource("BoxMesh_hide")
-
-[node name="Shell1" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.69, 0.12)
-material_override = SubResource("StandardMaterial3D_shell")
-mesh = SubResource("SphereMesh_shell")
-
-[node name="Shell2" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0.69, -0.08)
-material_override = SubResource("StandardMaterial3D_shell")
-mesh = SubResource("SphereMesh_shell")
-
-[node name="Shell3" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.69, -0.14)
-material_override = SubResource("StandardMaterial3D_shell")
-mesh = SubResource("SphereMesh_shell")
-
-[node name="Stone" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 0.72, 0.15)
-material_override = SubResource("StandardMaterial3D_stone")
-mesh = SubResource("SphereMesh_stone")
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("2_prop")
+model = "stations"
+mesh_name = "workbench"
 
 [node name="Click" type="StaticBody3D" parent="."]
 collision_layer = 2
@@ -96,4 +21,4 @@ collision_mask = 0
 
 [node name="Shape" type="CollisionShape3D" parent="Click"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
-shape = SubResource("BoxShape3D_click")
+shape = SubResource("Shape_click")

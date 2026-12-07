@@ -9,6 +9,9 @@ extends SceneTree
 ## Running it OVERWRITES region.tscn, including any hand edits made in the editor. Once the region
 ## is being edited by hand, stop using this and treat the scene as the only source. The heights,
 ## layout and rock seed below are greybox choices, not game rules.
+##
+## Superseded: the region has since been dressed as the starting valley (dress_valley.gd) and
+## edited by hand, so don't run this again; it would throw all of that away.
 
 const OUT_PATH := "res://regions/test_greybox/region.tscn"
 const SPAWN_SCRIPT := "res://regions/markers/spawn_point.gd"

@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xc28ed838
+const PROTOCOL_HASH: int = 0xfd9cd530
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -2530,12 +2530,16 @@ class NodeState extends Message:
 		depleted = (f & (1 << 0)) != 0
 
 
-## A player in view started gathering from a node (the client plays the animation). Sent to everyone
-## who can see them, them included.
+## A player in view started gathering from a node (the client plays the animation, with the tool in
+## their hand). Sent to everyone who can see them, them included, and again if the tool they gather
+## with changes while they gather.
 class GatherStarted extends Message:
 	var entity: int = 0
 	## The node's entity id.
 	var node: int = 0
+	## The tool they gather with (data/items.json): the one the server picked from their main hand and
+	## inventory, shown in their hand until they stop. Empty for a node gathered by hand.
+	var tool_id: String = ""
 
 	func message_id() -> int:
 		return MSG_GATHER_STARTED
@@ -2547,15 +2551,17 @@ class GatherStarted extends Message:
 		return Dir.FROM_SERVER
 
 	func max_body_size() -> int:
-		return 10
+		return 43
 
 	func encode_body(w: Writer) -> void:
 		w.u32(entity)
 		w.u32(node)
+		w.utf8(tool_id, 32)
 
 	func decode_body(r: Reader) -> void:
 		entity = r.u32()
 		node = r.u32()
+		tool_id = r.utf8(32)
 
 
 ## A player in view stopped gathering. Sent to everyone who can see them, them included.

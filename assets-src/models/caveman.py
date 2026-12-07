@@ -56,7 +56,7 @@ def s(v: Vector, side: float) -> Vector:
     return V((v.x * side, v.y, v.z))
 
 
-def bones() -> list[Bone]:
+def bones(shapes: list) -> list[Bone]:
     out = [
         Bone("root", (0, 0, 0), (0, 0, 0.25), None, deform=False),
         Bone("hips", (0, 0, HIP_Z), (0, 0, SPINE_Z), "root"),
@@ -74,7 +74,7 @@ def bones() -> list[Bone]:
             Bone(f"shin_{n}", s(KNEE, side), s(ANKLE, side), f"thigh_{n}"),
             Bone(f"foot_{n}", s(ANKLE, side), s(TOE, side), f"shin_{n}"),
         ]
-    return out + sockets()
+    return out + sockets() + grips(shapes)
 
 
 # The middle of his right fist, where a held item's grip goes.
@@ -102,6 +102,17 @@ def sockets() -> list[Bone]:
         Bone("socket_feet_l", s(ANKLE, -1.0), s(ANKLE, -1.0) + V((0, 0.12, 0)), "foot_l", deform=False),
         Bone("socket_ring", grip_l + V((0.0, 0.07, -0.03)), grip_l + V((0.0, 0.07, -0.15)), "hand_l", deform=False),
     ]
+
+
+def grips(shapes: list) -> list[Bone]:
+    """Each body type's own main- and off-hand sockets (socket_main_hand__<body type>): a wider
+    body hangs its hands further out (Shape.arm_out), so a held item goes in that body's fist."""
+    out = []
+    for sh in shapes:
+        for n, side, name in (("r", 1.0, "main_hand"), ("l", -1.0, "off_hand")):
+            g = s(GRIP + V((sh.arm_out, 0.0, 0.0)), side)
+            out.append(Bone(f"socket_{name}__{sh.id}", g, g + V((0, 0.12, 0)), f"hand_{n}", deform=False))
+    return out
 
 
 # --- Body shapes ------------------------------------------------------------------------------
@@ -180,16 +191,25 @@ def arm_sections(sh: Shape, n: str, side: float, grow: float = 0.0) -> list[Sect
 def arm(mb: MeshBuilder, sh: Shape, n: str, side: float) -> None:
     g = sh.limb * sh.k["arm"]
     out = s(V((sh.arm_out, 0.0, 0.0)), side)
-    ua, hd = f"upperarm_{n}", f"hand_{n}"
+    ua = f"upperarm_{n}"
     udg.tube(mb, arm_sections(sh, n, side), 8, "skin", phase=math.radians(22.5))
     # A big round deltoid over the top of the arm.
     sho = s(SHOULDER, side) + out
     udg.ellipsoid(mb, sho + s(V((0.012, 0.0, -0.02)), side), (0.125 * g, 0.12 * g, 0.13 * g), 6, 4,
                   {"chest": 0.3, ua: 0.7}, "skin", phase=math.radians(30))
-    # A big mitt of a hand, palm to the thigh: a block of a palm, a row of fat fingers curled
-    # under it and a thumb in front.
+
+
+def fist_centre(sh: Shape, side: float) -> Vector:
+    """The middle of a hand's palm block (rest pose)."""
+    return s(GRIP, side) + s(V((sh.arm_out, 0.0, 0.0)), side) + V((0.01 * side, -0.01, 0.02))
+
+
+def hand(mb: MeshBuilder, sh: Shape, n: str, side: float) -> None:
+    """A big mitt of a hand, palm to the thigh: a block of a palm, a row of fat fingers curled
+    under it and a thumb in front. Its own part (hands__<body>), so gloves can take its place."""
+    hd = f"hand_{n}"
     gh = sh.limb * sh.k["hand"]
-    c = s(GRIP, side) + out + V((0.01, -0.01, 0.02))
+    c = fist_centre(sh, side)
     udg.ellipsoid(mb, c, (0.1 * gh, 0.12 * gh, 0.12 * gh), 6, 4, {hd: 1.0}, "skin",
                   phase=math.radians(30))
     for k, dy in enumerate((-0.075, -0.025, 0.025, 0.075)):
@@ -217,20 +237,30 @@ def leg_sections(sh: Shape, n: str, side: float, grow: float = 0.0) -> list[Sect
 
 
 def leg(mb: MeshBuilder, sh: Shape, n: str, side: float) -> None:
+    udg.tube(mb, leg_sections(sh, n, side), 8, "skin", phase=math.radians(22.5))
+
+
+def foot_centre(sh: Shape, side: float) -> Vector:
+    return s(V((ANKLE.x, 0.07, 0.06)), side) + s(V((sh.leg_out, 0.0, 0.0)), side)
+
+
+def on_ground(p: Vector) -> Vector:
+    return V((p.x, p.y, max(p.z, 0.0)))
+
+
+def foot(mb: MeshBuilder, sh: Shape, n: str, side: float) -> None:
+    """A big, broad, flat foot with fat toes. Its heel is a little behind the ankle and its sole
+    flat on the ground (udg.action plants it). Its own part (feet__<body>), so boots can take its
+    place."""
     g = sh.limb * sh.k["leg"]
     ft = f"foot_{n}"
-    udg.tube(mb, leg_sections(sh, n, side), 8, "skin", phase=math.radians(22.5))
-    # A big, broad, flat foot with fat toes. Its heel is a little behind the ankle and its sole
-    # flat on the ground (udg.action plants it).
-    out = s(V((sh.leg_out, 0.0, 0.0)), side)
-    c = s(V((ANKLE.x, 0.07, 0.06)), side) + out
-    udg.ellipsoid(mb, c, (0.112 * g, 0.165, 0.078), 8, 4, {ft: 1.0}, "skin",
-                  deform=lambda p: V((p.x, p.y, max(p.z, 0.0))), phase=math.radians(22.5))
+    c = foot_centre(sh, side)
+    udg.ellipsoid(mb, c, (0.112 * g, 0.165, 0.078), 8, 4, {ft: 1.0}, "skin", deform=on_ground,
+                  phase=math.radians(22.5))
     for k, dx in enumerate((-0.055, 0.0, 0.055)):
         t = c + s(V((dx * g, 0.145 - abs(dx) * 0.4, -0.028)), side)
         r = 0.04 if k == 0 else 0.034
-        udg.ellipsoid(mb, t, (r, 0.04, 0.032), 5, 3, {ft: 1.0}, "skin",
-                      deform=lambda p: V((p.x, p.y, max(p.z, 0.0))))
+        udg.ellipsoid(mb, t, (r, 0.04, 0.032), 5, 3, {ft: 1.0}, "skin", deform=on_ground)
 
 
 # --- The head ----------------------------------------------------------------------------------
@@ -300,11 +330,27 @@ def head(mb: MeshBuilder) -> None:
 
 
 def body(mb: MeshBuilder, sh: Shape) -> None:
+    """His torso, arms and head. His legs, hands and feet are their own parts (legs__<body>,
+    hands__<body>, feet__<body>), so gear that covers them can take their place (COVERS)."""
     torso(mb, sh)
     for n, side in SIDES:
         arm(mb, sh, n, side)
-        leg(mb, sh, n, side)
     head(mb)
+
+
+def legs(mb: MeshBuilder, sh: Shape) -> None:
+    for n, side in SIDES:
+        leg(mb, sh, n, side)
+
+
+def hands(mb: MeshBuilder, sh: Shape) -> None:
+    for n, side in SIDES:
+        hand(mb, sh, n, side)
+
+
+def feet(mb: MeshBuilder, sh: Shape) -> None:
+    for n, side in SIDES:
+        foot(mb, sh, n, side)
 
 
 # --- Hair ---------------------------------------------------------------------------------------
@@ -424,6 +470,55 @@ def hair_topknot(mb: MeshBuilder) -> None:
 HAIR = {"shaggy": hair_shaggy, "short": hair_short, "long": hair_long, "topknot": hair_topknot}
 
 
+# Under a cap (a worn item in the head slot) a hair style shows only what hangs below the cap's
+# rim: hair__<style>__capped. The cap's rim is at CAP_RIM_BACK behind and CAP_RIM_FRONT over the brow.
+CAP_RIM_BACK = 0.08
+CAP_RIM_FRONT = 0.46
+
+
+def hair_shaggy_capped(mb: MeshBuilder) -> None:
+    back_shell(mb, 0.018, -0.75, "hair_shade", top=0.16)
+    cells = ("hair", "hair_shade", "hair_light")
+    for i in range(14):
+        theta = 360.0 * i / 14
+        front = math.sin(math.radians(theta))
+        if front > 0.3:
+            continue  # the face stays clear
+        rel = CAP_RIM_BACK + 0.04 if front < -0.3 else 0.18
+        tuft(mb, theta, rel, 0.1, 0.09, 0.08, cells[i % 3])
+    for i in range(9):
+        theta = 360.0 * (i + 0.5) / 9
+        if math.sin(math.radians(theta)) > -0.05:
+            continue
+        tuft(mb, theta, -0.1, 0.085, 0.08, 0.08, cells[(i + 1) % 3])
+
+
+def hair_short_capped(mb: MeshBuilder) -> None:
+    back_shell(mb, 0.012, -0.5, "hair_shade", top=0.16)
+
+
+def hair_long_capped(mb: MeshBuilder) -> None:
+    top, bottom = [], []
+    n = 11
+    for i in range(n):
+        theta = -20.0 - 140.0 * i / (n - 1) + 360.0
+        t = math.radians(theta)
+        top.append(head_point(theta, 0.16, 0.02 * HS))
+        flare = HEAD_R.x * 1.3 + (0.02 if i % 2 else 0.0)
+        z = NECK_Z + 0.03 + (0.06 if i % 2 else 0.0)
+        bottom.append(HEAD_C + V((math.cos(t) * flare, math.sin(t) * flare * 0.85 - 0.02, z - HEAD_C.z)))
+    udg.strip(mb, top, bottom, 0.035 * HS, lambda p: HEAD, "hair", HEAD_C + V((0, 0, -0.1)),
+              inner_cell="hair_shade")
+
+
+def hair_topknot_capped(mb: MeshBuilder) -> None:
+    back_shell(mb, 0.01, -0.6, "hair_shade", top=0.16)
+
+
+HAIR_CAPPED = {"shaggy": hair_shaggy_capped, "short": hair_short_capped, "long": hair_long_capped,
+               "topknot": hair_topknot_capped}
+
+
 # --- Beards --------------------------------------------------------------------------------------
 
 def jaw_band(mb: MeshBuilder, out: float, top: float, bottom: float, cell, arc=(-12.0, 192.0),
@@ -494,7 +589,17 @@ def beard_long(mb: MeshBuilder) -> None:
 BEARDS = {"stubble": beard_stubble, "short": beard_short, "long": beard_long}
 
 
-# --- Gear (worn items with a model; the gear task adds the rest) -------------------------------
+# --- Gear: every worn item, fitted to each body type (gear__<item id>__<body type>) -------------
+# From worn-gear.png. Each piece is weighted like the body under it, so it moves with him. A
+# piece that covers a part of him (COVERS) takes its place: gloves draw instead of his hands,
+# boots instead of his feet, leggings instead of his legs, and under a cap only the hair below
+# its rim shows (hair__<style>__capped). That keeps the heaviest kit inside the budget and stops
+# skin poking through.
+
+COVERS = {"hide_cap": "hair", "hide_gloves": "hands", "hide_boots": "feet", "hide_leggings": "legs"}
+HIPS = {"hips": 1.0}
+CHEST = {"chest": 1.0}
+
 
 def thigh_weights(p: Vector, top_w: dict, frac: float) -> dict:
     """Skirt weights: the hips at the top, sharing with the nearer thigh lower down."""
@@ -515,30 +620,70 @@ def skirt(mb: MeshBuilder, sh: Shape, top_z: float, bottom_z: float, flare: floa
         zb = bottom_z + (jag if i % 2 else 0.0)
         bottom.append(V((math.cos(t) * waist.rx * flare, waist.c.y + math.sin(t) * waist.ry * flare, zb)))
     udg.strip(mb, top, bottom, thickness,
-              lambda p: thigh_weights(p, {"hips": 1.0}, min(1.0, max(0.0, (top_z - p.z) / (top_z - bottom_z))) * 0.7),
+              lambda p: thigh_weights(p, HIPS, min(1.0, max(0.0, (top_z - p.z) / (top_z - bottom_z))) * 0.7),
               cell, V((0.0, waist.c.y, (top_z + bottom_z) / 2.0)), closed=True, inner_cell=inner)
 
 
-def belt(mb: MeshBuilder, sh: Shape, z: float, cell: str, grow: float = 0.022) -> None:
-    rows = sh.torso()
-    w = sh.ring(rows[2], grow)
+def waist_point(sh: Shape, deg: float, z: float, grow: float) -> Vector:
+    w = sh.ring(sh.torso()[2], grow)
+    t = math.radians(deg)
+    return V((math.cos(t) * w.rx, w.c.y + math.sin(t) * w.ry, z))
+
+
+def belt(mb: MeshBuilder, sh: Shape, z: float, cell: str, grow: float = 0.022, knot: float | None = None) -> None:
+    """A belt round his waist; with knot, tied at that angle (90 is the front) with two ends hanging."""
+    w = sh.ring(sh.torso()[2], grow)
     udg.tube(mb, [Section((0, w.c.y, z - 0.025), w.rx, w.ry, {"hips": 0.6, "spine": 0.4}),
                   Section((0, w.c.y, z + 0.025), w.rx, w.ry, {"hips": 0.6, "spine": 0.4})],
              12, cell, cap_start=False, cap_end=False, phase=TORSO_PHASE)
+    if knot is None:
+        return
+    k = waist_point(sh, knot, z, grow + 0.012)
+    udg.ellipsoid(mb, k, (0.03, 0.022, 0.03), 5, 3, HIPS, cell)
+    for dx, length in ((-0.012, 0.13), (0.016, 0.1)):
+        b = k + V((dx, 0.004, -0.02))
+        udg.spike(mb, b, b + V((dx * 1.5, 0.012, -length)), 0.014, 3, HIPS, cell, ref=(0, 1, 0))
+
+
+def flat_x(mb: MeshBuilder, c: Vector, size: float, width: float, cell: str, w: dict,
+           normal=(0.0, 1.0, 0.0)) -> None:
+    """A lace cross lying on a surface facing `normal`: two thin quads."""
+    n = V(normal).normalized()
+    across, _ = udg._frame(n, V((1.0, 0.0, 0.0)))
+    up = n.cross(across)
+    for a, b in ((across + up, -across - up), (across - up, -across + up)):
+        a, b = a.normalized() * size, b.normalized() * size
+        along = (b - a).normalized()
+        side = n.cross(along) * width
+        idx = [mb.vert(c + a + side, w), mb.vert(c + b + side, w), mb.vert(c + b - side, w),
+               mb.vert(c + a - side, w)]
+        mb.face_out(idx, cell, n)
 
 
 def gear_pelt_loincloth(mb: MeshBuilder, sh: Shape) -> None:
     skirt(mb, sh, 0.77, 0.42, 1.34, 0.08, "pelt", "pelt_dark")
-    belt(mb, sh, 0.755, "pelt_dark")
+    belt(mb, sh, 0.755, "pelt_dark", knot=62.0)
 
 
 def gear_hide_tunic(mb: MeshBuilder, sh: Shape) -> None:
     rows = sh.torso()
     secs = [sh.ring(r, 0.016) for r in rows[2:8]]
     secs[-1] = sh.ring(rows[7], 0.02)
-    udg.tube(mb, secs, 10, "hide", cap_start=False, cap_end=False, phase=TORSO_PHASE)
+    rings = udg.tube(mb, secs, 10, "hide", cap_start=False, cap_end=False, phase=TORSO_PHASE)
+    # A V at the neck: the front of the top ring comes down (vertex 2 is the very front).
+    top = rings[-1]
+    mb.verts[top[2]].z -= 0.075
+    mb.verts[top[1]].z -= 0.025
+    mb.verts[top[3]].z -= 0.025
     skirt(mb, sh, 0.79, 0.5, 1.3, 0.07, "hide", "hide_dark", points=14)
-    belt(mb, sh, 0.775, "hide_dark", 0.03)
+    belt(mb, sh, 0.775, "pelt_dark", 0.03)
+    # Laces down each side of the chest (sinew crosses).
+    for row, z in ((rows[5], 1.02), (rows[4], 0.9)):
+        sec = sh.ring(row, 0.016)
+        for side in (1.0, -1.0):
+            x = 0.42 * sec.rx * side
+            y = sec.c.y + sec.ry * math.sqrt(1.0 - 0.42 ** 2) + 0.005
+            flat_x(mb, V((x, y, z)), 0.03, 0.007, "sinew", CHEST if z > 0.95 else {"spine": 0.5, "chest": 0.5})
 
 
 def gear_hide_leggings(mb: MeshBuilder, sh: Shape) -> None:
@@ -546,16 +691,107 @@ def gear_hide_leggings(mb: MeshBuilder, sh: Shape) -> None:
     udg.tube(mb, [sh.ring(r, 0.014) for r in rows[0:3]], 10, "hide_dark", cap_end=False,
              phase=TORSO_PHASE)
     for n, side in SIDES:
-        sn = f"shin_{n}"
-        sec = leg_sections(sh, n, side, 0.018)[:6]
-        udg.tube(mb, sec, 8, "hide_dark", cap_start=False, cap_end=False, phase=math.radians(22.5))
-        # A ragged cuff.
-        cuff = sec[-1]
-        for i in range(6):
-            t = math.radians(60.0 * i + 15)
-            b = cuff.c + V((math.cos(t) * cuff.rx, math.sin(t) * cuff.ry, 0.01))
-            udg.spike(mb, b, b + V((math.cos(t) * 0.014, math.sin(t) * 0.014, -0.06)), 0.032, 3,
-                      {sn: 1.0}, "hide_dark", ref=(0, 0, 1))
+        sec = leg_sections(sh, n, side, 0.016)
+        udg.tube(mb, sec, 8, lambda i, k: "pelt_dark" if i == len(sec) - 2 else "hide_dark",
+                 cap_start=False, phase=math.radians(22.5))
+
+
+# The cap: a dome of hide over the head from its rim up, with a bone crest at the front.
+def gear_hide_cap(mb: MeshBuilder, sh: Shape) -> None:
+    out = 0.034 * HS
+    segs, rows = 12, 4
+    grid = []
+    for j in range(rows):
+        row = []
+        for k in range(segs):
+            theta = 15.0 + 360.0 * k / segs
+            front = (math.sin(math.radians(theta)) + 1.0) / 2.0
+            rim = CAP_RIM_BACK + (CAP_RIM_FRONT - CAP_RIM_BACK) * front ** 1.5
+            rel = rim + (0.9 - rim) * j / (rows - 1)
+            row.append(mb.vert(head_point(theta, rel, out), HEAD))
+        grid.append(row)
+    pole = mb.vert(head_point(90.0, 1.0, out), HEAD)
+    panel = lambda k: "hide_light" if (k // 2) % 2 else "hide"  # noqa: E731
+    for j in range(rows - 1):
+        for k in range(segs):
+            k2 = (k + 1) % segs
+            mb.face([grid[j][k], grid[j][k2], grid[j + 1][k2], grid[j + 1][k]], panel(k), HEAD_C)
+    for k in range(segs):
+        mb.face([grid[-1][k], grid[-1][(k + 1) % segs], pole], panel(k), HEAD_C)
+    # A rolled rim, a little proud of the dome.
+    rim = []
+    for k in range(segs):
+        p = mb.verts[grid[0][k]]
+        d = p - HEAD_C
+        d.z = 0.0
+        rim.append(mb.vert(p + d.normalized() * 0.014 + V((0, 0, -0.03)), HEAD))
+    for k in range(segs):
+        k2 = (k + 1) % segs
+        mb.face([grid[0][k], grid[0][k2], rim[k2], rim[k]], "hide_dark", HEAD_C)
+    # The crest: a fan of bone blades over the brow.
+    base = head_point(90.0, 0.72, out)
+    for i, a in enumerate((-44.0, -22.0, 0.0, 22.0, 44.0)):
+        r = math.radians(a)
+        length = 0.12 if i == 2 else 0.1
+        tip = base + V((math.sin(r) * length, 0.02, math.cos(r) * length))
+        udg.spike(mb, base, tip, 0.032, 4, HEAD, ("bone", "bone_shade")[i % 2], ref=(1, 0, 0),
+                  flat=0.35, phase=0.0)
+
+
+def glove(mb: MeshBuilder, sh: Shape, n: str, side: float) -> None:
+    hd, fa = f"hand_{n}", f"forearm_{n}"
+    gh = sh.limb * sh.k["hand"]
+    g = sh.limb * sh.k["arm"]
+    c = fist_centre(sh, side)
+    # A mitten: the palm and the curled fingers in one.
+    udg.ellipsoid(mb, c + V((0.0, 0.0, -0.045 * gh)), (0.115 * gh, 0.134 * gh, 0.172 * gh), 6, 4,
+                  {hd: 1.0}, "hide", phase=math.radians(30))
+    udg.spike(mb, c + s(V((-0.045, 0.085 * gh, 0.02)), side), c + s(V((-0.068, 0.17 * gh, -0.065)), side),
+              0.05 * gh, 5, {hd: 1.0}, "hide")
+    out = s(V((sh.arm_out, 0.0, 0.0)), side)
+    elb, wri = s(ELBOW, side) + out, s(WRIST, side) + out
+    a = elb.lerp(wri, 0.6)
+    udg.tube(mb, [Section(a, 0.092 * g + 0.02, 0.088 * g + 0.02, {fa: 1.0}),
+                  Section(wri + V((0, 0, -0.02)), 0.085 * g + 0.02, 0.078 * g + 0.02, {fa: 0.3, hd: 0.7})],
+             8, "hide", cap_start=False, cap_end=False, phase=math.radians(22.5))
+    m = a.lerp(wri, 0.45)
+    udg.tube(mb, [Section(m + (a - wri) * 0.12, 0.09 * g + 0.028, 0.085 * g + 0.028, {fa: 1.0}),
+                  Section(m - (a - wri) * 0.12, 0.09 * g + 0.028, 0.085 * g + 0.028, {fa: 0.6, hd: 0.4})],
+             8, "sinew", cap_start=False, cap_end=False, phase=0.0)
+
+
+def gear_hide_gloves(mb: MeshBuilder, sh: Shape) -> None:
+    for n, side in SIDES:
+        glove(mb, sh, n, side)
+
+
+def boot(mb: MeshBuilder, sh: Shape, n: str, side: float) -> None:
+    g = sh.limb * sh.k["leg"]
+    ft, sn = f"foot_{n}", f"shin_{n}"
+    c = foot_centre(sh, side)
+    udg.ellipsoid(mb, c + V((0.0, 0.012, 0.004)), (0.124 * g, 0.182, 0.092), 8, 4, {ft: 1.0}, "hide",
+                  deform=on_ground, phase=math.radians(22.5))
+    out = s(V((sh.leg_out, 0.0, 0.0)), side)
+    knee, ank = s(KNEE, side) + out, s(ANKLE, side) + out
+    mid = knee.lerp(ank, 0.52)
+    udg.tube(mb, [Section(ank + V((0, 0.0, -0.02)), 0.118 * g + 0.012, 0.12 * g + 0.012, {sn: 0.5, ft: 0.5}),
+                  Section(mid, 0.128 * g + 0.02, 0.132 * g + 0.02, {sn: 1.0}),
+                  Section(mid + V((0, 0, 0.035)), 0.142 * g + 0.024, 0.146 * g + 0.024, {sn: 1.0})],
+             8, lambda i, k: "hide_light" if i == 1 else "hide", cap_start=False, cap_end=False,
+             phase=math.radians(22.5))
+    # Sinew ties round the ankle, with a bow at the front.
+    tie = ank.lerp(mid, 0.3)
+    udg.tube(mb, [Section(tie + V((0, 0, -0.014)), 0.124 * g + 0.02, 0.126 * g + 0.02, {sn: 0.8, ft: 0.2}),
+                  Section(tie + V((0, 0, 0.014)), 0.124 * g + 0.02, 0.126 * g + 0.02, {sn: 0.8, ft: 0.2})],
+             8, "sinew", cap_start=False, cap_end=False, phase=math.radians(22.5))
+    bow = tie + V((0.0, 0.126 * g + 0.022, 0.0))
+    for d in (-1.0, 1.0):
+        udg.spike(mb, bow, bow + V((0.04 * d, 0.012, 0.01)), 0.018, 3, {sn: 1.0}, "sinew", ref=(0, 0, 1))
+
+
+def gear_hide_boots(mb: MeshBuilder, sh: Shape) -> None:
+    for n, side in SIDES:
+        boot(mb, sh, n, side)
 
 
 # The top of the cape and its collar: on his shoulders.
@@ -568,51 +804,101 @@ def gear_fur_cape(mb: MeshBuilder, sh: Shape) -> None:
     top, bottom = [], []
     n = 9
     for i in range(n):
-        t = math.radians(200.0 + 140.0 * i / (n - 1))  # round the back, shoulder to shoulder
+        t = math.radians(206.0 + 128.0 * i / (n - 1))  # round the back, shoulder to shoulder
         top.append(V((math.cos(t) * shoulder.rx * 0.92, math.sin(t) * shoulder.ry * 1.1, CAPE_TOP)))
-        r = 1.25
-        z = 0.32 + (0.08 if i % 2 else 0.0)
-        bottom.append(V((math.cos(t) * shoulder.rx * r, math.sin(t) * shoulder.ry * 2.0 - 0.04, z)))
+        z = 0.34 + (0.08 if i % 2 else 0.0)
+        bottom.append(V((math.cos(t) * shoulder.rx * 1.12, math.sin(t) * shoulder.ry * 2.0 - 0.04, z)))
 
     def weights(p: Vector) -> dict:
         f = min(1.0, max(0.0, (CAPE_TOP - p.z) / 0.8))
-        return mix({"chest": 1.0}, {"spine": 0.6, "hips": 0.4}, f)
+        return mix(CHEST, {"spine": 0.6, "hips": 0.4}, f)
 
     udg.strip(mb, top, bottom, 0.022, weights, "fur", V((0.0, 0.05, 0.8)), inner_cell="fur_dark")
+    # Shaggy layers: rows of long tufts lying down the back, as the concept's leaves of fur.
+    for f, count, phase in ((0.3, 4, 0.5), (0.62, 5, 0.0)):
+        for i in range(count):
+            u = (i + 0.5 + phase * 0.0) / count * (n - 1)
+            a, b = int(u), min(int(u) + 1, n - 1)
+            frac = u - a
+            p_top = top[a].lerp(top[b], frac)
+            p_bot = bottom[a].lerp(bottom[b], frac)
+            base = p_top.lerp(p_bot, f)
+            outward = V((base.x, base.y - 0.05, 0.0)).normalized()
+            base = base + outward * 0.02
+            tip = base + V((0, 0, -0.2)) + outward * 0.05
+            udg.spike(mb, base, tip, 0.075, 4, weights(base), ("fur_dark", "fur")[i % 2],
+                      ref=tuple(outward.cross(V((0, 0, 1)))), flat=0.35, phase=0.0)
     # A shaggy collar of fur round the shoulders.
-    for i in range(13):
-        t = math.radians(190.0 + 160.0 * i / 12)
+    for i in range(11):
+        t = math.radians(192.0 + 156.0 * i / 10)
         b = V((math.cos(t) * shoulder.rx * 0.85, math.sin(t) * shoulder.ry * 1.05, CAPE_TOP))
         tip = b + V((math.cos(t) * 0.11, math.sin(t) * 0.08, 0.06 if i % 2 else 0.0))
-        udg.spike(mb, b, tip, 0.075, 4, {"chest": 1.0}, ("fur", "fur_dark")[i % 2], phase=math.radians(45))
+        udg.spike(mb, b, tip, 0.078, 4, CHEST, ("fur", "fur_dark")[i % 2], phase=math.radians(45))
+
+
+def necklace_cord(mb: MeshBuilder, sh: Shape):
+    """A cord round the neck at the back, lying on the chest (over a tunic) at the front. Returns
+    a function from an angle (90 is the front) to a point on it."""
+    rows = sh.torso()
+    ring = sh.ring(rows[7], 0.0)
+    chest = sh.ring(rows[5], 0.0)
+    rx, ry = ring.rx * 0.8, chest.ry + chest.c.y - ring.c.y + 0.035
+
+    def at(deg: float) -> Vector:
+        t = math.radians(deg)
+        return V((math.cos(t) * rx, ring.c.y + math.sin(t) * ry, ring.c.z - 0.16 * max(0.0, math.sin(t)) ** 2))
+
+    cord = [Section(at(math.degrees(TORSO_PHASE) + 30.0 * i), 0.008, 0.008, CHEST) for i in range(12)]
+    cord.append(cord[0])
+    udg.tube(mb, cord, 3, "pelt_dark", cap_start=False, cap_end=False, ref=(0, 0, 1))
+    return at
 
 
 def gear_tooth_necklace(mb: MeshBuilder, sh: Shape) -> None:
-    rows = sh.torso()
-    ring = sh.ring(rows[7], 0.0)
-    # Round the neck at the back, lying on the chest (over a tunic) at the front.
-    chest = sh.ring(rows[5], 0.0)
-    rx, ry = ring.rx * 0.8, chest.ry + chest.c.y - ring.c.y + 0.035
-    cord = []
-    for i in range(12):
-        t = TORSO_PHASE + 2.0 * math.pi * i / 12
-        z = ring.c.z - 0.16 * max(0.0, math.sin(t)) ** 2
-        cord.append(Section((math.cos(t) * rx, ring.c.y + math.sin(t) * ry, z), 0.008, 0.008, {"chest": 1.0}))
-    cord.append(cord[0])
-    udg.tube(mb, cord, 4, "sinew", cap_start=False, cap_end=False, ref=(0, 0, 1))
-    for i, deg in enumerate((50, 70, 90, 110, 130)):
-        t = math.radians(deg)
-        b = V((math.cos(t) * rx, ring.c.y + math.sin(t) * ry + 0.008, ring.c.z - 0.16 * math.sin(t) ** 2))
-        length = 0.085 if deg == 90 else 0.065
-        udg.spike(mb, b, b + V((0, 0.014, -length)), 0.02, 4, {"chest": 1.0}, "bone", ref=(1, 0, 0))
+    at = necklace_cord(mb, sh)
+    for deg in (50, 70, 90, 110, 130):
+        b = at(deg) + V((0, 0.008, 0))
+        length = 0.095 if deg == 90 else 0.068
+        udg.spike(mb, b, b + V((0, 0.016, -length)), 0.021, 4, CHEST, "bone", ref=(1, 0, 0))
+    for deg in (60, 80, 100, 120):
+        udg.ellipsoid(mb, at(deg) + V((0, 0.01, -0.004)), (0.014, 0.012, 0.014), 4, 2, CHEST, "bone_shade")
+
+
+def gear_shell_necklace(mb: MeshBuilder, sh: Shape) -> None:
+    at = necklace_cord(mb, sh)
+    for i, deg in enumerate((54, 72, 90, 108, 126)):
+        b = at(deg) + V((0, 0.012, -0.03))
+        size = 1.15 if deg == 90 else 1.0
+        # A scallop: a flattened fan, ridged in a darker shell.
+        udg.ellipsoid(mb, b, (0.03 * size, 0.011, 0.028 * size), 6, 2, CHEST,
+                      lambda p, b=b: "shell_dark" if p.y > b.y + 0.004 and abs(p.x - b.x) < 0.012 else "shell",
+                      phase=math.radians(30))
+
+
+def gear_shell_ring(mb: MeshBuilder, sh: Shape) -> None:
+    """A pearly band on his left hand's front finger."""
+    n, side = "l", -1.0
+    gh = sh.limb * sh.k["hand"]
+    c = fist_centre(sh, side)
+    f = c + s(V((-0.01, 0.075 * gh, -0.1 * gh)), side)
+    w = {f"hand_{n}": 1.0}
+    udg.tube(mb, [Section(f + V((0, 0, 0.012)), 0.074 * gh, 0.04 * gh, w),
+                  Section(f + V((0, 0, -0.012)), 0.074 * gh, 0.04 * gh, w)],
+             8, "pearl", cap_start=False, cap_end=False, ref=(1, 0, 0), phase=math.radians(22.5))
+    udg.ellipsoid(mb, f + V((0.0, 0.04 * gh + 0.008, 0.0)), (0.02, 0.012, 0.02), 4, 2, w, "shell")
 
 
 GEAR = {
     "pelt_loincloth": gear_pelt_loincloth,
+    "hide_cap": gear_hide_cap,
     "hide_tunic": gear_hide_tunic,
+    "hide_gloves": gear_hide_gloves,
     "hide_leggings": gear_hide_leggings,
+    "hide_boots": gear_hide_boots,
     "fur_cape": gear_fur_cape,
     "tooth_necklace": gear_tooth_necklace,
+    "shell_necklace": gear_shell_necklace,
+    "shell_ring": gear_shell_ring,
 }
 
 
@@ -703,17 +989,17 @@ def run() -> list:
 def attack_club() -> list:
     windup = pose(WIDE, arms((165, 14, 0), (55, 0, 0), (40, 25, 0), (40, 0, 0)),
                   spine=(8, 0, -14), chest=(4, 0, -14), head=(-4, 0, 14))
-    smash = pose(WIDE, arms((55, 4, 0), (8, 0, 0), (20, 20, 0), (30, 0, 0)),
+    smash = pose(WIDE, arms((55, 4, 0), (8, 0, 0), (20, 20, 0), (30, 0, 0)), hand_r=(-35, 0, 0),
                  spine=(-22, 0, 10), chest=(-10, 0, 10), head=(14, 0, -10), hips_at=(0, 0.03, -0.1))
-    follow = pose(WIDE, arms((28, 2, 0), (10, 0, 0), (12, 16, 0), (24, 0, 0)),
+    follow = pose(WIDE, arms((28, 2, 0), (10, 0, 0), (12, 16, 0), (24, 0, 0)), hand_r=(-28, 0, 0),
                   spine=(-26, 0, 12), chest=(-8, 0, 10), head=(18, 0, -10), hips_at=(0, 0.03, -0.1))
     return [(0.0, STAND), (0.24, windup), (0.38, smash), (0.55, follow), (0.8, STAND)]
 
 
 def attack_spear() -> list:
-    back = pose(WIDE, arms((-25, 18, 0), (100, 0, 0), (45, 8, 0), (50, 0, 0)),
+    back = pose(WIDE, arms((-25, 18, 0), (100, 0, 0), (45, 8, 0), (50, 0, 0)), hand_r=(-70, 0, 0),
                 spine=(2, 0, -18), chest=(0, 0, -12), head=(0, 0, 20))
-    thrust = pose(arms((82, 2, 0), (6, 0, 0), (70, -8, 0), (30, 0, 0)),
+    thrust = pose(arms((82, 2, 0), (6, 0, 0), (70, -8, 0), (30, 0, 0)), hand_r=(-62, 0, 0),
                   thigh_r=(32, -6, 0), shin_r=(-30, 0, 0), foot_r=(-2, 6, 0),
                   thigh_l=(-22, 10, 0), shin_l=(-18, 0, 0), foot_l=(28, -8, 0),
                   spine=(-16, 0, 12), chest=(-6, 0, 8), head=(16, 0, -14), hips_at=(0, 0.08, -0.08))
@@ -746,16 +1032,16 @@ def attack_slingshot() -> list:
 
 
 def attack_staff() -> list:
-    raise_ = pose(WIDE, arms((130, 10, 0), (20, 0, 0), (40, 30, 0), (35, 0, 0)),
+    raise_ = pose(WIDE, arms((130, 10, 0), (20, 0, 0), (40, 30, 0), (35, 0, 0)), hand_r=(-60, 0, 0),
                   spine=(6, 0, -6), chest=(4, 0, -6), head=(-8, 0, 4))
-    point = pose(WIDE, arms((85, -4, 0), (4, 0, 0), (55, 35, 0), (12, 0, 0)),
+    point = pose(WIDE, arms((85, -4, 0), (4, 0, 0), (55, 35, 0), (12, 0, 0)), hand_r=(-58, 0, 0),
                  spine=(-12, 0, 8), chest=(-4, 0, 6), head=(6, 0, -4), hips_at=(0, 0.03, -0.07))
     return [(0.0, STAND), (0.22, raise_), (0.36, point), (0.5, point), (0.8, STAND)]
 
 
 def cast() -> list:
     # The staff held high, the other hand open towards the target.
-    up = pose(WIDE, arms((168, 18, 0), (6, 0, 0), (60, 45, 0), (25, 0, 0)),
+    up = pose(WIDE, arms((150, 36, 0), (0, 0, 0), (60, 45, 0), (25, 0, 0)), hand_r=(-60, 0, 0),
               spine=(8, 0, 0), chest=(6, 0, 0), head=(-14, 0, 0))
     return [(0.0, STAND), (0.3, up), (0.7, up), (1.0, STAND)]
 
@@ -800,11 +1086,11 @@ def mix_pose(a: dict, b: dict, t: float) -> dict:
 
 
 def chop() -> list:
-    up = pose(WIDE, arms((72, 34, 0), (70, 0, 0), (52, 6, 0), (95, 0, 0)),
-              spine=(-6, 0, -30), chest=(0, 0, -22), head=(0, 0, 40))
-    strike = pose(WIDE, arms((70, -18, 0), (10, 0, 0), (62, 25, 0), (12, 0, 0)),
+    up = pose(WIDE, arms((110, 62, 0), (50, 0, 0), (52, 6, 0), (95, 0, 0)), hand_r=(10, 0, 0),
+              spine=(-6, 0, -16), chest=(0, 0, -10), head=(0, 0, 18))
+    strike = pose(WIDE, arms((55, -18, 0), (10, 0, 0), (62, 25, 0), (12, 0, 0)), hand_r=(-55, 0, 0),
                   spine=(-18, 0, 18), chest=(-6, 0, 10), head=(8, 0, -24), hips_at=(0, 0.02, -0.08))
-    settle = pose(WIDE, arms((64, -15, 0), (14, 0, 0), (58, 22, 0), (16, 0, 0)),
+    settle = pose(WIDE, arms((50, -15, 0), (14, 0, 0), (58, 22, 0), (16, 0, 0)), hand_r=(-50, 0, 0),
                   spine=(-18, 0, 14), chest=(-6, 0, 8), head=(8, 0, -20), hips_at=(0, 0.02, -0.08))
     return gather_loop(up, strike, settle)
 
@@ -812,25 +1098,25 @@ def chop() -> list:
 def mine() -> list:
     up = pose(WIDE, arms((170, 8, 0), (40, 0, 0), (165, 8, 0), (45, 0, 0)),
               spine=(8, 0, 0), chest=(4, 0, 0), head=(-6, 0, 0))
-    strike = pose(WIDE, arms((48, 6, 0), (8, 0, 0), (52, 6, 0), (12, 0, 0)),
+    strike = pose(WIDE, arms((48, 6, 0), (8, 0, 0), (52, 6, 0), (12, 0, 0)), hand_r=(-40, 0, 0),
                   spine=(-38, 0, 0), chest=(-8, 0, 0), head=(18, 0, 0), hips_at=(0, -0.04, -0.12))
     settle = pose(strike, spine=(4, 0, 0))
     return gather_loop(up, strike, settle)
 
 
 def dig() -> list:
-    up = pose(WIDE, arms((55, 8, 0), (55, 0, 0), (40, -5, 0), (75, 0, 0)),
+    up = pose(WIDE, arms((60, 14, 0), (60, 0, 0), (40, -5, 0), (75, 0, 0)),
               spine=(-14, 0, 0), head=(10, 0, 0))
-    strike = pose(WIDE, arms((25, 8, 0), (40, 0, 0), (18, -5, 0), (60, 0, 0)),
+    strike = pose(WIDE, arms((60, 14, 0), (70, 0, 0), (18, -5, 0), (60, 0, 0)),
                   thigh_r=(30, 0, 0), shin_r=(-30, 0, 0),
                   spine=(-34, 0, 0), chest=(-8, 0, 0), head=(20, 0, 0), hips_at=(0, -0.03, -0.14))
     return gather_loop(up, strike, pose(strike, spine=(6, 0, 0), hips_at=(0, 0, 0.03)))
 
 
 def fish() -> list:
-    up = pose(WIDE, arms((125, 10, 0), (85, 0, 0), (75, 10, 0), (70, 0, 0)),
+    up = pose(WIDE, arms((120, 10, 0), (0, 0, 0), (75, 10, 0), (70, 0, 0)), hand_r=(0, 0, 180),
               spine=(-6, 0, -6), head=(18, 0, 0))
-    strike = pose(WIDE, arms((40, 2, 0), (14, 0, 0), (28, 15, 0), (35, 0, 0)),
+    strike = pose(WIDE, arms((75, 2, 0), (55, 0, 0), (28, 15, 0), (35, 0, 0)), hand_r=(0, 0, 180),
                   spine=(-34, 0, 4), chest=(-6, 0, 0), head=(24, 0, 0), hips_at=(0, 0.02, -0.1))
     return gather_loop(up, strike, pose(strike, spine=(4, 0, 0)))
 
@@ -853,9 +1139,23 @@ def make() -> list:
     return gather_loop(up, strike)
 
 
+def carry(keys: list, forearm: float = 68.0) -> list:
+    """The same keys with his right forearm raised in front of him, so a long item in his fist (a
+    spear, staff, fishing spear or shovel) stands upright as he idles, walks and runs: the
+    concept's Krag. The arm still swings a little with the stride."""
+    out = []
+    for t, p in keys:
+        q = dict(p)
+        ux = q.get("upperarm_r", (0, 0, 0))[0]
+        q["upperarm_r"] = (12.0 + 0.2 * ux, -12.0, 0.0)
+        q["forearm_r"] = (forearm, 0.0, 0.0)
+        out.append((t, q))
+    return out
+
+
 # Animations whose feet leave the ground (a run's flight, a fall): every other one is planted, its
 # hips moved up or down each frame so the lower foot is on the ground (udg.action's feet).
-AIRBORNE = ("run", "die")
+AIRBORNE = ("run", "run_carry", "die")
 
 # name: (keys, length in seconds, loops). PlayerView (client/entities/player/player_view.gd)
 # picks between them; the gathering ones are GATHER_SWING_S long and strike at STRIKE_AT.
@@ -863,6 +1163,9 @@ ANIMATIONS = {
     "idle": (idle, 3.6, True),
     "walk": (walk, 1.0, True),
     "run": (run, 0.72, True),
+    "idle_carry": (lambda: carry(idle()), 3.6, True),
+    "walk_carry": (lambda: carry(walk()), 1.0, True),
+    "run_carry": (lambda: carry(run(), 80.0), 0.72, True),
     "attack_punch": (attack_punch, 0.5, False),
     "attack_club": (attack_club, 0.8, False),
     "attack_spear": (attack_spear, 0.7, False),
@@ -889,26 +1192,33 @@ def main() -> None:
     udg.reset_scene()
     pal = udg.Palette()
     mat = udg.palette_material(udg.REPO / "client" / "assets" / "models" / "palette.png" if preview else None)
-    arm_obj = udg.armature("Armature", bones())
     shapes = [Shape(b) for b in APPEARANCE["body_types"]]
+    arm_obj = udg.armature("Armature", bones(shapes))
     counts: dict[str, int] = {}
 
-    def made(mb: MeshBuilder) -> None:
+    def made(mb: MeshBuilder):
         counts[mb.name] = mb.triangles()
-        mb.build(arm_obj, mat)
+        return mb.build(arm_obj, mat)
 
     for sh in shapes:
-        mb = MeshBuilder(f"body__{sh.id}", pal)
-        body(mb, sh)
-        made(mb)
+        for group, fn in (("body", body), ("legs", legs), ("hands", hands), ("feet", feet)):
+            mb = MeshBuilder(f"{group}__{sh.id}", pal)
+            fn(mb, sh)
+            made(mb)
         for item, fn in GEAR.items():
             mb = MeshBuilder(f"gear__{item}__{sh.id}", pal)
             fn(mb, sh)
-            made(mb)
+            obj = made(mb)
+            if item in COVERS:
+                # A node extra (Godot imports it as the part's metadata): what this piece covers.
+                obj["udg_covers"] = COVERS[item]
     for hs in APPEARANCE["hair_styles"]:
         if hs["id"] in HAIR:
             mb = MeshBuilder(f"hair__{hs['id']}", pal)
             HAIR[hs["id"]](mb)
+            made(mb)
+            mb = MeshBuilder(f"hair__{hs['id']}__capped", pal)
+            HAIR_CAPPED[hs["id"]](mb)
             made(mb)
         elif hs["id"] != "bald":
             raise SystemExit(f"caveman.py: no hair model for {hs['id']} (data/appearance.json)")
@@ -928,6 +1238,19 @@ def main() -> None:
     udg.export_glb(out, SCRIPT, INPUTS)
 
 
+HIDE_SET = ["hide_cap", "hide_tunic", "hide_gloves", "hide_leggings", "hide_boots", "fur_cape",
+            "tooth_necklace", "shell_ring"]
+
+
+def parts_for(body_type: str, hair: str, beard: str, gear: list[str]) -> set[str]:
+    """The parts a look shows, as the client picks them (CavemanModel._show_parts)."""
+    covered = {COVERS[g] for g in gear if g in COVERS}
+    want = {f"body__{body_type}", f"beard__{beard}"} | {f"gear__{g}__{body_type}" for g in gear}
+    want |= {f"{group}__{body_type}" for group in ("legs", "hands", "feet") if group not in covered}
+    want.add(f"hair__{hair}__capped" if "hair" in covered else f"hair__{hair}")
+    return want
+
+
 def previews(out_dir: Path, arm_obj) -> None:
     import bpy
 
@@ -939,23 +1262,26 @@ def previews(out_dir: Path, arm_obj) -> None:
         "krag": ("broad", "topknot", "short", ["hide_tunic", "hide_leggings", "tooth_necklace"]),
         "short": ("sturdy", "short", "none", ["pelt_loincloth"]),
         "bald": ("sturdy", "bald", "none", []),
+        "hide": ("sturdy", "shaggy", "short", HIDE_SET),
+        "hidelean": ("lean", "long", "stubble", HIDE_SET),
+        "hidebroad": ("broad", "topknot", "long", HIDE_SET),
+        "shells": ("sturdy", "short", "short", ["pelt_loincloth", "shell_necklace", "shell_ring"]),
     }
-    current = {"look": "sturdy"}
 
     def show(fname: str) -> None:
         key = fname.split("-")[0]
         b, h, bd, gear = looks.get(key, looks["sturdy"])
-        want = {f"body__{b}", f"hair__{h}", f"beard__{bd}"} | {f"gear__{g}__{b}" for g in gear}
+        want = parts_for(b, h, bd, gear)
         for ob in bpy.data.objects:
             if ob.type == "MESH":
-                vis = ob.name in want
-                ob.hide_render = not vis
-        current["look"] = key
+                ob.hide_render = ob.name not in want
 
     shots = []
     for key in looks:
         shots.append((f"{key}-front.png", "", 0.0, 0.0))
-    for key in ("sturdy", "lean", "broad", "krag", "short", "bald"):
+    for key in ("hide", "hidelean", "hidebroad", "grug"):
+        shots += [(f"{key}-back.png", "", 0.0, 180.0), (f"{key}-q.png", "", 0.0, 35.0)]
+    for key in ("sturdy", "lean", "broad", "krag", "short", "bald", "hide"):
         shots.append((f"{key}-head.png", "", 0.0, 25.0, 1.6, 0.7))
     for key in ("sturdy",):
         shots += [(f"{key}-side.png", "", 0.0, 90.0), (f"{key}-back.png", "", 0.0, 180.0),
@@ -963,7 +1289,7 @@ def previews(out_dir: Path, arm_obj) -> None:
     for name, (fn, length, loop) in ANIMATIONS.items():
         keys = fn()
         for i, (t, _) in enumerate(keys):
-            shots.append((f"sturdy-{name}-{i}.png", name, min(t, length - 1.0 / udg.FPS), 60.0))
+            shots.append((f"hide-{name}-{i}.png", name, min(t, length - 1.0 / udg.FPS), 60.0))
     udg.render_previews(out_dir, arm_obj, shots, show)
 
 

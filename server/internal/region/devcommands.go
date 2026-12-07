@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/item"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/proto"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/quest"
 	"github.com/TomBResearch/UntitledDinosaurGame/server/internal/shape"
@@ -18,6 +19,7 @@ import (
 //	::xp <skill id|all> <amount>   grant XP (e.g. "::xp lumberjacking 500")
 //	::hp <amount>                  set your HP, 1 to your maximum (e.g. "::hp 5", to try dying)
 //	::lucky                        the next creature whose loot is yours drops its rarest drop
+//	::item <item id> [qty]         put items in your inventory (1 by default), as far as they fit
 //	::shape <circle|cone|line|ring> [warn ms]
 //	                               a ground shape you're standing in, landing after the minimum warning
 //	                               (or longer) for devShapeDamage, from nobody: practice dashing out
@@ -55,6 +57,9 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 		r.broadcast(e, &r.mHPChanged)
 		r.sendOwnHP(e)
 	}
+	if (len(args) == 2 || len(args) == 3) && args[0] == "item" {
+		r.devItem(e, args[1:])
+	}
 	if len(args) == 1 && args[0] == "lucky" {
 		e.devLucky = true
 	}
@@ -68,6 +73,36 @@ func (r *Region) devCommand(e *entity, text []rune) bool {
 		r.devQuest(e, args[1:])
 	}
 	return true
+}
+
+// devItem runs "::item <item id> [qty]": the items go in the inventory (ReasonDev, through the
+// ledger like any item), one at a time for items that don't stack, until it's full.
+func (r *Region) devItem(e *entity, args []string) {
+	if r.cfg.Items == nil {
+		return
+	}
+	d := r.cfg.Items.Get(args[0])
+	qty := int64(1)
+	if len(args) == 2 {
+		var err error
+		if qty, err = strconv.ParseInt(args[1], 10, 32); err != nil || qty < 1 {
+			return
+		}
+	}
+	if d == nil {
+		return
+	}
+	if d.Stackable {
+		_ = e.items.Add(d, int32(qty), item.ReasonDev, r.cfg.Ledger) // no room: nothing
+	} else {
+		for range min(qty, item.InventorySize) {
+			if e.items.Add(d, 1, item.ReasonDev, r.cfg.Ledger) != nil {
+				break
+			}
+		}
+	}
+	inv, equip := e.items.TakeDirty()
+	r.sendItems(e, inv, equip, false)
 }
 
 // devQuest runs "::quest start|stage|talk ...".
