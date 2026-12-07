@@ -62,6 +62,13 @@ static func from_dicts(items: Dictionary, skills: Dictionary) -> ItemCatalog:
 	return c
 
 
+## Every item id, sorted.
+func ids() -> Array[String]:
+	var out: Array[String] = _items.keys()
+	out.sort()
+	return out
+
+
 func has(id: String) -> bool:
 	return _items.has(id)
 

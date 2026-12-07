@@ -166,6 +166,26 @@ class MeshBuilder:
     def triangles(self) -> int:
         return sum(len(f) - 2 for f, _ in self.faces)
 
+    def build_static(self, material: bpy.types.Material) -> bpy.types.Object:
+        """The mesh as an unskinned object (props, held items, items on the ground)."""
+        mesh = self._mesh(material)
+        obj = bpy.data.objects.new(self.name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
+
+    def _mesh(self, material: bpy.types.Material) -> bpy.types.Mesh:
+        mesh = bpy.data.meshes.new(self.name)
+        mesh.from_pydata([tuple(v) for v in self.verts], [], [list(f) for f, _ in self.faces])
+        mesh.validate(clean_customdata=False)
+        uv = mesh.uv_layers.new(name="UVMap")
+        for poly, (_, cell) in zip(mesh.polygons, self.faces):
+            u = self.palette.uv(cell)
+            poly.use_smooth = False
+            for li in poly.loop_indices:
+                uv.data[li].uv = u
+        mesh.materials.append(material)
+        return mesh
+
     def build(self, armature: bpy.types.Object, material: bpy.types.Material) -> bpy.types.Object:
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata([tuple(v) for v in self.verts], [], [list(f) for f, _ in self.faces])

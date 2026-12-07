@@ -36,9 +36,11 @@ tools/build-models.py --check          # is everything committed up to date? (wr
 4. Finish with `udg.export_glb(out, __file__, extra_inputs)`, listing any other file the script reads in `extra_inputs`, so the staleness check covers it.
 
 **In Godot:**
-- The `.glb` imports with tangents, LODs and shadow meshes off (`caveman.glb.import`). Flat shading needs no tangents, and the caveman's parts are merged at run time.
+- The `.glb` imports with tangents, LODs and shadow meshes off (`caveman.glb.import`, `items.glb.import`). Flat shading needs no tangents, and the caveman's parts are merged at run time.
+- **Node extras** (custom properties on a Blender object, such as `obj["udg_covers"] = "hands"`) are exported to glTF and imported by Godot as the node's `extras` metadata (`node.get_meta("extras")`), which is how a model tells the client things like what a worn piece covers ([art.md](../design/art.md#naming)).
+- `items.glb` has no armature: held items are static meshes the client binds to the caveman's hand itself, and ground items are drawn as they are with `palette.tres`.
 - Don't set loop modes or materials in the `.import` file's `_subresources`: Godot then writes every unused slice setting for every animation, about 600 KB of text. The client sets loops in code (`CavemanModel.LOOPING`).
-- Godot imports the caveman's 1.1 MB `.glb` to about 240 KB, which is what the web download carries.
+- Godot imports the caveman's 1.5 MB `.glb` to about 320 KB, and `items.glb` (0.67 MB) to about 164 KB, which is what the web download carries.
 - **Static models** (the valley's: `trees`, `rocks`, `gathering_spots`, `stations`, `landmarks`, `scenery`) map their one `palette` material to `res://assets/models/palette.tres` in the `.import` file's `_subresources`, so every mesh shares one material. With no animations that entry stays small (each `.import` is about 1.3 KB). Together they import to about 270 KB.
 - **Using a model's meshes:** `ModelLibrary` (`client/core/model_library.gd`) loads a `.glb` once and hands out its meshes by name, so a mesh drawn a hundred times is in memory once. In a scene, a `PropModel` (`client/regions/props/prop_model.gd`) shows one mesh by model and name, and a `Scatter` draws many copies with instancing ([The test region](#the-test-region-test_greybox)). Both build their mesh nodes at load time and never save them, so a scene names its meshes rather than carrying them.
 
@@ -155,7 +157,7 @@ Ammo has an `ammo` block (`class`: `ranged` for shot, `voodoo` for charm stones;
 
 `options` is the right-click menu in order; the first is what a left click does (never a drop: that examines instead). Later milestones add more fields as they need them, for example `icon`, `model` and `premium`. Until then the loader refuses them, like any unknown field.
 
-**Drawing worn items:** the caveman (`client/entities/player/caveman.tscn`) has a node under `Gear` named after each item id that it can draw (only `pelt_loincloth` so far). An item with no node there is worn but not drawn.
+**Drawing items:** a worn item is drawn from `gear__<item id>__<body type>` in `caveman.glb`, a held weapon or tool from `held__<item id>` in `items.glb`, and an item on the ground from `ground__<item id>` in `items.glb` ([art.md](../design/art.md#gear)). A new item needs its models added to `assets-src/models/caveman.py` or `items.py`; `tests/test_gear.gd` fails until every equippable item has its model and every item its ground model.
 
 A gathering node, in `data/nodes/<skill>.json` (one file per gathering skill, named after it; the fields and checks are in [world-server.md](world-server.md#gathering)):
 

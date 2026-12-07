@@ -14,7 +14,7 @@ import (
 
 // ProtocolHash identifies this version of the schema. Clients send it as the first field of
 // hello; a mismatch means the client is out of date.
-const ProtocolHash uint32 = 0x645d109e
+const ProtocolHash uint32 = 0xab9c54aa
 
 // MaxClientMessageSize is the largest encoded client-to-server message, header included.
 const MaxClientMessageSize = 1132
@@ -421,7 +421,7 @@ func (id MsgID) info() (dir Direction, maxBody int, ok bool) {
 	case MsgNodeState:
 		return FromServer, 6, true
 	case MsgGatherStarted:
-		return FromServer, 10, true
+		return FromServer, 43, true
 	case MsgGatherStopped:
 		return FromServer, 5, true
 	case MsgGatherMessage:
@@ -2508,22 +2508,28 @@ func (m *NodeState) decode(d *decoder) {
 // MessageID returns MsgNodeState.
 func (*NodeState) MessageID() MsgID { return MsgNodeState }
 
-// A player in view started gathering from a node (the client plays the animation). Sent to everyone
-// who can see them, them included.
+// A player in view started gathering from a node (the client plays the animation, with the tool in
+// their hand). Sent to everyone who can see them, them included, and again if the tool they gather
+// with changes while they gather.
 type GatherStarted struct {
 	Entity uint32
 	// The node's entity id.
 	Node uint32
+	// The tool they gather with (data/items.json): the one the server picked from their main hand and
+	// inventory, shown in their hand until they stop. Empty for a node gathered by hand.
+	ToolID string
 }
 
 func (m *GatherStarted) encode(e *encoder) {
 	e.u32(m.Entity)
 	e.u32(m.Node)
+	e.str(m.ToolID, 32)
 }
 
 func (m *GatherStarted) decode(d *decoder) {
 	m.Entity = d.u32()
 	m.Node = d.u32()
+	m.ToolID = d.str(32)
 }
 
 // MessageID returns MsgGatherStarted.

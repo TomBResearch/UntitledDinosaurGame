@@ -114,10 +114,10 @@ def fossil(mb: MeshBuilder, c, r: float) -> None:
 def fossil_bed(mb: MeshBuilder, used: bool) -> None:
     rnd = random.Random(330)
     # Layered sandstone slabs, stepping up.
-    column(mb, (0.0, 0.0, -0.1), 1.25, 0.25, 9, "sandstone_dark", "sandstone", taper=0.95)
-    column(mb, (0.25, 0.15, 0.1), 0.85, 0.2, 7, "sandstone_dark", "sandstone", taper=0.9, phase=0.4)
-    column(mb, (-0.35, -0.3, 0.25), 0.45, 0.15, 6, "sandstone_dark", "sandstone", taper=0.9, phase=0.2)
-    pebbles(mb, (0, 0, 0), 3, 1.4, 0.1, "sandstone", rnd, min_r=1.1)
+    column(mb, (0.0, 0.0, -0.1), 1.25, 0.25, 9, "sandstone_dark", "sandstone_bed", taper=0.95)
+    column(mb, (0.25, 0.15, 0.1), 0.85, 0.2, 7, "sandstone_dark", "sandstone_bed", taper=0.9, phase=0.4)
+    column(mb, (-0.35, -0.3, 0.25), 0.45, 0.15, 6, "sandstone_dark", "sandstone_bed", taper=0.9, phase=0.2)
+    pebbles(mb, (0, 0, 0), 3, 1.4, 0.1, "sandstone_bed", rnd, min_r=1.1)
     if used:
         for (x, y, z) in ((0.35, 0.2, 0.31), (-0.5, 0.45, 0.16)):
             disc(mb, (x, y, z), 0.28, 8, "sandstone_dark")
@@ -144,7 +144,7 @@ def horsetail_patch(mb: MeshBuilder, used: bool) -> None:
         joints = max(1, round(h / 0.25))
         for j in range(joints):
             z0 = 0.05 + h * j / joints
-            column(mb, (x, y, z0), 0.045, h / joints, 5, "horsetail", "horsetail_joint" if j < joints - 1 or i >= keep else None,
+            column(mb, (x, y, z0), 0.045, h / joints, 5, "horsetail_stem", "horsetail_joint" if j < joints - 1 or i >= keep else None,
                    taper=0.9, phase=i * 0.3)
         if i < keep:
             limb(mb, [V((x, y, 0.05 + h)), V((x, y, 0.05 + h + 0.12))], [0.04, 0.005], 5, "horsetail_joint", cap_end=False)
@@ -193,7 +193,7 @@ def flower(mb: MeshBuilder, c, rnd: random.Random) -> None:
         mid = c + d * 0.2 + V((0, 0, 0.09))
         tip = c + d * 0.32 + V((0, 0, 0.2))
         idx = [mb.vert(base, {}), mb.vert(mid + side * 0.13, {}), mb.vert(tip, {}), mb.vert(mid - side * 0.13, {})]
-        double_sided(mb, idx, "magnolia", "magnolia", d * -0.3 + V((0, 0, 1)))
+        double_sided(mb, idx, "magnolia_petal", "magnolia_petal", d * -0.3 + V((0, 0, 1)))
     blob(mb, c + V((0, 0, 0.04)), (0.08, 0.08, 0.07), "magnolia_heart", int(c.x * 1000) & 0xFFFF, segs=5, rings=2)
 
 

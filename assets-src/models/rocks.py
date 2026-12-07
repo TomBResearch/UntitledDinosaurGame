@@ -61,11 +61,11 @@ def flint_rock(mb: MeshBuilder, low: bool) -> None:
         for (x, y, z) in ((0.2, -0.3, 0.42), (-0.35, 0.1, 0.36)):
             blob(mb, (x, y, z), (0.17, 0.15, 0.05), "chalk_dark", rnd.randrange(1 << 30), segs=5, rings=2)
         pebbles(mb, (0, 0, 0), 4, 0.95, 0.1, "chalk", rnd, min_r=0.6)
-        pebbles(mb, (0, 0, 0), 2, 0.95, 0.08, "flint", rnd, min_r=0.6)
+        pebbles(mb, (0, 0, 0), 2, 0.95, 0.08, "flint_nodule", rnd, min_r=0.6)
         return
     for (x, y, z, r) in ((0.15, -0.25, 0.85, 0.34), (-0.45, 0.05, 0.6, 0.26), (0.55, 0.2, 0.62, 0.24),
                          (-0.1, 0.5, 0.55, 0.2), (0.3, 0.55, 0.3, 0.16)):
-        blob(mb, (x, y, z), (r, r * 0.8, r * 0.75), shaded("obsidian_edge", "flint", (x, y, z), 0.0),
+        blob(mb, (x, y, z), (r, r * 0.8, r * 0.75), shaded("obsidian_edge", "flint_nodule", (x, y, z), 0.0),
              rnd.randrange(1 << 30), segs=5, rings=3, jitter=0.2)
 
 
@@ -73,7 +73,7 @@ def flint_rock(mb: MeshBuilder, low: bool) -> None:
 
 def granite_rock(mb: MeshBuilder, low: bool) -> None:
     s = 0.55 if low else 1.0
-    grains = ["granite", "granite_grey", "granite_grey", "granite_dark"]
+    grains = ["granite_rock", "granite_rock_grey", "granite_rock_grey", "granite_dark"]
     blob(mb, (0.0, 0.0, 0.42 * s), (0.82, 0.68, 0.72 * s), speckle(grains, 220), 221, segs=12, rings=6,
          jitter=0.1, bottom=-0.55)
     blob(mb, (0.55, -0.3, 0.28 * s), (0.42, 0.4, 0.45 * s), speckle(grains, 222), 223, segs=9, rings=5,
@@ -91,13 +91,13 @@ def basalt_rock(mb: MeshBuilder, low: bool) -> None:
     for i, (x, y, h) in enumerate(cols):
         hh = h * (0.4 if low else 1.0) if i < 4 else h * (0.6 if low else 1.0)
         column(mb, (x, y, -0.1), 0.21 + rnd.uniform(-0.02, 0.03), hh + 0.1, 6,
-               lambda i2, k: "basalt" if k % 2 else "obsidian_edge", "basalt_top", phase=rnd.uniform(0, 1.0))
+               lambda i2, k: "basalt_rock" if k % 2 else "obsidian_edge", "basalt_top", phase=rnd.uniform(0, 1.0))
     if low:
         for i in range(3):
             a = rnd.uniform(0, 2 * math.pi)
             d = rnd.uniform(0.7, 1.0)
             # A broken column lying on its side.
-            blob(mb, (math.cos(a) * d, math.sin(a) * d, 0.1), (0.2, 0.12, 0.1), "basalt", rnd.randrange(1 << 30),
+            blob(mb, (math.cos(a) * d, math.sin(a) * d, 0.1), (0.2, 0.12, 0.1), "basalt_rock", rnd.randrange(1 << 30),
                  segs=6, rings=2, jitter=0.05)
 
 
@@ -107,7 +107,7 @@ def obsidian_rock(mb: MeshBuilder, low: bool) -> None:
     rnd = random.Random(240)
 
     def cells(k: int) -> str:
-        return ("obsidian_shine", "obsidian", "obsidian_edge", "obsidian")[k % 4]
+        return ("obsidian_shine", "obsidian_rock", "obsidian_edge", "obsidian_rock")[k % 4]
 
     shards = [((-0.25, 0.0, -0.05), 0.7, 1.3, (0.4, 0.05)), ((0.4, -0.2, -0.05), 0.6, 0.95, (0.35, -0.1)),
               ((-0.15, 0.5, -0.05), 0.5, 0.7, (-0.2, 0.25)), ((0.35, 0.45, -0.05), 0.4, 0.55, (0.15, 0.2)),
@@ -115,7 +115,7 @@ def obsidian_rock(mb: MeshBuilder, low: bool) -> None:
     for (c, r, h, lean) in shards:
         hh = h * (0.32 if low else 1.0)
         shard(mb, c, r, hh, 5, (lean[0] * (0.5 if low else 1.0), lean[1]), cells, rnd)
-    blob(mb, (0.0, 0.1, 0.0), (0.85, 0.7, 0.25), "obsidian", 241, segs=7, rings=2, jitter=0.15, bottom=0.0)
+    blob(mb, (0.0, 0.1, 0.0), (0.85, 0.7, 0.25), "obsidian_rock", 241, segs=7, rings=2, jitter=0.15, bottom=0.0)
     if low:
         pebbles(mb, (0, 0, 0), 5, 1.0, 0.09, "obsidian_edge", rnd, min_r=0.6)
 

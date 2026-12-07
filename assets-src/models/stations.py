@@ -68,14 +68,14 @@ def knapping_stone(mb: MeshBuilder) -> None:
     blob(mb, c, (0.78, 0.62, 0.38), by_height("rock_light", "rock_grey_dark", c, 0.05), 421, segs=9, rings=4,
          jitter=0.08, bottom=-0.6)
     # Flint flakes and a half-made blade on top.
-    flint = lambda k: "flint" if k % 2 else "obsidian_edge"  # noqa: E731
+    flint = lambda k: "flint_nodule" if k % 2 else "obsidian_edge"  # noqa: E731
     for (x, y, rr, h) in ((0.1, 0.05, 0.22, 0.12), (-0.3, -0.15, 0.1, 0.05), (0.35, -0.2, 0.09, 0.05),
                           (-0.2, 0.25, 0.08, 0.04), (0.3, 0.25, 0.07, 0.04)):
         shard(mb, (x, y, 0.52), rr, h, 4, (rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05)), flint, rnd)
     # The hammerstone, at its foot.
     blob(mb, (0.55, -0.55, 0.13), (0.16, 0.14, 0.13), by_height("rock_grey", "rock_grey_dark", (0.55, -0.55, 0.13)),
          422, segs=6, rings=4, jitter=0.1)
-    pebbles(mb, (0, 0, 0), 4, 1.0, 0.05, "flint", rnd, min_r=0.75)
+    pebbles(mb, (0, 0, 0), 4, 1.0, 0.05, "flint_nodule", rnd, min_r=0.75)
 
 
 def brewing_pot(mb: MeshBuilder) -> None:
