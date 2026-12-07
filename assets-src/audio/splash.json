@@ -1,0 +1,10 @@
+{
+  "about": "A line or spear going into the river: a splash and a few bubbles.",
+  "length_s": 0.75,
+  "peak_db": -5,
+  "layers": [
+    { "about": "Splash", "wave": "noise", "env": { "attack_s": 0.004, "decay_s": 0.4 }, "filter": { "type": "lowpass", "hz": 3500, "to_hz": 500, "q": 0.9 } },
+    { "about": "Plop", "wave": "sine", "hz": 260, "to_hz": 620, "length_s": 0.06, "gain_db": -6, "env": { "attack_s": 0.002, "decay_s": 0.05 } },
+    { "about": "Bubbles", "wave": "sine", "hz": 700, "to_hz": 1500, "length_s": 0.035, "gain_db": -14, "env": { "attack_s": 0.002, "decay_s": 0.03 }, "scatter": { "count": 6, "from_s": 0.1, "to_s": 0.6, "hz_jitter": 0.35, "gain_jitter_db": 8 } }
+  ]
+}

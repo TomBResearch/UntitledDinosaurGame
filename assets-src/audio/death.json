@@ -1,0 +1,11 @@
+{
+  "about": "Someone or something dies: a falling groan, then the body hitting the ground.",
+  "length_s": 1.1,
+  "peak_db": -3,
+  "layers": [
+    { "about": "Groan", "wave": "saw", "hz": 210, "to_hz": 70, "length_s": 0.75, "gain_db": -2, "env": { "attack_s": 0.03, "hold_s": 0.15, "decay_s": 0.55 }, "tremolo": { "hz": 6, "depth": 0.35 }, "filter": { "type": "lowpass", "hz": 1100, "to_hz": 350 } },
+    { "about": "Breath", "wave": "noise", "noise": "pink", "length_s": 0.6, "gain_db": -18, "env": { "attack_s": 0.05, "decay_s": 0.5 }, "filter": { "type": "bandpass", "hz": 900, "q": 0.8 } },
+    { "about": "Body hits the ground", "wave": "sine", "hz": 95, "to_hz": 40, "start_s": 0.55, "env": { "attack_s": 0.002, "decay_s": 0.35 } },
+    { "about": "Dust and earth", "wave": "noise", "noise": "brown", "start_s": 0.55, "gain_db": -3, "env": { "attack_s": 0.002, "decay_s": 0.25 }, "filter": { "type": "lowpass", "hz": 500 } }
+  ]
+}

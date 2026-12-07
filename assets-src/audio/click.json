@@ -1,0 +1,9 @@
+{
+  "about": "A button or menu click: a tiny wooden tick.",
+  "length_s": 0.05,
+  "peak_db": -12,
+  "layers": [
+    { "about": "Tick", "wave": "triangle", "hz": 1500, "to_hz": 1200, "env": { "attack_s": 0.0005, "decay_s": 0.025 } },
+    { "about": "Edge", "wave": "noise", "gain_db": -10, "env": { "attack_s": 0.0002, "decay_s": 0.006 }, "filter": { "type": "highpass", "hz": 3500 } }
+  ]
+}

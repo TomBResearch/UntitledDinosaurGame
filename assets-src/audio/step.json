@@ -1,0 +1,9 @@
+{
+  "about": "One footstep on earth and grass: a soft low thump with a little crunch on top.",
+  "length_s": 0.16,
+  "peak_db": -8,
+  "layers": [
+    { "about": "The heel landing", "wave": "noise", "noise": "brown", "env": { "attack_s": 0.003, "decay_s": 0.1 }, "filter": { "type": "lowpass", "hz": 700, "to_hz": 220 } },
+    { "about": "Grass and grit", "wave": "noise", "gain_db": -16, "env": { "attack_s": 0.002, "decay_s": 0.045 }, "filter": { "type": "bandpass", "hz": 2600, "q": 1.2 } }
+  ]
+}

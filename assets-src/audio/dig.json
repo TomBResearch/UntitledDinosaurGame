@@ -1,0 +1,10 @@
+{
+  "about": "A shovel pushed into earth and lifted: a soft, gritty crunch.",
+  "length_s": 0.38,
+  "peak_db": -5,
+  "layers": [
+    { "about": "Earth", "wave": "noise", "noise": "brown", "env": { "attack_s": 0.01, "hold_s": 0.04, "decay_s": 0.2 }, "filter": { "type": "lowpass", "hz": 1300, "to_hz": 450 } },
+    { "about": "Grit", "wave": "noise", "gain_db": -9, "env": { "attack_s": 0.005, "hold_s": 0.03, "decay_s": 0.14 }, "filter": { "type": "bandpass", "hz": 900, "q": 0.9 }, "tremolo": { "hz": 45, "depth": 0.7 } },
+    { "about": "Blade", "wave": "triangle", "hz": 520, "gain_db": -20, "env": { "attack_s": 0.001, "decay_s": 0.05 } }
+  ]
+}

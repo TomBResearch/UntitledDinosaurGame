@@ -1,0 +1,11 @@
+{
+  "about": "You reached a new level: a bright rising jingle on bone flutes and a wooden xylophone.",
+  "length_s": 1.6,
+  "peak_db": -3,
+  "layers": [
+    { "about": "Xylophone: C, E, G, C, then E and G to finish", "wave": "triangle", "hz": 523.25, "env": { "attack_s": 0.002, "decay_s": 0.35 }, "hits": [ { "at_s": 0.0 }, { "at_s": 0.1, "hz": 659.25 }, { "at_s": 0.2, "hz": 783.99 }, { "at_s": 0.3, "hz": 1046.5 }, { "at_s": 0.5, "hz": 1318.51, "gain_db": -4 }, { "at_s": 0.5, "hz": 1567.98, "gain_db": -6 } ] },
+    { "about": "Flute holding the top C", "wave": "sine", "hz": 1046.5, "start_s": 0.3, "gain_db": -6, "env": { "attack_s": 0.06, "hold_s": 0.35, "decay_s": 0.8 }, "vibrato": { "hz": 5.5, "depth": 0.006 } },
+    { "about": "Flute an octave down", "wave": "sine", "hz": 523.25, "start_s": 0.3, "gain_db": -10, "env": { "attack_s": 0.06, "hold_s": 0.35, "decay_s": 0.8 } },
+    { "about": "Low drum to start", "wave": "sine", "hz": 120, "to_hz": 60, "gain_db": -8, "env": { "attack_s": 0.002, "decay_s": 0.25 } }
+  ]
+}

@@ -10,6 +10,10 @@ extends Node3D
 ##   take over exactly on their start tick.
 
 signal self_spawned(view: PlayerView)
+## A player's foot landed at a place (SoundPlayer plays a footstep).
+signal footstep(at: Vector3)
+## A player's gathering swing struck, gathering from a node of skill (SoundPlayer plays its sound).
+signal gather_struck(at: Vector3, skill: String, swing: int)
 
 const PLAYER_SCENE := preload("res://entities/player/player_view.tscn")
 ## How far behind the current estimate other entities are drawn.
@@ -168,6 +172,8 @@ func _on_entity_entered(m: Proto.EntityEnter) -> void:
 	v.setup(m, _tick_hz(), net != null and m.entity == net.entity_id)
 	add_child(v)
 	_views[m.entity] = v
+	v.stepped.connect(func() -> void: footstep.emit(v.global_position))
+	v.struck.connect(func(swing: int) -> void: gather_struck.emit(v.global_position, v.gather_skill, swing))
 	v.update_view(draw_tick(m.entity, net.server_tick_now()), 0.0)
 	if v.is_self:
 		self_view = v
@@ -353,7 +359,12 @@ func _on_gather_started(m: Proto.GatherStarted) -> void:
 	if v == null:
 		return
 	var n := node_view(m.node)
-	v.set_gathering(true, n.position if n != null else v.position)
+	if n == null:
+		v.set_gathering(true, v.position)
+		return
+	if nodes_catalog == null:
+		nodes_catalog = NodeCatalog.shared()
+	v.set_gathering(true, n.position, nodes_catalog.skill_of(n.node_id))
 
 
 func _on_gather_stopped(m: Proto.GatherStopped) -> void:

@@ -30,6 +30,9 @@ You play with the mouse, and the keyboard for chat and abilities.
 | Move an item | Drag it to another space in your inventory |
 | See every option | Right-click: the menu lists what you can do with everything under the mouse, each with its name, like **Take Bones**, **Take Protoceratops hide**, **Attack Small raptor**, then **Walk here** and an **Examine** for each, and **Cancel** last. The first option is what a left click would do. Handy when things lie on top of each other. With nothing there, you get just **Walk here** and **Cancel**. **Walk here** takes you to the spot you right-clicked, even if you move the mouse or the camera before picking it. |
 | See what a click will do | Point at something: a small label by the mouse says what a left click does, like **Chop Fern tree** or **Attack Small raptor** |
+| Change the volume, or mute | Press **Settings** at the top right. Drag **Volume**, or tick **Mute all sound**. Your choice is kept in this browser for next time. |
 | Close a right-click menu | Move the mouse off it, or click anywhere else. Clicking elsewhere only closes the menu: you don't walk there. |
+
+Sound starts after your first click or key press: browsers keep a page quiet until you've used it. You hear things happening near you, louder the closer they are; your own footsteps and swings, level-ups and button clicks are always clear.
 
 Your character finds its own way around rocks and up slopes, and walks at the same pace for everyone, so other players see you exactly where you are.

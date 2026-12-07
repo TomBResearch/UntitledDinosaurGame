@@ -362,6 +362,78 @@ A dialogue is a start node and a map of nodes, each a line (`text`, then `option
 - `check`, `action` and `{name}` placeholders other than `{player}` are hooks another engine registers (Hunting's, in wave 2); the world refuses to start if a dialogue uses one nobody registered.
 - `dataval` refuses unknown fields, ids, items and skills, a branch whose last target has conditions or whose other targets have none, branch loops, nodes nothing reaches, a line over 400 characters or an option over 80, more than 4 options, a line with both options and `next`, an NPC naming a dialogue that doesn't exist, and a dialogue no NPC uses.
 
+## Sound
+
+Every sound is ours, synthesised from a text recipe; there's no recorded or downloaded audio, and no music yet ([ADR 0024](../decisions/0024-synthesised-sound.md)).
+
+1. Write or change a recipe: `assets-src/audio/<id>.json`.
+2. Run `tools/synth-audio.py` (or `tools/synth-audio.py <id> ...` for some). It writes `client/assets/audio/<id>.wav` with nothing but the Python 3 standard library.
+3. Commit the recipe and the `.wav` together. Godot imports the `.wav` on its own (QOA compressed, its default; commit the `.wav.import` it makes for a new sound).
+4. A new sound also needs its id in `SoundMap` (`client/audio/sound_map.gd`) and something that plays it ([client.md](client.md#sound)). A test fails if a `.wav` isn't in `SoundMap.ALL`, or an id in it has no file.
+
+The fast check runs `tools/synth-audio.py --check`: it builds every sound in memory and fails if any committed `.wav` differs from its recipe by a single byte, is missing, or has no recipe. The output is deterministic: random numbers come from a generator seeded from the sound id, the layer and its `seed`.
+
+**Output:** mono, 16-bit PCM WAV at the recipe's `rate`, peak-normalised so the loudest sample is at `peak_db`. Keep sounds short: the whole set is about 550 KB of WAV and 113 KB in the web download.
+
+### Recipe format
+
+A recipe is a JSON object. Unknown fields are refused, so a typo fails the check.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `about` | What the sound is (required) | |
+| `length_s` | Length in seconds (0.01 to 20) | required |
+| `rate` | Sample rate (Hz). 22,050 suits effects; the ambient loop uses 16,000 to stay small. | 22050 |
+| `peak_db` | The loudest sample, in dB below full scale. This sets how loud each sound is next to the others: effects −3 to −12, the ambient loop −17. | −1 |
+| `loop` | Make a seamless loop: the sound is rendered `crossfade_s` longer, and the extra tail is faded over the start. The `.wav` gets a `smpl` loop chunk, which Godot plays as a forward loop. | false |
+| `crossfade_s` | The loop's crossfade | 0.5 |
+| `layers` | The parts of the sound, mixed together (below) | required |
+
+Each **layer**:
+
+| Field | Meaning |
+|---|---|
+| `about` | A note on what the layer is for |
+| `wave` | `sine`, `triangle`, `square`, `saw` or `noise` |
+| `noise` | For `noise`: `white`, `pink` (softer) or `brown` (deep rumble). Default `white`. |
+| `hz`, `to_hz` | The pitch, gliding (exponentially) to `to_hz` over the layer if given. Not for noise. |
+| `start_s`, `length_s` | When the layer starts, and how long it lasts. By default it lasts as long as its envelope, or to the end. |
+| `gain_db` | The layer's level against the others. Default 0. |
+| `env` | `{attack_s, hold_s, decay_s}`: a straight rise over `attack_s` (default 0.002), full level for `hold_s`, then a fall to −60 dB over `decay_s`. No `env` means full level throughout. |
+| `filter` | `{type, hz, to_hz, q, lfo_hz, lfo_depth}`: a `lowpass`, `highpass` or `bandpass` filter at `hz`, gliding to `to_hz`, with resonance `q` (default 0.707), wobbling ±`lfo_depth` of its frequency `lfo_hz` times a second. |
+| `tremolo` | `{hz, depth}`: the level dips by up to `depth` (0 to 1), `hz` times a second |
+| `vibrato` | `{hz, depth}`: the pitch wavers by ±`depth` (a fraction), `hz` times a second |
+| `hits` | Play the layer several times: a list of `{at_s, hz, gain_db}`, each a start time with an optional pitch (for notes of a tune) and level |
+| `scatter` | Play the layer `count` times at random times between `from_s` and `to_s`, each pitch shifted by up to ±`hz_jitter` (a fraction) and up to `gain_jitter_db` quieter: birdsong, bubbles |
+| `seed` | Change it to get different random noise and scatter for the same recipe |
+
+For example, the footstep:
+
+```json
+{
+  "about": "One footstep on earth and grass: a soft low thump with a little crunch on top.",
+  "length_s": 0.16,
+  "peak_db": -8,
+  "layers": [
+    { "about": "The heel landing", "wave": "noise", "noise": "brown", "env": { "attack_s": 0.003, "decay_s": 0.1 }, "filter": { "type": "lowpass", "hz": 700, "to_hz": 220 } },
+    { "about": "Grass and grit", "wave": "noise", "gain_db": -16, "env": { "attack_s": 0.002, "decay_s": 0.045 }, "filter": { "type": "bandpass", "hz": 2600, "q": 1.2 } }
+  ]
+}
+```
+
+### The sounds
+
+| Id | What it is | Plays for |
+|---|---|---|
+| `step` | A footstep on earth | Each footfall of a walking player in range |
+| `hit`, `miss` | A thud with a crack; a whoosh | `hit` (amount above 0, or 0) |
+| `death` | A falling groan and the body landing | `died`, for players and creatures |
+| `chop`, `mine`, `dig`, `splash`, `pick` | An axe in wood; a pick on stone; a shovel in earth; a splash with bubbles; leaves rustling and a stem snapping | Each gathering swing: Lumberjacking, Excavating, Digging, Angling (every third swing) and Herbology |
+| `eat` | Three crunchy bites | `ate` |
+| `level_up` | A rising xylophone and flute jingle | `level_up` |
+| `click` | A tiny wooden tick | Every button and menu choice |
+| `ambient_valley` | Wind, insects and the odd bird, looped every 8 s | Always, in the starting valley |
+
 ## Generated outputs
 
 | Output | Made by | Committed? |
@@ -369,4 +441,5 @@ A dialogue is a start node and a map of nodes, each a line (`text`, then `option
 | `client/data/*.json`, `client/data/nodes/*.json` and `client/data/recipes/*.json` (client-safe subset), `client/data/creatures.json` (each creature's id, name, examine text, combat level and look) and `client/data/npcs.json` (each NPC's id, name, examine text and look; never dialogue) | `dataval --emit-client` | No, built in check and export |
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
+| `client/assets/audio/*.wav` (every sound, from `assets-src/audio/*.json`) | `tools/synth-audio.py` | Yes, checked for staleness (rebuilt and compared byte for byte) |
 | The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), the recipe table on each processing skill's page (`recipe-table`; a skill's page is its display name in lower case, so Weapon-Crafting's is `wiki/weapon-crafting.md`), the melee weapons a processing skill makes, with their style, speed, melee bonuses and wield levels (`weapon-table`, only on pages that have the markers' skill making weapons), the slingshots and shot it makes (`slingshot-table` and `shot-table`, with what each slingshot fires up to and what fires each shot), the same two tables for every slingshot and shot on `wiki/ranged.md` (markers naming only `data/items.json`), the food table in `wiki/cooking.md` (`food-table`), the Hunting task and points tables in `wiki/hunting.md` (`hunting-tasks`, `hunting-points`), and the drop table on each creature's page (`wiki/<creature id with hyphens>.md`, between its `drop-table` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

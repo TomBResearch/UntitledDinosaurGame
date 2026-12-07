@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 Net="*res://autoload/net.gd"
 Session="*res://autoload/session.gd"
+Sound="*res://autoload/sound.gd"
 
 [debug]
 

@@ -1,0 +1,11 @@
+{
+  "about": "A pick striking stone: a bright clink that rings, over a dull thud.",
+  "length_s": 0.4,
+  "peak_db": -5,
+  "layers": [
+    { "about": "Ring", "wave": "sine", "hz": 2150, "gain_db": -3, "env": { "attack_s": 0.0005, "decay_s": 0.16 } },
+    { "about": "Second ring, out of tune with the first", "wave": "sine", "hz": 3290, "gain_db": -8, "env": { "attack_s": 0.0005, "decay_s": 0.09 } },
+    { "about": "Strike", "wave": "noise", "gain_db": -6, "env": { "attack_s": 0.0005, "decay_s": 0.015 }, "filter": { "type": "highpass", "hz": 2500 } },
+    { "about": "Rock thud", "wave": "sine", "hz": 130, "to_hz": 90, "gain_db": -6, "env": { "attack_s": 0.001, "decay_s": 0.06 } }
+  ]
+}

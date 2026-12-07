@@ -1,0 +1,9 @@
+{
+  "about": "Picking a herb: leaves rustling and a stem snapping.",
+  "length_s": 0.35,
+  "peak_db": -8,
+  "layers": [
+    { "about": "Rustle", "wave": "noise", "env": { "attack_s": 0.03, "decay_s": 0.25 }, "filter": { "type": "bandpass", "hz": 3800, "q": 1.1 }, "tremolo": { "hz": 28, "depth": 0.8 } },
+    { "about": "Snap", "wave": "noise", "start_s": 0.12, "gain_db": -4, "env": { "attack_s": 0.0005, "decay_s": 0.015 }, "filter": { "type": "bandpass", "hz": 2000, "q": 2.5 } }
+  ]
+}

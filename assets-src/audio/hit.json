@@ -1,0 +1,10 @@
+{
+  "about": "A blow that lands: a heavy thud with a short crack.",
+  "length_s": 0.3,
+  "peak_db": -3,
+  "layers": [
+    { "about": "Body thud", "wave": "sine", "hz": 150, "to_hz": 55, "env": { "attack_s": 0.001, "decay_s": 0.2 } },
+    { "about": "Smack", "wave": "noise", "gain_db": -4, "env": { "attack_s": 0.001, "decay_s": 0.07 }, "filter": { "type": "lowpass", "hz": 2200, "to_hz": 600 } },
+    { "about": "Crack", "wave": "noise", "gain_db": -12, "env": { "attack_s": 0.0005, "decay_s": 0.025 }, "filter": { "type": "bandpass", "hz": 3200, "q": 1.5 } }
+  ]
+}

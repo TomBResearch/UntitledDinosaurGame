@@ -1,0 +1,10 @@
+{
+  "about": "An axe biting into wood: a sharp knock with a woody ring.",
+  "length_s": 0.28,
+  "peak_db": -4,
+  "layers": [
+    { "about": "Bite", "wave": "noise", "env": { "attack_s": 0.0005, "decay_s": 0.05 }, "filter": { "type": "bandpass", "hz": 1300, "q": 2.0 } },
+    { "about": "Woody knock", "wave": "triangle", "hz": 340, "to_hz": 280, "gain_db": -5, "env": { "attack_s": 0.001, "decay_s": 0.1 } },
+    { "about": "Trunk", "wave": "sine", "hz": 170, "gain_db": -8, "env": { "attack_s": 0.002, "decay_s": 0.14 } }
+  ]
+}
