@@ -8,9 +8,10 @@ Every model is built by a Python script run by headless Blender, exported as `.g
 |---|---|
 | `assets-src/models/<id>.py` | A model's script: builds `client/assets/models/<id>.glb` |
 | `assets-src/models/lib/udg_blender.py` | Shared helpers: palette squares, `MeshBuilder` (flat-shaded faces, each on one palette square, with bone weights), shapes (tubes, ellipsoids, spikes, strips), the armature, keyframing from poses, the export and preview renders |
+| `assets-src/models/valley/props.py` | Shapes shared by the valley's models (blobs, prisms, cones, fronds, discs, mounds, the cave's rock boxes) and their preview renders. Only the valley scripts read it (each lists it as an input), so changing it doesn't make the caveman stale. |
 | `assets-src/models/palette.json` | The shared palette: each colour's name and square, and the tint row |
 | `assets-src/concept/` | The concept sheets, for reference only ([art.md](../design/art.md#concept-sheets)) |
-| `client/assets/models/` | The built `.glb` files, `palette.png`, and `palette.tres` (a matte material on the palette, for props) |
+| `client/assets/models/` | The built `.glb` files, `palette.png`, `palette.tres` (a matte material on the palette, for props) and `palette_glow.tres` (the palette unlit, for the camp fire's flames) |
 
 **Building:**
 
@@ -38,6 +39,8 @@ tools/build-models.py --check          # is everything committed up to date? (wr
 - The `.glb` imports with tangents, LODs and shadow meshes off (`caveman.glb.import`). Flat shading needs no tangents, and the caveman's parts are merged at run time.
 - Don't set loop modes or materials in the `.import` file's `_subresources`: Godot then writes every unused slice setting for every animation, about 600 KB of text. The client sets loops in code (`CavemanModel.LOOPING`).
 - Godot imports the caveman's 1.1 MB `.glb` to about 240 KB, which is what the web download carries.
+- **Static models** (the valley's: `trees`, `rocks`, `gathering_spots`, `stations`, `landmarks`, `scenery`) map their one `palette` material to `res://assets/models/palette.tres` in the `.import` file's `_subresources`, so every mesh shares one material. With no animations that entry stays small (each `.import` is about 1.3 KB). Together they import to about 270 KB.
+- **Using a model's meshes:** `ModelLibrary` (`client/core/model_library.gd`) loads a `.glb` once and hands out its meshes by name, so a mesh drawn a hundred times is in memory once. In a scene, a `PropModel` (`client/regions/props/prop_model.gd`) shows one mesh by model and name, and a `Scatter` draws many copies with instancing ([The test region](#the-test-region-test_greybox)). Both build their mesh nodes at load time and never save them, so a scene names its meshes rather than carrying them.
 
 **Third-party assets:** none. Every model is made here. Anything from outside would need its source and licence recorded in `assets-src/LICENSES.md` and a new decision.
 
@@ -53,7 +56,7 @@ A region is a folder in `client/regions/<region_id>/`. The folder name is the re
 | `SpawnPoint` markers | `client/regions/markers/spawn_point.gd`. Kind Player, or Creature with `creature_id` (from `data/creatures/`), count, and its own wander radius and respawn time, where 0 (the default) uses the creature's. Put creature spawns on open ground away from the player spawn; the greybox's raptors are at (-18, 40), its Protoceratops herd at (-16, -22), and the Raptor matriarch's lair on the plateau at (-68, 12, -72), with its camp fire and `RespawnPoint` at the top of the ramp (-42, 12, -58). |
 | `RespawnPoint` markers | Where players reappear after dying (the nearest one is used) |
 | `ResourceNode` markers | `node_id` from `data/nodes/`. The visual comes from the node definition. Put them on open, walkable ground: players walk to 1.2 m from one. A fishing spot goes on the water just off the bank (about 0.8 m from the water's edge, at the water's height): players walk to the nearest bank and fish from within 2 m. |
-| `StationMarker` markers | A station: `station_id` from `data/stations.json`. Instance its scene from `client/regions/markers/` (`camp_fire.tscn`: stones, logs, a flame and a flickering light; `knapping_stone.tscn`: an anvil stone with a hammerstone and flakes; `brewing_pot.tscn`: a clay pot on three stones; `workbench.tscn`: a log bench with a hide, shells and a stone on it). Each has a click shape on the node click layer. Put them on the ground, under `Markers`, not under `NavigationRegion3D`: they don't block walking. Players walk to 1.2 m from one to use it. Exported as `stations` with their kind, each kind numbered in scene-tree order; `station_use` names one by its kind and that number. Put camp fires where players rest (respawn points are near them). A new kind of station is a `stations.json` entry, a `StationKind` value and a scene whose root is a `StationMarker`: no exporter or server change. |
+| `StationMarker` markers | A station: `station_id` from `data/stations.json`. Instance its scene from `client/regions/markers/`. Each shows its model from `stations.glb` with a `PropModel` (`camp_fire.tscn` also has its unlit flame and a flickering light). Each has a click shape on the node click layer. Put them on the ground, under `Markers`, not under `NavigationRegion3D`: they don't block walking. Players walk to 1.2 m from one to use it. Exported as `stations` with their kind, each kind numbered in scene-tree order; `station_use` names one by its kind and that number. Put camp fires where players rest (respawn points are near them). A new kind of station is a `stations.json` entry, a `StationKind` value and a scene whose root is a `StationMarker`: no exporter or server change. |
 | `RegionExit` areas | Target region and entry point id. One `CollisionShape3D` child with a `BoxShape3D`, rotated about +Y only. |
 | `EntryPoint` markers | Named arrival points (`entry_id`, unique in the region) for exits and teleports. Yaw is the arrival facing. |
 | `NpcMarker` markers | An NPC (`client/regions/markers/npc_marker.gd`): `npc_id` from `data/npcs/`. Put it on the navmesh, under `Markers`; its yaw (rotation about +Y) is the way it faces. Exported as `npcs`. Players talk from within 2 m. |
@@ -80,7 +83,7 @@ The exporter refuses a region with no player spawn, no respawn point, an empty n
 
 ### The test region (`test_greybox`)
 
-The M0 greybox is 200 m × 200 m with:
+The M0 greybox, dressed in M7 as the starting valley ([art.md](../design/art.md#the-starting-valley)). It's 200 m × 200 m with:
 - rolling hills, the tallest about 15 m
 - a 12 m plateau in the north-west, with a cliff on its south side and a walkable ramp on its east
 - Grug's cave in the cliff: 15 m wide and 24 m deep inside, with its roof 9 m up and its top level with the plateau (walkable as part of it). Its `Roof`, `WallWest` and `WallEast` are in the `camera_cutaway` group, so inside it the camera cuts away whichever is in its way ([client.md](client.md#camera-orbitcamera)). It's also the future exit to a cave region.
@@ -90,7 +93,24 @@ The M0 greybox is 200 m × 200 m with:
 - M3's fishing spots (two Muddy shallows on the west bank east of the spawn, a Deep pool downstream of the ford) and two camp fires (one beside the spawn, one by the shallows); M4's Knapping stone, 5 m from the spawn fire
 - M6's Grug's Cave Problem, under `Markers/GrugsCave`: Grug (an `NpcMarker`) just outside the cave mouth at (-50.5, -14), east of the middle and facing south; 3 small raptors spawned in the middle of the cave at (-55, -29), wandering 6 m; and the `QuestTrigger` `grugs_cave`, a 15 × 10 × 26 m box that is the inside of the cave and stops at the mouth
 
-Flat colours, no textures. The navmesh is one connected piece. `client/regions/test_greybox/build_greybox.gd` generated the scene and *overwrites* it when run, so once someone edits the region by hand, the scene is the only source. The terrain is a `HeightMapShape3D`; `heightmap_terrain.gd` draws it at load time, so the heights are stored once.
+The navmesh is one connected piece. The terrain is a `HeightMapShape3D`; `HeightmapTerrain` (`heightmap_terrain.gd`) draws it at load time, so the heights are stored once: one mesh on the palette material, coloured by what the ground is (grass in patches, cliff rock on slopes over 40°, sandy banks within 0.5 m of the water, bare earth in its `earth_areas`), with its `paths` laid on top as sandy ribbons and the water's surface (at -0.6 m) wherever the ground dips below it. `height_at(x, z)` gives the ground's height on the collision shape's own triangles.
+
+**How it was dressed.** `client/regions/test_greybox/dress_valley.gd` is a headless tool that loads `region.tscn`, dresses it and saves it:
+
+```
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path client -s res://regions/test_greybox/dress_valley.gd
+tools/export-regions.sh test_greybox
+```
+
+- It sets the ground's palette material, paths and earth areas, and drops the old flat water plane (the ground's mesh draws the water).
+- The boulders' cylinder meshes become three boulder models drawn by the `Scatter`, each stretched to its rock's collider and turned as the rock is.
+- Grug's cave's walls and roof, and the Stash Cave, become their models (`PropModel`s under the same bodies, so the colliders, the cutaway group, the bank marker and its sign stay).
+- It adds `Valley` at the scene's root: the spawn camp (two tents, a drying rack, log seats), the lair (the nest under the matriarch's spawn, a claw stone, standing stones, bones) and the `Scatter`: rocks along the plateau's cliffs, background conifers, cycads, bushes, ferns, grass, flowers, pebbles and reeds, placed by seeded rules ([art.md](../design/art.md#the-starting-valley)).
+- It's visual only and moves nothing: every collider, obstacle and marker is where it was, nothing it adds has a collider, and the navmesh is baked from static colliders, so **the navmesh wasn't re-baked** and the export changed only its `source_hash`. It can be run again (it replaces what it added, and the scatter is seeded), but once the valley is dressed by hand in the editor, the scene is the only source.
+
+`Scatter` (`client/regions/props/scatter.gd`) draws each `ScatterLayer` (a mesh and its places as x, z, yaw and scale, standing on the terrain) as one `MultiMeshInstance3D` per 64 m square, or per 32 m square with a visibility range for ground cover (grass and flowers stop drawing beyond 40 m), so a square off screen or out of range costs nothing.
+
+`client/regions/test_greybox/build_greybox.gd` generated the original greybox and *overwrites* the scene when run, dressing included. Don't run it again.
 
 ## Content data (`data/`)
 
