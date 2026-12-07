@@ -213,6 +213,49 @@ func test_the_creature_row_matches_the_palette_file() -> void:
 	assert_eq(found, CreatureModel.TINTS.size())
 
 
+func test_each_creature_is_mostly_its_data_colour() -> void:
+	# What the shader draws, face by face (CreatureModel.TINTS on the creature row, the palette
+	# elsewhere), weighted by area: the colour covering the most of each creature is its data colour
+	# exactly, and most of it is shades of that colour, so the data wins (rule 3). The light then
+	# keeps it (tests/test_lighting.gd; the shader has no specular to wash it out).
+	var palette := CreatureModel.PALETTE.get_image()
+	var cells := float(CreatureModel.PALETTE_CELLS)
+	var c := CreatureCatalog.shared()
+	for id: String in CREATURES.values():
+		var want := c.colour_of(id)
+		var model := CreatureModel.make(c.shape_of(id), want, 1.0)
+		add_child_autofree(model)
+		var arrays := model.drawn().mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var area_of: Dictionary[String, float] = {}
+		var total := 0.0
+		var tinted := 0.0
+		for t in range(0, index.size(), 3):
+			var a := verts[index[t]]
+			var area := (verts[index[t + 1]] - a).cross(verts[index[t + 2]] - a).length() / 2.0
+			var uv := (uvs[index[t]] + uvs[index[t + 1]] + uvs[index[t + 2]]) / 3.0
+			var cell := Vector2i(floori(uv.x * cells), floori(uv.y * cells))
+			var colour: Color
+			if cell.y == CreatureModel.TINT_ROW:
+				var tint := CreatureModel.TINTS[cell.x]
+				colour = (want * tint.x).lerp(Color.WHITE, tint.y)
+				tinted += area
+			else:
+				colour = palette.get_pixelv(Vector2i((Vector2(cell) + Vector2(0.5, 0.5)) * float(palette.get_width()) / cells))
+			var key := colour.to_html(false)
+			area_of[key] = area_of.get(key, 0.0) + area
+			total += area
+		var most := ""
+		for key in area_of:
+			if most == "" or area_of[key] > area_of[most]:
+				most = key
+		gut.p("%s: %.0f%% its data colour #%s, %.0f%% shades of it" % [id, 100.0 * area_of.get(want.to_html(false), 0.0) / total, want.to_html(false), 100.0 * tinted / total])
+		assert_eq(most, want.to_html(false), "%s is mostly its data colour" % id)
+		assert_gt(tinted / total, 0.8, "%s is drawn in shades of its data colour" % id)
+
+
 func test_one_material_per_colour() -> void:
 	var a := CreatureModel.material_for(Color.RED)
 	assert_eq(CreatureModel.material_for(Color.RED), a, "shared")

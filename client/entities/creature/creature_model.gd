@@ -55,7 +55,7 @@ const MODELS: Dictionary[String, Dictionary] = {
 		"label": 1.5, "bar": 1.33, "click": Vector3(0.7, 1.2, 1.9), "moves": {},
 	},
 	"protoceratops": {
-		"walk": 0.586, "run": 0.883, "run_from": 2.25, "feet": ["toe_r", "toe_l", "front_toe_r", "front_toe_l"],
+		"walk": 0.499, "run": 0.756, "run_from": 2.25, "feet": ["toe_r", "toe_l", "front_toe_r", "front_toe_l"],
 		"label": 1.3, "bar": 1.14, "click": Vector3(0.8, 1.0, 1.6), "moves": {},
 	},
 	"raptor_matriarch": {

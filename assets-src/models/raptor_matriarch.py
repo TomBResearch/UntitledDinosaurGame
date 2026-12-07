@@ -20,8 +20,9 @@ from udg_creature import STAND, arms, pose, tail  # noqa: E402
 
 SCRIPT = Path(__file__).resolve()
 
-SPEC = cr.RaptorSpec(girth=1.38, head=1.5, sides=12, limb_sides=8, crest_cell="creature_dark", mane=True,
-                     scars=True, teeth=5, stripes=0.11, brow_cell="creature_stripe")
+SPEC = cr.RaptorSpec(girth=1.45, head=1.7, sides=12, limb_sides=8, crest_cell="creature_dark", mane=True,
+                     scars=True, teeth=5, stripes=0.1, brow_cell="creature_stripe", chest=1.35, neck=1.45,
+                     jaw=1.5, stripe_cell="creature_dark", mane_size=1.3)
 
 # Her moves land (the pounce's landing, the sweep's strike) this far in; CreatureView plays the part
 # before it at whatever pace brings it to the ground shape's land tick.

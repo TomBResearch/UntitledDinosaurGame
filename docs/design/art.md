@@ -66,8 +66,8 @@ Under the daylight, skin tones and hair colours come out at 0.83–1.04 times th
 | Body types | Width and height from `appearance.json` (Lean 0.85 × 1.04, Broad 1.2 × 0.97). Width is built into each body's mesh; height stretches the whole model in the client. |
 | His hand | His grip is at 0.56 m when standing. |
 | Small raptor | About 0.62 m at the hip, 1.1 m to the top of its head and 2.1 m from snout to tail: up to the caveman's chest, as on its concept sheet. |
-| Protoceratops | About 0.85 m to the top of its frill and 1.9 m long: sheep-sized, low and wide. |
-| Raptor matriarch | The small raptor's skeleton at her data scale (1.8): about 1.1 m at the hip, 2 m to the top of her head and 3.8 m long, so she looks down on the caveman. Heavier-bodied, bigger-headed, with a feather mane and scars. |
+| Protoceratops | About 0.95 m to the top of its frill, 0.75 m at the hips and 1.8 m long: sheep-sized, a deep barrel body on short thick legs, with a big head and a broad frill. |
+| Raptor matriarch | The small raptor's skeleton at her data scale (1.8): about 1.1 m at the hip, 2 m to the top of her head and 3.8 m long, so she looks down on the caveman. Much heavier than a small raptor: a deep chest, a thick neck, a big head with a heavy jaw, a mane of quills, dark stripes and scars. |
 | Trees | 4–8 m. |
 | Resource nodes and stations | Waist to head height, so the caveman reads as working on them. |
 
@@ -80,8 +80,8 @@ These are the per-model budgets. The whole-scene ones (draw calls, triangles and
 | Model | Triangles | Draws | Notes |
 |---|---|---|---|
 | The caveman, with all he wears | **3,000** | 1, plus 1 for his shadow | Body 1,554; hair up to 312; beard up to 178; gear 116–244 a piece. With the heaviest hair, beard, tunic, leggings, cape and necklace together, about 2,760, leaving about 240 for held weapons. A GUT test checks every combination. |
-| Small creature | 2,000 | 1, plus 1 for its shadow | The small raptor 932, the Protoceratops 1,068. A GUT test checks each. |
-| Large creature or boss | 8,000 | 1, plus 1 for its shadow | The Raptor matriarch 1,360. Low-poly like the rest, so she's well under. |
+| Small creature | 2,000 | 1, plus 1 for its shadow | The small raptor 932, the Protoceratops 1,396. A GUT test checks each. |
+| Large creature or boss | 8,000 | 1, plus 1 for its shadow | The Raptor matriarch 1,440. Low-poly like the rest, so she's well under. |
 | Held weapon or tool | 100–300 | Merged into the caveman | |
 | Prop or resource node | 50–800 | 1 | |
 | Tree | 300–1,200 | 1 | |
@@ -166,22 +166,22 @@ Walk and run land a foot at their start and halfway through, which is where the 
 
 ## The dinosaurs
 
-Each creature is a model named by its data's `model.shape`, which is its creature id: `small_raptor.py`, `protoceratops.py` and `raptor_matriarch.py` build `client/assets/models/<id>.glb`. Each is one skinned mesh (`body`) on one skeleton, so it's one draw. The raptors share their skeleton, meshes and animations (`lib/udg_creature.py`); the matriarch is the same raptor built heavier (`RaptorSpec`): a thicker body, a bigger head, more teeth, a layered feather mane down her head, neck and back, and pale scars on her thighs and snout.
+Each creature is a model named by its data's `model.shape`, which is its creature id: `small_raptor.py`, `protoceratops.py` and `raptor_matriarch.py` build `client/assets/models/<id>.glb`. Each is one skinned mesh (`body`) on one skeleton, so it's one draw. The raptors share their skeleton, meshes and animations (`lib/udg_creature.py`); the matriarch is the same raptor built heavier (`RaptorSpec`: girth, chest depth, neck, head and jaw size): a deep chest with a pale throat, a thick neck, a big head with a heavy jaw and more teeth, a ruff of broad quills (dark ones between ones in her own colour) from her head down her neck to her shoulders with a tuft on each cheek, dark stripes, and pale claw-slash scars on her thighs and snout.
 
 **Colour comes from data** (rule 3). A creature's body faces sit in the palette's creature row, and its shader colours them from `model.colour` in its data, so a new colour is a data change with no rebuild. Each square is the colour times a scale, then mixed towards white:
 
 | Square | Used for | Scale | Lighten |
 |---|---|---|---|
 | creature | the body | 1 | 0 |
-| creature_shade | inner legs, toes, under the frill | 0.8 | 0 |
-| creature_stripe | the raptors' back stripes, the matriarch's brow | 0.62 | 0 |
-| creature_dark | the matriarch's mane and crest, feather tips, the frill's rim, nostrils | 0.45 | 0 |
+| creature_shade | inner legs, toes, the back of the frill, the mane's quill tips | 0.8 | 0 |
+| creature_stripe | the small raptor's back stripes, the matriarch's brow | 0.62 | 0 |
+| creature_dark | the matriarch's stripes, mane and crest, feather tips, the frill's rim, nostrils | 0.45 | 0 |
 | creature_belly | the belly, throat and lower jaw | 1 | 0.55 |
 | creature_light | the matriarch's scars | 1 | 0.28 |
 
 The eyes, claws and the small raptor's crest are fixed colours in row 7. Data's `model.scale` sizes the whole model.
 
-**Proportions** follow the concept sheets: the small raptor is lean and long-tailed with a big head, big yellow eyes, a feathered crest and forearms, and a raised sickle claw on each foot; the Protoceratops is a low, wide quadruped with a big tilted frill, cheek horns and a hooked beak.
+**Proportions** follow the concept sheets: the small raptor is lean and long-tailed with a big head, big yellow eyes, a feathered crest and forearms, and a raised sickle claw on each foot; the Protoceratops is a stocky quadruped, a deep barrel on short thick legs with round blunt-toed feet, with a big head, cheek horns, a hooked beak and a broad frill that leans back over its neck and cups round it, so it reads as a shield from the side as well as the front.
 
 **Animations** (every creature has the first six; the matriarch also has her three moves):
 
@@ -204,7 +204,7 @@ The matriarch's animations are the small raptor's, played at her size. Her pounc
 | Model | Walk stride | Run stride |
 |---|---|---|
 | Small raptor | 1.15 m | 1.32 m |
-| Protoceratops | 0.59 m (back feet) | 0.88 m |
+| Protoceratops | 0.50 m (back feet) | 0.76 m |
 | Raptor matriarch | 2.07 m (1.15 at her scale of 1.8) | 2.38 m |
 
 GUT tests check each model's animations, budget, feet on the ground and strides.
