@@ -255,6 +255,7 @@ For trying features before what drives them exists, `cmd/world -dev-commands` le
 |---|---|
 | `::xp <skill id or all> <amount>` | Grants XP, for example `::xp lumberjacking 500` |
 | `::hp <amount>` | Sets your HP (1 to your maximum), for example `::hp 5` to try dying |
+| `::item <item id> [qty]` | Puts items in your inventory (1 by default; one space each for items that don't stack, as far as they fit), through the item ledger as dev items, for example `::item hide_cap` or `::item flint_shot 100` to try gear you can't make yet |
 | `::lucky` | The next creature whose loot is yours drops its rarest drop ([Drop tables](#drop-tables)), to see a rare drop without 100 kills |
 | `::npc <npc id>` | Puts an NPC of that `data/npcs/` type 1.5 m north of you, facing you, until the world restarts (at most 16 a region), for example `::npc grug` to talk to Grug without walking to his cave ([NPCs and dialogue](#npcs-and-dialogue)) |
 | `::quest start <id>` | Starts a quest, if you meet its requirements (dev players never have Premium) |

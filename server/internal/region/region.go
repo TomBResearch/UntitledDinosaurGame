@@ -213,6 +213,9 @@ type Config struct {
 	// seen only by its owner, before it disappears.
 	GroundTicks uint32
 
+	// Items is the item catalog (data/items.json). Only the "::item" dev command uses it; items
+	// themselves come with the players who carry them.
+	Items *item.Catalog
 	// Skills is the skill list and XP curve (data/skills.json, data/progression.json). Required.
 	Skills *skills.Catalog
 	// Nodes is the resource node types (data/nodes/). Required if the region file has resource nodes.
@@ -323,6 +326,7 @@ func ConfigFor(c *content.Content) Config {
 	cfg.Hunting = c.Hunting
 	cfg.Dialogue = c.Dialogue
 	cfg.Quests = c.Quests
+	cfg.Items = c.Items
 	return cfg
 }
 
