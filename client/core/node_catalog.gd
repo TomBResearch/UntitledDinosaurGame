@@ -55,6 +55,13 @@ static func from_dicts(files: Array[Dictionary]) -> NodeCatalog:
 	return c
 
 
+## Every node id, sorted.
+func ids() -> PackedStringArray:
+	var out := PackedStringArray(_nodes.keys())
+	out.sort()
+	return out
+
+
 func has(id: String) -> bool:
 	return _nodes.has(id)
 

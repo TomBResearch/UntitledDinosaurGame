@@ -1,91 +1,38 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://regions/markers/camp_fire.gd" id="1_40cc1"]
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qefd4"]
-albedo_color = Color(0.49019608, 0.46666667, 0.43137255, 1)
-roughness = 0.95
-
-[sub_resource type="TorusMesh" id="TorusMesh_lk2jj"]
-inner_radius = 0.38
-outer_radius = 0.62
-rings = 10
-ring_segments = 6
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iwje0"]
-albedo_color = Color(0.36862746, 0.25490198, 0.15686275, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_7415k"]
-top_radius = 0.06
-bottom_radius = 0.07
-height = 0.75
-radial_segments = 8
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_hl4d5"]
-top_radius = 0.06
-bottom_radius = 0.07
-height = 0.75
-radial_segments = 8
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_vii6s"]
-top_radius = 0.06
-bottom_radius = 0.07
-height = 0.75
-radial_segments = 8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q7482"]
-shading_mode = 0
-albedo_color = Color(1, 0.6039216, 0.18039216, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_gae25"]
-top_radius = 0.0
-bottom_radius = 0.24
-height = 0.7
-radial_segments = 8
-
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_1vr40"]
+[ext_resource type="Script" path="res://regions/markers/camp_fire.gd" id="1_station"]
+[ext_resource type="Script" path="res://regions/props/prop_model.gd" id="2_prop"]
+[ext_resource type="Material" path="res://assets/models/palette_glow.tres" id="3_glow"]
+[sub_resource type="CylinderShape3D" id="Shape_click"]
 height = 1.2
 radius = 0.7
 
-[node name="CampFire" type="Marker3D" unique_id=799108961]
-script = ExtResource("1_40cc1")
+[node name="CampFire" type="Marker3D"]
+script = ExtResource("1_station")
 station_id = "camp_fire"
 
-[node name="Stones" type="MeshInstance3D" parent="." unique_id=1669497328]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
-material_override = SubResource("StandardMaterial3D_qefd4")
-mesh = SubResource("TorusMesh_lk2jj")
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("2_prop")
+model = "stations"
+mesh_name = "camp_fire"
 
-[node name="Log1" type="MeshInstance3D" parent="." unique_id=785547111]
-transform = Transform3D(1, 0, 0, 0, 0.42261824, -0.9063078, 0, 0.9063078, 0.42261824, 0, 0.22, 0)
-material_override = SubResource("StandardMaterial3D_iwje0")
-mesh = SubResource("CylinderMesh_7415k")
+[node name="Flame" type="Node3D" parent="."]
+script = ExtResource("2_prop")
+model = "stations"
+mesh_name = "camp_fire__flame"
+cast_shadow = false
+material = ExtResource("3_glow")
 
-[node name="Log2" type="MeshInstance3D" parent="." unique_id=1413495600]
-transform = Transform3D(-0.50000006, 0.7848856, 0.36599812, 0, 0.42261824, -0.9063078, -0.8660254, -0.45315397, -0.21130915, 0, 0.22, 0)
-material_override = SubResource("StandardMaterial3D_iwje0")
-mesh = SubResource("CylinderMesh_hl4d5")
-
-[node name="Log3" type="MeshInstance3D" parent="." unique_id=896240866]
-transform = Transform3D(-0.4999999, -0.78488564, -0.36599815, 0, 0.42261824, -0.9063078, 0.86602545, -0.45315382, -0.21130908, 0, 0.22, 0)
-material_override = SubResource("StandardMaterial3D_iwje0")
-mesh = SubResource("CylinderMesh_vii6s")
-
-[node name="Flame" type="MeshInstance3D" parent="." unique_id=2091085314]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
-material_override = SubResource("StandardMaterial3D_q7482")
-mesh = SubResource("CylinderMesh_gae25")
-
-[node name="Light" type="OmniLight3D" parent="." unique_id=734960629]
+[node name="Light" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 light_color = Color(1, 0.68235296, 0.36078432, 1)
 light_energy = 1.6
 omni_range = 6.0
 
-[node name="Click" type="StaticBody3D" parent="." unique_id=437377715]
+[node name="Click" type="StaticBody3D" parent="."]
 collision_layer = 2
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Click" unique_id=1066412219]
+[node name="Shape" type="CollisionShape3D" parent="Click"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
-shape = SubResource("CylinderShape3D_1vr40")
+shape = SubResource("Shape_click")
