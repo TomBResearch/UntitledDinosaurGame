@@ -28,6 +28,8 @@ const DEMO_MIN_S := 2.5
 const DEMO_MAX_S := 5.0
 const DEMO_RADIUS_M := 9.0
 const SCREENSHOT_EVERY_S := 2.0
+## How often the perf launch option prints the debug line.
+const PERF_EVERY_S := 2.0
 ## A node menu entry: gather from it (what a left click does), or examine it.
 const NODE_GATHER := 0
 const NODE_EXAMINE := 1
@@ -97,6 +99,7 @@ var _region: Node = null
 var _click_tick: float = -INF
 var _demo_timer: float = 0.0
 var _shot_timer: float = 0.0
+var _perf_timer: float = 0.0
 var _run_time: float = 0.0
 var _overlay_action: Callable = Callable()
 ## Your XP in every skill, as the server sends it (shown in the skills panel).
@@ -1542,6 +1545,11 @@ func _process(delta: float) -> void:
 		return
 	if options.demo_walk:
 		_demo_walk(delta)
+	if options.print_perf:
+		_perf_timer -= delta
+		if _perf_timer <= 0.0:
+			_perf_timer = PERF_EVERY_S
+			print("perf: ", _debug.text)
 	if options.screenshot_path != "":
 		_shot_timer -= delta
 		if _shot_timer <= 0.0:
@@ -1574,8 +1582,10 @@ func _update_debug() -> void:
 		return
 	var me := _entities.self_view
 	var at := "(%.0f, %.0f, %.0f)" % [me.position.x, me.position.y, me.position.z] if me != null else "-"
-	_debug.text = "%d fps · tick %.1f · rtt %.0f ms · offset %+.1f ms · %d in view · %.1f KB in · at %s" % [
-		Engine.get_frames_per_second(), net.server_tick_now(), net.clock.best_rtt_ms(),
+	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var tris := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	_debug.text = "%d fps · %d draws · %.0fk tris · tick %.1f · rtt %.0f ms · offset %+.1f ms · %d in view · %.1f KB in · at %s" % [
+		Engine.get_frames_per_second(), draws, tris / 1000.0, net.server_tick_now(), net.clock.best_rtt_ms(),
 		net.clock.offset_ms() - net.clock.target_offset_ms(), _entities.count(), net.bytes_in / 1024.0, at]
 
 

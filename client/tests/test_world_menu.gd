@@ -270,7 +270,9 @@ func test_walk_here_goes_where_the_mouse_was_at_the_right_click() -> void:
 	# The view turns (and the mouse moves) before Walk here is picked.
 	var rig: OrbitCamera = g.get_node("CameraRig")
 	rig.orbit(Vector2(300.0, 0.0))
-	await wait_physics_frames(3)
+	# The rig places the camera in _process: wait for process frames, as a slow machine can run
+	# several physics steps in one frame.
+	await wait_process_frames(3)
 	var motion := InputEventMouseMotion.new()
 	motion.position = centre + Vector2(120.0, 80.0)
 	g._input(motion)

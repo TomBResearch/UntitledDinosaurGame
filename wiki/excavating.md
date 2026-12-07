@@ -1,7 +1,7 @@
 ---
 title: Excavating
 status: draft
-updated: 2026-12-03
+updated: 2026-12-07
 ---
 
 # Excavating
@@ -17,7 +17,7 @@ Mine rocks for stone, flint, granite, basalt and obsidian, the stuff of [weapons
 
 **Tip:** hold your pick (right-click it and choose **Equip**). Then **Deposit inventory** at the [bank](bank.md) banks what you gathered and leaves the pick in your hand, ready to go again.
 
-A rock gives a lump or a few before it's worked out. It's back again soon after. Right-click a rock and choose **Examine** to see what it is.
+A rock gives a lump or a few before it's worked out, leaving a scatter of chips. It's back again soon after. Right-click a rock and choose **Examine** to see what it is.
 
 If you can't mine something, the chat box says why: you might need a higher level or a pick.
 

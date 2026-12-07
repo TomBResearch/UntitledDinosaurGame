@@ -22,10 +22,16 @@ The palette is 16×16 squares of 8 px (128×128 px). It's drawn from `palette.js
 | 3 | The woods, from `materials.png` and `trees.png`: each wood's bark and cut end (fern with its moss, hardwood, pine, hornbeam, ginkgo, redwood), and dark wood for handles in shade. |
 | 4 | Items on the ground, from `props.png`: raw, cooked and burnt fish and their bellies, the raptor's eye, horsetail, ginkgo leaves, magnolia, Protoceratops hide, fossil rock, ammonite, and the three tonic pots. |
 | 5 | Gear extras: lit hide, the ring's pearl, shell ridges and charm stones. |
-| 6–14 | Free for later models (dinosaurs, props and the valley). |
+| 6–8 | Free for later models (dinosaurs). |
+| 9 | The valley's woods and leaves: bark (brown, dark, grey, olive, red), cut wood, palm trunks, broad leaves, ginkgo and fronds. |
+| 10 | Rock: plain and chalk, flint, granite, basalt, obsidian (with its edge and shine), the cliff's lit and shaded faces, and moss. |
+| 11 | Gathering spots: muddy and pool water, ripples, mud banks, dug earth, sandstone, fossil, horsetail, magnolia and twigs. |
+| 12 | The camps: flame, flame core and embers, clay, brew, tent hide, curtain, basket, ochre, bedding, rope and the cave's dark. |
+| 13 | The ground and scenery: two more grass greens, bush greens, white and yellow flowers, bank sand, pebbles, nest straw, and pine highlights. |
+| 14 | Free. |
 | 15 | **The tint row.** These squares aren't drawn from the texture. The caveman's shader colours them from the look's skin tone and hair colour (see below). |
 
-Unused squares are magenta, so a face with a missing colour stands out.
+Unused squares are magenta, so a face with a missing colour stands out. Each colour's `id` is used once: the build stops on a repeat, because a model would silently take the later one.
 
 **Skin and hair come from data, never from the art** (rule 3). The colours a player picks are in [`data/appearance.json`](../../data/appearance.json). The model only says which tint each face takes. Each tint mixes the skin tone towards the hair colour, scales it, then lightens it:
 
@@ -67,10 +73,12 @@ Under the daylight, skin tones and hair colours come out at 0.83–1.04 times th
 | His hand | His grip is at 0.56 m when standing. |
 | Small creature (raptor) | About 1 m tall at the hip and 2 m long. |
 | Large creature (matriarch) | About 2 m at the hip and 4–5 m long. |
-| Trees | 4–8 m. |
+| Trees | 4–8 m for the resource trees (the Redwood about 9 m), and up to 8 m for the background conifers. |
 | Resource nodes and stations | Waist to head height, so the caveman reads as working on them. |
 
 The ground is at 0. A model's origin is between its feet (or under its middle, for props).
+
+**Props face the other way.** A prop with a front (a tent's door, the Stash Cave's mouth, the claw stone's marks) faces **-Y in Blender, +Z in Godot**, as the greybox's Stash Cave did, so a prop placed unturned shows its front to the camera's usual side. A fishing spot's origin is at the water's surface; a piece of Grug's cave has its collider box's middle as its origin.
 
 ## Budgets
 
@@ -83,8 +91,10 @@ These are the per-model budgets. The whole-scene ones (draw calls, triangles and
 | Large creature or boss | 8,000 | 1 | |
 | Held weapon or tool | 55–200 | Merged into the caveman | |
 | Item on the ground | 30–160 | 1 each | Only your own drops are on the ground, so there are never many. |
-| Prop or resource node | 50–800 | 1 | |
-| Tree | 300–1,200 | 1 | |
+| Prop, station or resource node | 50–800 | 1 | Valley rocks 51–230, gathering spots 150–600, stations 160–480 |
+| Tree | up to 1,200 | 1 | The resource trees are 80 (Pine) to 455 (Ginkgo); stumps about 100 |
+| Landmark | 1,500 | 1 | A piece of Grug's cave, the Stash Cave (704), the lair's nest (974) |
+| Scattered scenery | up to 200 | Instanced: one draw per cell it's in | Grass 18, pebbles 40, conifer 60, flowers 73, fern 84, bush 102, boulders 112–180 |
 
 - **One material and one texture** per model: the palette. No other textures.
 - **Animations** are 30 fps, every frame keyed. Only the bones that move are keyed.
@@ -102,6 +112,9 @@ These are the per-model budgets. The whole-scene ones (draw calls, triangles and
 | Gear sockets | `socket_<name>`: bones that don't bend the mesh and only hold gear (see below); `socket_main_hand__<body type>` and `socket_off_hand__<body type>` for each body's grip |
 | Animations | Lower case: `idle`, `walk`, `run` (and their `_carry` versions), `attack_<style>`, `hit`, `die`, `cast`, and the gathering ones by what he does (`chop`, `mine`, `dig`, `fish`, `pick`, `make`) |
 | Palette colours | Lower case words, as in `palette.json`: `pelt`, `bone`, `rock_slate` |
+| A resource node's meshes | `<node id>` and `<node id>__depleted` (`fern_tree`, `fern_tree__depleted`), in `trees.glb`, `rocks.glb` or `gathering_spots.glb` |
+| A station's meshes | `<station id>` (`camp_fire`), and `<station id>__<part>` for a part drawn apart (`camp_fire__flame`, unlit) |
+| Landmark and scenery meshes | `<landmark>__<part>` (`grugs_cave__wall_west`) or a plain name (`tent`, `boulder_a`) |
 
 Ids match `data/` where there is one (item ids, appearance ids, creature ids).
 
@@ -196,6 +209,25 @@ Ammo isn't drawn.
 
 Walk and run land a foot at their start and halfway through, which is where the client plays footsteps. The arms swing against the legs and the hips twist with the stride.
 
+## The starting valley
+
+The greybox test region (`client/regions/test_greybox/`) is dressed as the starting valley with six models, each a script in `assets-src/models/`. Their shared shapes (blobs, prisms, cones, fronds, discs, mounds, the cave's rock boxes) are in `assets-src/models/valley/props.py`, which only these scripts read, so a change to it doesn't rebuild the caveman.
+
+| Model | Meshes |
+|---|---|
+| `trees.glb` | A tree for each wood tier, each with its stump: Fern tree (a tree fern), Hardwood (a broad oak-like tree), Pine, Hornbeam, Ginkgo (yellow fans) and Redwood (red bark, layered crown) |
+| `rocks.glb` | A rock for each rock tier, each with its mined-out look (a low scatter of chips): Rock (grey), Flint (chalk with black nodules), Granite (pink-grey), Basalt (dark columns) and Obsidian (black spikes) |
+| `gathering_spots.glb` | Muddy shallows and the Deep pool (rings of stones round coloured water, at the water's surface), the Bone pit and Fossil bed (dug earth with bones or sandstone), and the herb patches (Horsetail, Ginkgo sapling, Magnolia bush), each with its used-up look |
+| `stations.glb` | The camp fire (stones, logs, a spit) and its flame, the knapping stone, the brewing pot and the workbench |
+| `landmarks.glb` | The Stash Cave, Grug's cave (both walls, the roof, the dark back and his bed), the spawn camp's tent, drying rack and log seat, the lair's nest, bones, claw stone and standing stones, and two big cliff rocks |
+| `scenery.glb` | Scattered things: three boulders, a conifer, a cycad, a fern, a bush, grass, flowers, pebbles and reeds |
+
+**What decides the look:** the server says whether a node is used up (`node_state`); the client only swaps its mesh for the `__depleted` one (rule 2). A fishing spot keeps its ripple ring while there are fish.
+
+**The ground** is drawn from the region's heightmap in palette colours: sunlit grass in broad soft patches of two greens, darker grass on slopes, cliff rock on slopes too steep to walk, sandy banks by the water, bare earth on the cave floor and the camp, sandy paths, and the water's surface where the ground dips below it ([content-pipeline.md](../architecture/content-pipeline.md#the-test-region-test_greybox)).
+
+**Where scenery goes** (`dress_valley.gd`): never on paths, in water, on steep ground, in Grug's cave, or within a metre or two of a gathering spot, station, NPC or spawn. Trees, cycads and bushes also stay clear of the spawn camp, the Stash Cave, the lair and the creatures' spawns, so players see the creatures and can click them, and background conifers grow on the hills, the plateau and the map's edges, not out in the meadows where they'd hide a player. Reeds grow only at the water's edge. Nothing scattered has a collider.
+
 ## Concept sheets
 
 All 18 are in `assets-src/concept/`. They show shapes, proportions and mood. Colours come from the palette and data, not from the sheets.
@@ -210,7 +242,7 @@ All 18 are in `assets-src/concept/`. They show shapes, proportions and mood. Col
 | `small-raptor.png` | The small raptor | Dinosaurs |
 | `protoceratops.png` | The Protoceratops | Dinosaurs |
 | `raptor-matriarch.png` | The Raptor matriarch | Dinosaurs |
-| `trees.png` | A tree for each wood tier | The starting valley |
+| `trees.png` | A tree for each wood tier | The starting valley (`trees.glb`) |
 | `rocks.png` | A rock for each rock tier | The starting valley |
 | `gathering-spots.png` | Fishing spots, the bone pit, the fossil bed and the herb patches, full and used up | The starting valley |
 | `stations.png` | The camp fire, knapping stone, brewing pot and workbench | The starting valley |

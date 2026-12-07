@@ -25,6 +25,7 @@ Rows marked *(planned)* don't exist yet.
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
 | `core/player_items.gd`, `core/player_bank.gd` | `PlayerItems`: your inventory and equipment as the server last sent them. `PlayerBank`: your bank while it's open |
 | `core/node_catalog.gd` | `NodeCatalog`: every resource node from `data/nodes/` (names, examine text, the action and tool words, the greybox look) |
+| `core/model_library.gd` | `ModelLibrary`: the built models' meshes by name, each `.glb` loaded once and its meshes shared |
 | `core/recipe_catalog.gd` | `RecipeCatalog`: the stations from `data/stations.json` and the recipes from `data/recipes/` (names, actions, levels, outputs) |
 | `core/ability_catalog.gd` | `AbilityCatalog`: the abilities' names and descriptions from `data/abilities.json` (what's on each key and every number are the server's) |
 | `core/quest_catalog.gd`, `core/player_quests.gd` | `QuestCatalog`: every quest's name, journal text, requirements and rewards from the generated `quests.json` (no triggers). `PlayerQuests`: your quests' stages and progress and your quest points, as the server sent them, and the journal written so far ([Quests](#quests)) |
@@ -35,7 +36,7 @@ Rows marked *(planned)* don't exist yet.
 | `spikes/streaming/` | The M0 streaming spike: region generator, chunk streamer, bench and web measuring tools ([README](../../client/spikes/streaming/README.md)). Not shipped. |
 | `entities/player/` | The player view (`PlayerView`: name label, speech bubble, and which animation plays) and the caveman (`CavemanModel`, `caveman.tscn`, `caveman.gdshader`), drawn from a look and what he wears ([The caveman](#the-caveman)) |
 | `entities/creature/` | `CreatureView`: a greybox raptor or protoceratops from its data, with its name and level, an HP bar, an attack lunge, a fall when it dies, and a click shape |
-| `entities/node/` | `ResourceNodeView`: a tree, rock or dig site drawn as greybox shapes from its data, with a used-up look and a click shape |
+| `entities/node/` | `ResourceNodeView`: a resource node drawn as its model, swapped for its used-up model when the server says so, with a click shape ([Gathering](#gathering)) |
 | `ui/` | `ui/chat/`: the `ChatBox`, `ChatLog` and `SpeechBubble`. `ui/inventory/`, `ui/equipment/`, `ui/skills/`, `ui/combat/`, `ui/quests/` and `ui/bank/`: the `InventoryPanel`, `EquipmentPanel`, `SkillsPanel`, `CombatPanel`, `QuestPanel` and `BankPanel` scenes (the item panels on `ui/items/`: `ItemPanel`, their menus, and `ItemSlotView`, one slot), and `XPDrops`. `ui/quests/quest_complete.gd`: the `QuestCompleteBox`. `ui/make/`: the `MakeDialog` (make-X). `ui/abilities/`: the `AbilityBar`. `ui/settings/`: the `SettingsPanel` (volume and mute). `ui/context_menu/`: `ContextMenu` (every right-click menu) and `WorldMenu` (the world's). `ui/caveman_preview/`: the turning 3D caveman on the character screens. `ui/theme/screens.tres`: the menu screens' theme. *(planned)* dialogue |
 | `autoload/sound.gd`, `audio/` | The `Sound` autoload (all its code is `UiSound`): the player's sound settings and the click on every button and menu. `audio/`: `SoundMap` (which sound plays for what), `SoundPlayer` (sounds in the world and the ambient loop), `SoundSettings` and `SettingsStore` (settings kept in the browser or a user file) ([Sound](#sound)) |
 | `assets/models/` | **Generated** models (`.glb`) and the shared palette (`palette.png`, and `palette.tres`, a material for props), built from `assets-src/models/` by `tools/build-models.py` ([content-pipeline.md](content-pipeline.md#models)). Committed and checked. |
@@ -43,6 +44,7 @@ Rows marked *(planned)* don't exist yet.
 | `autoload/session.gd` | The `Session` autoload: the account platform session ([below](#platform-session)) and `Session.api`, the game API with its token. All its code is `SessionKeeper` (`core/session_keeper.gd`). |
 | `net/platform/` | `PlatformSession` (token, profile, one refresh at a time), `PlatformReply`, and the transports: `WebPlatformTransport` (a `JavaScriptBridge` fetch) and the `PlatformTransport` base |
 | `regions/<region>/` | Authoring scenes: terrain chunks, props, navmesh, marker nodes ([content-pipeline.md](content-pipeline.md)) |
+| `regions/props/` | `PropModel` (one model mesh placed in a scene), `Scatter` and `ScatterLayer` (repeated scenery drawn with instancing), used by the regions and the station scenes ([content-pipeline.md](content-pipeline.md#the-test-region-test_greybox)) |
 | `tools/export_region.gd` | Editor script that exports region data for the server |
 | `data/` | **Generated** from `data/` by `dataval -emit-client` (ignored by git). `content_hash.txt` goes in `hello`. |
 | `tests/` | GUT unit tests (path playback, clock, error blend, frame dispatch, proto round-trips, launch options, chat, platform session, the game API, appearance, the character and world screens, the game screen's kicks, skills, items, the bank and ground items, quests). `tests/helpers/` has a fake game API transport. |
@@ -195,13 +197,13 @@ The rules are the server's ([world-server.md](world-server.md#items)); the clien
 
 The rules are the server's ([world-server.md](world-server.md#gathering)); the client draws nodes and sends `gather`.
 
-- **Nodes** arrive as `entity_enter` with kind `resource_node` and the node id as `type_id`. The `EntityManager` keeps a `ResourceNodeView` for each, built from `NodeCatalog`: a tree (trunk and canopy), a rock or a dig site in the data's colours. `node_state` switches the used-up look (a stump, a flattened rock, a dug-out pit, in the used-up colour).
+- **Nodes** arrive as `entity_enter` with kind `resource_node` and the node id as `type_id`. The `EntityManager` keeps a `ResourceNodeView` for each: the node's model, the mesh named after its id in `trees.glb`, `rocks.glb` or `gathering_spots.glb` ([art.md](../design/art.md#the-starting-valley)). `node_state` swaps it for the `<id>__depleted` mesh (a stump, a mined-out scatter of chips, a dug-out pit, a picked patch). Trees and rocks cast shadows; flat spots don't. A node with no model (a new one before its art) falls back to greybox shapes in the data's colours.
 - **Clicks:** each node has a `StaticBody3D` click shape on physics layer 2 with its entity id. A left click that hits one sends `gather` (the action, "Chop"), turns you to face it and clears the click marker; a right click lists "Chop Fern tree" and "Examine Fern tree" in [the world menu](#the-world-menu). Examine shows the node's text in the chat box without asking the server. The camera's collision ray and the demo walk only look at layer 1, so nodes don't pull the camera in.
 - **Animation:** between `gather_started` and `gather_stopped`, a player faces the node and plays the skill's gathering animation (chop, mine, dig, fish or pick, or `make` for anything else), one 0.9 s loop per swing, with the tool landing halfway ([The caveman](#the-caveman)). The tool in his hand is the one the server gathers with (`gather_started.tool_id`, owner 2026-12-07): it takes the main hand's place until `gather_stopped`, then his equipped weapon or tool is back (`PlayerView.held_while`). A new `gather_started` with another tool swaps it without restarting the swing. A newcomer gets `gather_started` straight after a gathering player's `entity_enter`.
 - **Messages:** `gather_message` is worded in the chat box with the node's action and tool from the data (`ChatLog.gather_text`): "Your inventory is full.", "You need an axe to chop that.", "You need level 15 Lumberjacking to chop that.", "You need level 30 Lumberjacking to use your obsidian axe.", "You need a better pick to mine that.", "You can't reach that." in red, and "There's nothing left to chop here." in plain colour.
-- **Fishing spots** are drawn as a patch of coloured water with a ripple ring spreading from it; used up, the ring stops (the fish moved off).
+- **Fishing spots** are drawn as their model with a ripple ring spreading from it; used up, the ring stops (the fish moved off).
 - **Web export:** `data/nodes/*.json` and `data/recipes/*.json` are in each preset's include filter.
-- **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu.
+- **Tests** (`tests/test_gathering.gd`): the catalog, node views (position, click layer, used-up looks), the entity manager following nodes, `node_state` and gathering, the swing, every message's text, dispatch of the new messages, and the game screen sending `gather`, examining and opening the menu. `tests/test_valley.gd`: every node in `data/nodes/` has a model and a used-up model and swaps between them, every valley mesh keeps to its budget and the palette, the stations show their models, and the dressed region (ground, props, cave cutaway, scatter and its budget, nothing cosmetic that collides).
 
 ### Combat
 
@@ -407,9 +409,10 @@ Every player, Grug and Krag, and the character screens' preview are a `CavemanMo
   - `lag=150` adds 150 ms of round-trip latency (75 ms each way).
   - `shot=<path>` saves the window to a PNG every 2 s (desktop).
   - `quit=<seconds>` quits after that long.
+  - `perf` prints the HUD's top line to the console (the browser's, on the web) every 2 s, for measuring a web build from outside it.
   - `role=moderator` (or `normal`, `premium`, `admin`, `owner`) makes the dev ticket `dev:<name>#moderator`, to try the [staff tools](#staff-tools). Only a world with dev roles on honours it ([world-server.md](world-server.md#staff-actions)); elsewhere you're a normal player.
   - `look=broad,tone_5,topknot,black,long` (body type, skin tone, hair style, hair colour and beard ids from `data/appearance.json`) makes the dev ticket `dev:<name>/broad,tone_5,topknot,black,long`, so everyone sees you with that look. It's for trying [the caveman](#the-caveman)'s options in the world. Any world with dev tickets honours it.
-- The HUD's top line shows fps, the estimated tick, the best round trip, how far the clock is still slewing, entities in view, KB received and where your character is drawn (metres).
+- The HUD's top line shows fps, draw calls and triangles in the last frame, the estimated tick, the best round trip, how far the clock is still slewing, entities in view, KB received and where your character is drawn (metres).
 
 ### Web export
 
@@ -444,6 +447,26 @@ Decided by the M0 streaming spike: [ADR 0013](../decisions/0013-region-streaming
 | Sound | at most 12 world sounds and 4 flat ones at once; every sound together about 113 KB in the download |
 
 Mobile browsers are an [open question](../open-questions.md).
+
+**The starting valley, measured** (M7, 2026-12-07): a web release build in Chromium on the owner's Mac, 1024 × 768, against a local world server, from the HUD (`perf`). Before is the undressed greybox, measured the same way at the start of the task.
+
+| Where | Draws | Triangles |
+|---|---|---|
+| The spawn, default camera: before (greybox) | about 620 | about 339k |
+| The spawn: after | 520 | 127k |
+| By the Stash Cave and the grove (the busiest view) | 575–590 | 127–130k |
+| The spawn camp's stations | 340–400 | 120–126k |
+| The quarry, the river | 340–360 | 111–120k |
+| Grug's cave, inside | 306–346 | 92–118k |
+| The ramp, the lair | 180–270 | 72–87k |
+
+Frame rate: the HUD showed 140–144 fps everywhere while the game was on screen, which is the display's 144 Hz cap, so the Mac has room to spare; at the lair, `requestAnimationFrame` in the page measured 143.5 fps with the worst frame 14 ms. These numbers are from a fast Mac, not the budget's 2020 integrated GPU. A page in the background drops to 1–3 fps, so the numbers only mean anything with the game on screen.
+
+So dressing the valley brought triangles well under budget and draw calls down by about a sixth, but the spawn and the Stash Cave are still over 400 draws. Left for the M7 Performance pass:
+- **Shadows** are most of the draws: the Compatibility renderer draws the shadowed sun in its own pass, and each shadow-casting mesh again for every one of the 4 cascades it falls in. Fewer cascades (2), a shorter shadow distance, or no shadows from resource nodes and small props would cut the most.
+- **Resource nodes** are each their own `MeshInstance3D` (about 40 in the valley, most casting shadows). Instancing them per kind is possible but the client swaps meshes when one is used up.
+- **Name labels** (`Label3D`) are a draw each.
+- **Ground cover** draws per 32 m square within 40 m: about 5–9 draws for each of grass, flowers, pebbles, reeds and ferns near the camera.
 
 ## Web export settings
 

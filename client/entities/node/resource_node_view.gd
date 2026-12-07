@@ -1,13 +1,22 @@
 class_name ResourceNodeView
 extends Node3D
-## A tree, rock, dig site, fishing spot or herb patch as the client draws it: a greybox shape and
-## colour from data/nodes/, with a used-up look (a stump, a flattened rock, a dug-out pit, still water,
-## a picked-clean stub) while
-## the server says it's depleted. It has a click shape on its own physics layer, so clicks can find it and the camera
+## A tree, rock, dig site, fishing spot or herb patch as the client draws it: its model (ModelLibrary:
+## the mesh named by its node id in trees.glb, rocks.glb or gathering_spots.glb), swapped for its
+## used-up look (<id>__depleted: a stump, a mined-out rock, a dug-out pit, water with no fish, a
+## picked-clean stub) while the server says it's depleted. A node with no model yet falls back to a
+## greybox shape in its data colour (data/nodes/ "model"). It has a click shape on its own physics layer, so clicks can find it and the camera
 ## ignores it. It never moves: nodes stand where the region's markers put them.
 
 ## The physics layer of node click shapes (layer 2). The ground and props are on layer 1.
 const CLICK_LAYER := 2
+## The model files nodes are looked up in (res://assets/models/<file>.glb).
+const MODEL_FILES: Array[String] = ["trees", "rocks", "gathering_spots"]
+## Shapes too small or flat to be worth a shadow (each shadow is a draw call per cascade).
+const NO_SHADOW_SHAPES: Array[String] = ["fishing_spot", "dig_site", "herb_patch"]
+## A modelled node's click shape: a cylinder this fraction of its widest side, within these limits.
+const CLICK_RADIUS_OF_WIDTH := 0.4
+const CLICK_RADIUS_MIN_M := 0.6
+const CLICK_RADIUS_MAX_M := 1.5
 ## Greybox sizes, in metres (cosmetic).
 const TRUNK_RADIUS_M := 0.28
 const TRUNK_HEIGHT_M := 3.2
@@ -38,6 +47,9 @@ var _top: MeshInstance3D = null
 var _material := StandardMaterial3D.new()
 var _top_material := StandardMaterial3D.new()
 var _ripple: float = 0.0
+## The model's meshes, full and used up (null for a greybox node).
+var _full_mesh: Mesh = null
+var _used_mesh: Mesh = null
 
 
 ## Sets the node up from its entity_enter.
@@ -48,13 +60,39 @@ func setup(enter: Proto.EntityEnter, catalog: NodeCatalog) -> void:
 	name = "Node%d" % enter.entity
 	position = Vector3(enter.position) / 100.0
 	_shape = catalog.shape_of(node_id)
-	_build()
+	_full_mesh = model_mesh(node_id, false)
+	_used_mesh = model_mesh(node_id, true)
+	if _full_mesh != null and _used_mesh != null:
+		_build_model()
+	else:
+		_full_mesh = null
+		_build()
 	set_depleted(false)
+
+
+## A node's model mesh, or its used-up one; null if it has none.
+static func model_mesh(id: String, used_up: bool) -> Mesh:
+	var mesh_name := id + "__depleted" if used_up else id
+	for file in MODEL_FILES:
+		var m := ModelLibrary.mesh(file, mesh_name)
+		if m != null:
+			return m
+	return null
+
+
+## Whether it's drawn with a model rather than a greybox shape.
+func has_model() -> bool:
+	return _full_mesh != null
 
 
 ## Shows it used up, or back.
 func set_depleted(on: bool) -> void:
 	depleted = on
+	if _full_mesh != null:
+		_body.mesh = _used_mesh if on else _full_mesh
+		if _top != null:
+			_top.visible = not on
+		return
 	# A tree's trunk is always wood (its used-up colour) and its canopy the node's colour; anything
 	# else is the one colour or the other.
 	_material.albedo_color = _catalog.colour_of(node_id, on or _shape == "tree")
@@ -80,6 +118,51 @@ func set_depleted(on: bool) -> void:
 			var h := PIT_DEPLETED_HEIGHT_M if on else PIT_HEIGHT_M
 			mound.height = h + SINK_M
 			_body.position.y = h / 2.0 - SINK_M / 2.0
+
+
+## The node's model, its click shape sized to it, and (for a fishing spot) the spreading ripple.
+func _build_model() -> void:
+	_body = MeshInstance3D.new()
+	_body.name = "Body"
+	_body.mesh = _full_mesh
+	if _shape in NO_SHADOW_SHAPES:
+		_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_body)
+	var size := _full_mesh.get_aabb().size
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = clampf(maxf(size.x, size.z) * CLICK_RADIUS_OF_WIDTH, CLICK_RADIUS_MIN_M, CLICK_RADIUS_MAX_M)
+	cylinder.height = maxf(size.y, 1.0)
+	var shape := CollisionShape3D.new()
+	shape.shape = cylinder
+	shape.position.y = cylinder.height / 2.0
+	var click := StaticBody3D.new()
+	click.name = "Click"
+	click.collision_layer = 1 << (CLICK_LAYER - 1)
+	click.collision_mask = 0
+	click.set_meta("entity_id", entity_id)
+	click.add_child(shape)
+	add_child(click)
+	if _shape == "fishing_spot":
+		_top = _ripple_ring()
+		add_child(_top)
+
+
+func _ripple_ring() -> MeshInstance3D:
+	var ripple := MeshInstance3D.new()
+	ripple.name = "Ripple"
+	var ring := TorusMesh.new()
+	ring.inner_radius = SPOT_RADIUS_M * 0.85
+	ring.outer_radius = SPOT_RADIUS_M
+	ring.rings = 16
+	ring.ring_segments = 4
+	ripple.mesh = ring
+	ripple.position.y = 0.06
+	ripple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_top_material.albedo_color = Color(1, 1, 1, 0.6)
+	_top_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_top_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ripple.material_override = _top_material
+	return ripple
 
 
 func _build() -> void:
@@ -135,18 +218,7 @@ func _build() -> void:
 			patch.height = 0.04
 			_body.mesh = patch
 			_body.position.y = 0.03
-			_top = MeshInstance3D.new()
-			_top.name = "Ripple"
-			var ring := TorusMesh.new()
-			ring.inner_radius = SPOT_RADIUS_M * 0.85
-			ring.outer_radius = SPOT_RADIUS_M
-			ring.rings = 16
-			ring.ring_segments = 4
-			_top.mesh = ring
-			_top.position.y = 0.06
-			_top_material.albedo_color = Color(1, 1, 1, 0.6)
-			_top_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			_top.material_override = _top_material
+			_top = _ripple_ring()
 			add_child(_top)
 			cylinder.radius = SPOT_RADIUS_M * 1.2
 			cylinder.height = 1.0
