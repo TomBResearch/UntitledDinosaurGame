@@ -33,8 +33,24 @@ Unused squares are magenta, so a face with a missing colour stands out.
 | hair_shade | the hair's under-layers | 1 | 0.72 | 0 |
 | stubble | stubble (hair showing skin through it) | 0.45 | 0.92 | 0 |
 | hair_light | the hair's highlights | 1 | 1 | 0.18 |
+| skin_dark | the smile line | 0 | 0.45 | 0 |
 
 So a new skin tone or hair colour is a line in `appearance.json`, with no model rebuild.
+
+## Light
+
+Every outdoor scene and the character preview use the same daylight, from [`client/core/lighting.gd`](../../client/core/lighting.gd): a sun at energy **0.45** that casts shadows, and ambient light (0.75, 0.8, 0.85) at energy **0.25**, with no tonemapping. `tests/test_lighting.gd` checks the region and the preview use it.
+
+**Why so low.** In the Compatibility renderer, a directional light that casts shadows is drawn in its own pass, and that pass is added to the ambient pass *after* both are turned into sRGB. So light adds up brighter than it would in linear light. Measured on the caveman's chest, turned to the game camera:
+
+| Light | What the pale skin tone (`tone_1`, #f2d0b1) came out as |
+|---|---|
+| Ambient white at 1.0, no sun | #f2d0b1 exactly, as every other colour (the shader and palette are right) |
+| Sun 1.0 with shadows, ambient 0.5 (before) | Washed out to near-white: about 1.37 times its brightness, clipped |
+| Sun 1.0 without shadows, ambient 0.5 | 0.99 times (the extra pass is what adds it up) |
+| **Sun 0.45 with shadows, ambient 0.25 (now)** | **#eed1b5, 1.0 times** |
+
+Under the daylight, skin tones and hair colours come out at 0.83–1.04 times their data colour's brightness from the game camera, and the darkest (`tone_6`, black hair) a little darker. A face turned straight at the sun is about 1.16 times. The rest of the scene is darker than before for the same reason; its colours now read as the palette's. Check a change with a render before changing these numbers: the headless tests can't render.
 
 ## Scale
 
@@ -42,9 +58,9 @@ So a new skin tone or hair colour is a line in `appearance.json`, with no model 
 
 | What | Size |
 |---|---|
-| The caveman (Sturdy) | 1.82 m to the top of his head, about 1.9 m with hair. The navmesh agent is 1.8 m tall and 0.4 m in radius. |
+| The caveman (Sturdy) | 1.75 m to the top of his head, about 1.85 m with hair. His head is about 0.47 m from chin to crown, so he's about 3.7 heads tall, chunky and short-legged like the concept. The navmesh agent is 1.8 m tall and 0.4 m in radius. |
 | Body types | Width and height from `appearance.json` (Lean 0.85 × 1.04, Broad 1.2 × 0.97). Width is built into each body's mesh; height stretches the whole model in the client. |
-| His hand | At 0.75 m when standing, about the height of a waist-high workbench. |
+| His hand | His grip is at 0.56 m when standing. |
 | Small creature (raptor) | About 1 m tall at the hip and 2 m long. |
 | Large creature (matriarch) | About 2 m at the hip and 4–5 m long. |
 | Trees | 4–8 m. |
@@ -58,7 +74,7 @@ These are the per-model budgets. The whole-scene ones (draw calls, triangles and
 
 | Model | Triangles | Draws | Notes |
 |---|---|---|---|
-| The caveman, with all he wears | **3,000** | 1, plus 1 for his shadow | Body 1,366; hair up to 292; beard up to 170; gear 116–244 a piece. With the heaviest hair, beard, tunic, leggings, cape and necklace together, about 2,540. A GUT test checks every combination. |
+| The caveman, with all he wears | **3,000** | 1, plus 1 for his shadow | Body 1,554; hair up to 312; beard up to 178; gear 116–244 a piece. With the heaviest hair, beard, tunic, leggings, cape and necklace together, about 2,760, leaving about 240 for held weapons. A GUT test checks every combination. |
 | Small creature | 2,000 | 1 | |
 | Large creature or boss | 8,000 | 1 | |
 | Held weapon or tool | 100–300 | Merged into the caveman | |
@@ -100,6 +116,8 @@ Ids match `data/` where there is one (item ids, appearance ids, creature ids).
 - Hair styles Shaggy, Short, Long and Topknot. Bald has no mesh.
 - Beards Stubble, Short and Long. None has no mesh.
 - Skin tones and hair colours come from the data through the tint row.
+
+**Proportions and face** follow the concept sheets (`caveman-body.png`, `caveman-heads.png`, `grug-krag.png`): a big head, a broad chest and shoulders, thick arms and legs, big hands and feet, and short legs. Lean is slimmer in the belly, arms and legs but still chunky; Broad has the widest shoulders and the thickest arms. The face has big dark eyes with a glint, heavy brows in the hair colour, a broad round nose and a simple smile line (the `skin_dark` tint). Hair sits on the head and frames the face; beards sit on the jaw.
 
 **Worn gear** has stand-ins made for each body type, so Grug and Krag look dressed: the pelt loincloth (every new character's), hide tunic, hide leggings, fur cape and tooth necklace. The real gear models are the Gear and items task's, made from `worn-gear.png` and `weapons-tools.png`. A worn item with no model shows nothing.
 

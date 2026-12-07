@@ -29,6 +29,7 @@ const TINTS: Array[Vector3] = [
 	Vector3(1.0, 0.72, 0.0), # hair_shade
 	Vector3(0.45, 0.92, 0.0), # stubble
 	Vector3(1.0, 1.0, 0.18), # hair_light
+	Vector3(0.0, 0.45, 0.0), # skin_dark
 ]
 ## Squares across the palette (palette.json "cells").
 const PALETTE_CELLS := 16

@@ -21,10 +21,11 @@ signal struck(swing: int)
 const TURN_SPEED := 12.0
 ## Walking or running: a path at RUN_FROM_M_S or faster runs (players move at 4 m/s,
 ## data/progression.json, so they run). A step (one foot down) covers WALK_STEP_M or RUN_STEP_M;
-## the walk and run animations are one stride (two steps) long.
+## the walk and run animations are one stride (two steps) long, and these are how far the
+## caveman's planted foot travels in them, so his feet don't slide (tests/test_caveman.gd).
 const RUN_FROM_M_S := 2.6
-const WALK_STEP_M := 0.8
-const RUN_STEP_M := 1.2
+const WALK_STEP_M := 0.53
+const RUN_STEP_M := 0.7
 const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
 ## One gathering swing (the chop, mine, dig, fish, pick and make animations are this long).
 const GATHER_SWING_S := 0.9

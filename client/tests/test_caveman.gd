@@ -205,13 +205,14 @@ func test_a_footstep_lands_when_a_foot_comes_down_in_the_animation() -> void:
 	var landed: Array[float] = []
 	view.stepped.connect(func() -> void:
 		landed.append(model.animation_position() / model.animation_length(CavemanModel.RUN)))
-	# 2 s at 80 frames a second (a tick is 50 ms): each frame runs 5 cm, a fiftieth of a stride.
+	# 2 s at 80 frames a second (a tick is 50 ms): each frame runs 5 cm, this much of a stride.
+	var frame_of_stride := 0.05 / (2.0 * PlayerView.RUN_STEP_M)
 	for frame in range(1, 161):
 		view.update_view(float(frame) / 4.0, 12.5)
 	assert_gt(landed.size(), 4, "2 s of running is several steps")
 	for phase in landed:
 		var after := fposmod(phase, 0.5)
-		assert_lt(after, 0.025, "a step lands in the frame a foot comes down, at the start or middle of the stride (%.3f)" % phase)
+		assert_lt(after, frame_of_stride + 0.001, "a step lands in the frame a foot comes down, at the start or middle of the stride (%.3f)" % phase)
 	# Those are the contacts in the animation: at the start the right foot is out in front (he
 	# faces -Z), at the middle the left.
 	var sk := model.skeleton()
@@ -225,6 +226,31 @@ func test_a_footstep_lands_when_a_foot_comes_down_in_the_animation() -> void:
 		var left_ahead: float = foot_z.call("foot_r") - foot_z.call("foot_l")
 		assert_gt(right_ahead, 0.15, "%s starts on the right foot" % gait)
 		assert_gt(left_ahead, 0.15, "%s is on the left foot halfway" % gait)
+
+
+func test_the_feet_dont_slide() -> void:
+	# A walk or run cycle is one stride (two steps) of PlayerView.WALK_STEP_M or RUN_STEP_M along
+	# the path: the foot on the ground has to travel back about that far through the cycle, or it
+	# slides. Measured as the lower foot's backward travel (he faces -Z, so back is +Z).
+	var model := _model()
+	model.drive()
+	var sk := model.skeleton()
+	var feet: Array[int] = [sk.find_bone("foot_r"), sk.find_bone("foot_l")]
+	for gait: String in [CavemanModel.WALK, CavemanModel.RUN]:
+		var length := model.animation_length(gait)
+		var travel := 0.0
+		var frames := 120
+		for k in frames:
+			model.animate(gait, length * float(k) / float(frames), 0.0)
+			var a: Vector3 = sk.get_bone_global_pose(feet[0]).origin
+			var b: Vector3 = sk.get_bone_global_pose(feet[1]).origin
+			var down: int = feet[0] if a.y <= b.y else feet[1]
+			var before: Vector3 = sk.get_bone_global_pose(down).origin
+			model.animate(gait, length * float(k + 1) / float(frames), 0.0)
+			travel += maxf(0.0, sk.get_bone_global_pose(down).origin.z - before.z)
+		var stride := 2.0 * PlayerView.step_m(4.0 if gait == CavemanModel.RUN else 1.5)
+		gut.p("%s: the planted foot travels %.2f m a cycle; the stride is %.2f m" % [gait, travel, stride])
+		assert_almost_eq(travel, stride, stride * 0.15, "%s: the feet keep pace with the ground" % gait)
 
 
 func test_each_weapon_style_has_its_attack() -> void:

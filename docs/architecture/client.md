@@ -19,6 +19,7 @@ Rows marked *(planned)* don't exist yet.
 | `net/proto/` | **Generated** encoders and decoders. Never edit them by hand. |
 | `core/launch_options.gd` | Name, server URL and dev aids from the web query string or desktop arguments |
 | `core/appearance_catalog.gd` | `AppearanceCatalog`: the appearance choices from `data/appearance.json` (names, colours, body sizes), stepping through them and random looks |
+| `core/lighting.gd` | `Lighting`: the daylight (sun and ambient energy) that the regions and the character preview use, tuned so colours read as their data ([art.md](../design/art.md#light)) |
 | `core/json_read.gd` | `JsonRead`: typed reads from parsed JSON with fallbacks |
 | `core/progression.gd`, `core/player_skills.gd` | `Progression`: the XP curve from `data/progression.json`. `PlayerSkills`: the skill list from `data/skills.json` and your XP in each, as the server sent it, with levels, progress and hover text worked out for display ([Skills](#skills)) |
 | `core/item_catalog.gd` | `ItemCatalog`: every item from `data/items.json` (names, examine text, options, the starting kit) and skill names |
@@ -352,7 +353,7 @@ Every sound is synthesised from a recipe ([content-pipeline.md](content-pipeline
 
 | Sound | Plays when | Where |
 |---|---|---|
-| `step` | A moving player's foot lands in the walk or run animation: every `PlayerView.RUN_STEP_M` (1.2 m) running or `WALK_STEP_M` (0.8 m) walking along the path the server sent, which is where the animation puts a foot down. `PlayerView.stepped`, through `EntityManager.footstep`. | At their feet |
+| `step` | A moving player's foot lands in the walk or run animation: every `PlayerView.RUN_STEP_M` (0.7 m) running or `WALK_STEP_M` (0.53 m) walking along the path the server sent, which is where the animation puts a foot down (and how far the planted foot travels, so it never slides). `PlayerView.stepped`, through `EntityManager.footstep`. | At their feet |
 | `hit`, `miss` | `hit`, with an amount above 0 or of 0 (`SoundMap.for_hit`) | At the target |
 | `death` | `died` (players and creatures) | At them |
 | `chop`, `mine`, `dig`, `splash`, `pick` | The bottom of each gathering swing (`PlayerView.STRIKE_AT`, halfway through each 0.9 s swing, where the animation's tool lands) between `gather_started` and `gather_stopped`, by the node's skill (`SoundMap.for_gather`). Angling splashes only on every third swing. Making things at a station is quiet. `PlayerView.struck`, through `EntityManager.gather_struck`. | At the player |
@@ -389,7 +390,7 @@ Every player, Grug and Krag, and the character screens' preview are a `CavemanMo
   5. **Standing:** `idle`.
 
   Changing animation blends over 0.15 s. None of this decides anything: every state comes from the server's messages (rule 2).
-- **Tests** (`tests/test_caveman.gd`): every animation is in the model and only the right ones loop, every look with the most gear is within 3,000 triangles, the parts share one skin and a look is one shared mesh, a socket for every slot in the right place, the tint row matches `palette.json`, one material per pair of colours, and the animation for standing, running and walking, footsteps at the contacts, each weapon style's attack, an attack playing through once, casting, flinching only when standing, each gathering skill, and dying. `tests/test_appearance.gd`: every appearance option has a part, and the colours are the data's.
+- **Tests** (`tests/test_caveman.gd`): every animation is in the model and only the right ones loop, every look with the most gear is within 3,000 triangles, the parts share one skin and a look is one shared mesh, a socket for every slot in the right place, the tint row matches `palette.json`, one material per pair of colours, and the animation for standing, running and walking, footsteps at the contacts, the feet don't slide (the planted foot travels two steps' length a cycle), each weapon style's attack, an attack playing through once, casting, flinching only when standing, each gathering skill, and dying. `tests/test_appearance.gd`: every appearance option has a part, and the colours are the data's. `tests/test_lighting.gd`: the region and the preview use the daylight from `core/lighting.gd`, so the colours read as the data's ([art.md](../design/art.md#light)).
 
 ### Launch options and dev aids
 

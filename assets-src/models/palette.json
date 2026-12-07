@@ -38,6 +38,7 @@
     { "id": "hair", "at": [2, 15], "hair": 1.0, "scale": 1.0, "lighten": 0.0, "about": "The hair colour (hair, beard, brows)" },
     { "id": "hair_shade", "at": [3, 15], "hair": 1.0, "scale": 0.72, "lighten": 0.0, "about": "The hair colour, darker (alternate tufts, so hair reads as tufts)" },
     { "id": "stubble", "at": [4, 15], "hair": 0.45, "scale": 0.92, "lighten": 0.0, "about": "Stubble: the hair colour over the skin tone" },
-    { "id": "hair_light", "at": [5, 15], "hair": 1.0, "scale": 1.0, "lighten": 0.18, "about": "The hair colour, lighter (tuft tips)" }
+    { "id": "hair_light", "at": [5, 15], "hair": 1.0, "scale": 1.0, "lighten": 0.18, "about": "The hair colour, lighter (tuft tips)" },
+    { "id": "skin_dark", "at": [6, 15], "hair": 0.0, "scale": 0.45, "lighten": 0.0, "about": "The skin tone, much darker (the smile line)" }
   ]
 }
