@@ -7,9 +7,9 @@ extends ContextMenu
 ## ends in an intent the server checks, or in examine text.
 ##
 ## Order (arrange): each thing's action, topmost first, so the first entry is what a left click
-## would do; then Walk here; then each player's options (for staff, "Staff menu Grok"); then each
-## thing's Examine in the same order; then Cancel. Entries with exactly the same words are shown
-## once (the topmost thing's).
+## would do; then Walk here; then each player's options (for staff, "Staff menu Grok"; then, for
+## everyone, "Report Grok"); then each thing's Examine in the same order; then Cancel. Entries with
+## exactly the same words are shown once (the topmost thing's).
 
 ## An entry was picked (never for Cancel, or when the menu closes without a pick).
 signal chosen(entry: Entry)
@@ -20,6 +20,7 @@ enum Kind {
 	WALK, ## walk to the ground under the mouse
 	EXAMINE, ## its examine text in chat (the server isn't asked)
 	STAFF, ## a player's staff menu (staff only; the server checks every action)
+	REPORT, ## report a player to staff (anyone)
 	CANCEL, ## nothing
 }
 
@@ -30,20 +31,22 @@ const CANCEL := "Cancel"
 
 
 ## One thing under the mouse, as the game screen describes it: its action's words, its examine's
-## words and its staff menu's words ("" for none), and the game's own note of what it is (a
-## GameScreen.Picked).
+## words, its staff menu's words and its report's words ("" for none), and the game's own note of
+## what it is (a GameScreen.Picked).
 class Thing:
 	extends RefCounted
 	var action := ""
 	var examine := ""
 	var staff := ""
+	var report := ""
 	var target: RefCounted = null
 
-	func _init(action_text: String = "", examine_text: String = "", what: RefCounted = null, staff_text: String = "") -> void:
+	func _init(action_text: String = "", examine_text: String = "", what: RefCounted = null, staff_text: String = "", report_text: String = "") -> void:
 		action = action_text
 		examine = examine_text
 		target = what
 		staff = staff_text
+		report = report_text
 
 
 ## One menu entry: its words, what it does, and the thing (or, for Walk here, the ground point) it
@@ -80,6 +83,7 @@ static func arrange(things: Array[Thing], walk: RefCounted) -> Array[Entry]:
 		_add(out, seen, WALK_HERE, Kind.WALK, walk)
 	for t: Thing in shown:
 		_add(out, seen, t.staff, Kind.STAFF, t.target)
+		_add(out, seen, t.report, Kind.REPORT, t.target)
 	for t: Thing in shown:
 		_add(out, seen, t.examine, Kind.EXAMINE, t.target)
 	_add(out, seen, CANCEL, Kind.CANCEL, null)

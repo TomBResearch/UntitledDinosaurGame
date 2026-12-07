@@ -14,6 +14,7 @@ You play with the mouse, and the keyboard for chat and abilities.
 | Turn the camera | Hold the middle mouse button (press the wheel) and drag, or hold the arrow keys |
 | Zoom in or out | Scroll the mouse wheel |
 | Chat | Press Enter, type, then press Enter again ([Chat](chat.md)) |
+| Report a player | Right-click them and pick **Report**, or click their name in the chat box ([Chat](chat.md#reporting-a-player)) |
 | Chop, mine or dig | Left-click a tree, rock or dig site. Right-click it to choose **Chop**, **Mine** or **Dig**, or **Examine** ([Lumberjacking](lumberjacking.md), [Excavating](excavating.md), [Digging](digging.md)). |
 | Attack a creature | Left-click it. Right-click it for **Attack** or **Examine** ([Combat](combat.md)). |
 | Change stance | Open the **Combat** tab and pick **Attack** or **Defend** ([Combat](combat.md#stances)) |

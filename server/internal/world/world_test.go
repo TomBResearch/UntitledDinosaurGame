@@ -41,6 +41,12 @@ type testWorld struct {
 
 func startWorld(t *testing.T, tweak func(*Config)) *testWorld {
 	t.Helper()
+	return startWorldWith(t, tweak, nil)
+}
+
+// startWorldWith is startWorld, with rtweak changing the region's settings too.
+func startWorldWith(t *testing.T, tweak func(*Config), rtweak func(*region.Config)) *testWorld {
+	t.Helper()
 	data, err := loadData()
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +69,9 @@ func startWorld(t *testing.T, tweak func(*Config)) *testWorld {
 	}
 	if cfg.Staff != nil {
 		rcfg.Staff = cfg.Staff
+	}
+	if rtweak != nil {
+		rtweak(&rcfg)
 	}
 	reg, err := region.New(rf, rcfg)
 	if err != nil {

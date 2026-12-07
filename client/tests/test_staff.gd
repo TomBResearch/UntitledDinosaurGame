@@ -99,7 +99,7 @@ func test_staff_get_the_staff_menu_on_another_player() -> void:
 	assert_eq(g.pick(centre).player, 0, "a left click goes through players")
 	g._unhandled_input(_right_click(centre))
 	var labels := g.world_menu.labels()
-	assert_eq(labels, PackedStringArray(["Walk here", "Staff menu Ugg", "Cancel"]))
+	assert_eq(labels, PackedStringArray(["Walk here", "Staff menu Ugg", "Report Ugg", "Cancel"]))
 	g.world_menu.id_pressed.emit(1)
 	assert_eq(net.sent, ["staff_open %d" % UGG] as Array[String], "it only asks: the server answers with the window")
 	g.world_menu.hide()
@@ -112,7 +112,7 @@ func test_a_normal_player_gets_no_staff_menu() -> void:
 	await wait_physics_frames(3)
 	var centre := g.get_viewport().get_visible_rect().size / 2.0
 	g._unhandled_input(_right_click(centre))
-	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Cancel"]))
+	assert_eq(g.world_menu.labels(), PackedStringArray(["Walk here", "Report Ugg", "Cancel"]), "everyone can report; only staff get the Staff menu")
 	g.world_menu.hide()
 
 

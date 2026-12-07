@@ -198,11 +198,11 @@ Written by `client/tools/export_region.gd`. Never edit it by hand.
    - Only whole words match, so `shitake` and `Scunthorpe` are safe. The price is that every form has to be listed (`fuck`, `fucking`, `fucker`).
    - The list is short and obvious on purpose; the owner extends it. Don't add a word that's also an everyday word or a name (dick, cock, prick): it would mask innocent chat. `dataval` checks every word is 2–32 letters a–z, with no duplicates, and every substitution is one non-letter mapped to one letter.
    - The file is server-only: it isn't copied to the client, though it is part of the content hash.
-7. **Deliver:** one `chat(entity, name, role, text)` to every player within `chat.radius_m` (40 m, `data/progression.json`) of the speaker, **measured in 3D**, the speaker included, in this tick's frame. The candidates are the speaker's watchers from the interest grid, so the radius must fit inside the view: `region.New` refuses a radius over the view radius less a cell's diagonal (64 − 22.6 = 41.4 m). `role` is always `normal` until accounts arrive in M1.
+7. **Deliver:** one `chat(entity, name, role, text)` to every player within `chat.radius_m` (40 m, `data/progression.json`) of the speaker, **measured in 3D**, the speaker included, in this tick's frame. Each of them also keeps the line (with the tick, and the speaker's session, name and account) in their `heard` ring of the last `reports.chat_lines` (50) lines, in memory only, for a [report](#reports). The candidates are the speaker's watchers from the interest grid, so the radius must fit inside the view: `region.New` refuses a radius over the view radius less a cell's diagonal (64 − 22.6 = 41.4 m). `role` is always `normal` until accounts arrive in M1.
 
 **3D, not 2D:** someone on a cliff 30 m above you and 30 m along is 42 m away and doesn't hear you, even though they're 30 m away on the map. That matches what you see, and caves under hills don't overhear the hill.
 
-**Never logged:** the region doesn't log chat text, or anything about a line except the `Stats` counters (`ChatSent`, `ChatFiltered`, `ChatEmpty`, `ChatMuted`, `ChatRateLimited`, `ChatTooLong`). Chat reports with context (M7) will need their own retention rules.
+**Never logged:** the region doesn't log chat text, or anything about a line except the `Stats` counters (`ChatSent`, `ChatFiltered`, `ChatEmpty`, `ChatMuted`, `ChatRateLimited`, `ChatTooLong`). The only place chat text goes is a player's own report, to the account platform ([Reports](#reports)): the `heard` ring lives on the player's entity and goes when they leave the region, and nothing writes it to a log or our database.
 
 A whole-region "shout" may come later ([open questions](../open-questions.md), S3).
 
@@ -622,6 +622,18 @@ Staff (moderator and up, by the account's fresh role) can mute, unmute, kick, te
 - **Config:** `-platform` (default `https://accounts.untitledgames.co.uk`; production uses `http://accounts:3100` on the platform network) and `DINOSAUR_SERVICE_KEY`. Without the key no role can be checked, so every staff action by a real account is refused as `unavailable` (`cmd/world` warns).
 - **Stats:** `StaffRateLimited`, `StaffAsked`, `StaffDone`, `StaffRefused`, `Kicked`, `Teleports`.
 - **Tests** (tick-stepped, a stand-in platform and an in-memory store): `internal/region/staff_test.go` (every action × every actor and target role, fresh roles, no player, mutes told and ending, a mute held on joining, teleport and items, the rate limit, no desk), `internal/staff` (mute lengths saved, nothing unaudited, dev roles, the worker, a full queue), `internal/world/staff_test.go` (over the wire: a dev moderator kicks and a normal player is refused; dev roles off; a saved mute on joining; an unreadable mute), `cmd/world` (production never has `-dev-commands`) and, in the slow lane, `TestStaffStoreThroughPostgres` and the worlds' role refused on `staff_actions`.
+
+## Reports
+
+`Region.reportIntent` handles `report_player` ([security.md](security.md#reports)):
+
+1. **Rate limit:** 6 a minute, burst 3 (`Config.ReportLimit`). Over it is invalid (`Stats.ReportRateLimited`).
+2. **Details:** cleaned like chat (`chat.Clean`); over `reports.details_max_chars` (200) code points, or a reason the platform doesn't have, is invalid.
+3. **The target** (`reportTarget`): the entity named, if it's still a player with that name; otherwise a player in the region with that name; otherwise the speaker of the newest line under that name in the reporter's `heard` ring, who may have left. None of these is `report_result(unknown)`, and yourself (your session, name or account) is `yourself`; neither reaches the desk (`Stats.ReportRefused`).
+4. **The desk:** the region copies the `heard` lines, oldest first, each with how long ago it was said, and hands a `report.Request` to `Config.Reports` (`report.Desk`, `Stats.ReportAsked`). `Submit` never blocks. The desk's goroutine keeps each reporter's sends in the last hour (by account, or a dev player's name; world-wide, so rejoining doesn't reset it), refuses the 11th as `rate_limited`, and POSTs the report to the platform (`platform.Reports`, 5 s timeout). A send the platform takes is `sent` and counts towards the limit; any other answer is `failed` (a 404 for the target, `unknown`) and doesn't count. The answer comes back through the inbox (`InputReport`) and the reporter, if still here, gets `report_result`.
+5. **Logs:** the desk logs "report sent" with the reporter, target, their accounts, the reason and the number of lines, never the lines or the details.
+
+Tests drive it with `report.Inline` (decides at once) and a stand-in platform, stepping the region: `server/internal/region/report_test.go`.
 
 ## Metrics and logs
 

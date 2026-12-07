@@ -338,6 +338,30 @@ enum MuteNote {
   still_muted = 2
 }
 
+# Why you're reporting a player: the account platform's report reasons
+# (docs/architecture/security.md, "Reports").
+enum ReportReason {
+  cheating = 0
+  harassment = 1
+  offensive_name = 2
+  inappropriate_chat = 3
+  other = 4
+}
+
+# What came of a report (report_result).
+enum ReportOutcome {
+  # Sent to staff, with the chat you saw.
+  sent = 0
+  # You can't report yourself.
+  yourself = 1
+  # No such player: they aren't here, and nothing they said reached you.
+  unknown = 2
+  # You've sent the most reports allowed in an hour (data/progression.json reports.per_hour).
+  rate_limited = 3
+  # The report couldn't be sent just now. Try again.
+  failed = 4
+}
+
 ## Structs ##
 
 # A path an entity walks: start at waypoints[0] at start_tick, then move at speed along the
@@ -622,6 +646,21 @@ message staff_teleport = 43 client {
 # See a player's inventory, equipment and bank, read-only: the answer is staff_items.
 message staff_view_items = 44 client {
   entity: u32
+}
+
+# Report a player to staff (docs/architecture/security.md, "Reports"), from the right-click menu or
+# a name in the chat box. The server finds them (the entity id if it's still them, otherwise by name
+# among the players here and the speakers of the chat lines you were sent), refuses yourself, limits
+# reports to reports.per_hour, and sends the report with the last chat lines you were sent to the
+# account platform. The answer is report_result.
+message report_player = 45 client {
+  # Their entity id, or 0 if you don't know it.
+  entity: u32
+  # Their name, as you were shown it.
+  name: string<48>
+  reason: ReportReason
+  # Anything you'd like to add (at most data/progression.json reports.details_max_chars characters).
+  details: string<800>
 }
 
 ## Server -> client (events) ##
@@ -1184,4 +1223,11 @@ message mute_state = 204 server {
   permanent: bool
   # Otherwise, how many seconds of the mute are left (0 for unmuted).
   seconds: u32
+}
+
+# What came of a report you sent (report_player). Sent only to you.
+message report_result = 205 server {
+  outcome: ReportOutcome
+  # The player you reported, as you named them.
+  name: string<48>
 }
