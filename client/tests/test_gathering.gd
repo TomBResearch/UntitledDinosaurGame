@@ -115,14 +115,15 @@ func test_nodes_and_gathering_come_from_the_server() -> void:
 	var ugg := manager.view(UGG)
 	assert_true(ugg.gathering)
 	ugg.update_view(net.server_tick_now(), PlayerView.GATHER_SWING_S * 250.0)
-	assert_ne(ugg.model().rotation.x, 0.0, "the gathering animation plays")
+	assert_eq(ugg.model().animation(), "chop", "the gathering animation for the tree's skill plays")
 	var stopped := Proto.GatherStopped.new()
 	stopped.entity = UGG
 	var back := Proto.NodeState.new()
 	back.entity = ROCK
 	net.handle_frame(_frame([stopped, back]), NetClient.now_ms())
 	assert_false(ugg.gathering)
-	assert_eq(ugg.model().rotation.x, 0.0)
+	ugg.update_view(net.server_tick_now(), 16.0)
+	assert_eq(ugg.model().animation(), CavemanModel.IDLE)
 	assert_false(manager.node_view(ROCK).depleted)
 
 	var leave := Proto.EntityLeave.new()
@@ -132,10 +133,12 @@ func test_nodes_and_gathering_come_from_the_server() -> void:
 	assert_eq(manager.node_count(), 1)
 
 
-func test_the_gather_lean_swings_and_starts_upright() -> void:
-	assert_almost_eq(PlayerView.gather_lean(0.0), 0.0, 0.0001)
-	assert_almost_eq(PlayerView.gather_lean(PlayerView.GATHER_SWING_S / 2.0), PlayerView.GATHER_LEAN_RAD, 0.0001)
-	assert_almost_eq(PlayerView.gather_lean(PlayerView.GATHER_SWING_S), 0.0, 0.0001)
+func test_each_gathering_animation_is_one_swing_long() -> void:
+	var scene: PackedScene = load("res://entities/player/caveman.tscn")
+	var model: CavemanModel = scene.instantiate()
+	add_child_autofree(model)
+	for anim: String in PlayerView.GATHERS.values():
+		assert_almost_eq(model.animation_length(anim), PlayerView.GATHER_SWING_S, 0.001, anim)
 
 
 func test_gather_messages_are_explained() -> void:

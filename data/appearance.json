@@ -1,5 +1,5 @@
 {
-  "about": "Character appearance choices (open question S2, answered 2026-11-25). The API refuses any id not listed here; the client shows these choices and draws the caveman from them. \"default\" is what a character without a choice (or a dev player) looks like. Colours are sRGB hex; width and height scale the placeholder body.",
+  "about": "Character appearance choices (open question S2, answered 2026-11-25). The API refuses any id not listed here; the client shows these choices and draws the caveman from them. \"default\" is what a character without a choice (or a dev player) looks like. Colours are sRGB hex, and the caveman takes skin and hair colours from here. A body type's width is built into the caveman model (assets-src/models/caveman.py, so changing this file needs tools/build-models.py), and its height stretches him in the client.",
   "default": { "bodyType": "sturdy", "skinTone": "tone_3", "hairStyle": "shaggy", "hairColour": "brown", "beard": "short" },
   "body_types": [
     { "id": "sturdy", "name": "Sturdy", "width": 1.0, "height": 1.0 },

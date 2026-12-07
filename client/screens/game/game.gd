@@ -325,7 +325,7 @@ func _ready() -> void:
 func start(opts: LaunchOptions, client: NetClient, join_ticket: String = "") -> void:
 	options = opts
 	net = client
-	ticket = join_ticket if join_ticket != "" else LaunchOptions.dev_ticket(opts.name, opts.dev_role)
+	ticket = join_ticket if join_ticket != "" else LaunchOptions.dev_ticket(opts.name, opts.dev_role, opts.dev_look)
 	net.sim_latency_ms = opts.lag_ms
 	_entities.attach(net)
 	_ground.attach(net, ItemCatalog.shared())

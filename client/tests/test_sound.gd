@@ -202,17 +202,17 @@ func test_a_footstep_every_stride() -> void:
 	view.update_view(0.0, 0.0)
 	for t in range(1, 61):
 		view.update_view(float(t) / 4.0, 12.5)
-	# 15 ticks at 20 Hz and 4 m/s: 3 m, with a foot down every BOB_STRIDE_M.
-	assert_signal_emit_count(view, "stepped", floori(3.0 / PlayerView.BOB_STRIDE_M))
+	# 15 ticks at 20 Hz and 4 m/s: 3 m, running, with a foot down every RUN_STEP_M.
+	assert_signal_emit_count(view, "stepped", floori(3.0 / PlayerView.RUN_STEP_M))
 	view.update_view(200.0, 50.0)
 	view.update_view(201.0, 50.0)
-	assert_signal_emit_count(view, "stepped", floori(3.0 / PlayerView.BOB_STRIDE_M), "at the end of the path: no more steps")
+	assert_signal_emit_count(view, "stepped", floori(3.0 / PlayerView.RUN_STEP_M), "at the end of the path: no more steps")
 
 
 func test_a_strike_at_the_bottom_of_each_gathering_swing() -> void:
 	assert_eq(PlayerView.strikes_by(0.0), 0)
 	assert_eq(PlayerView.strikes_by(PlayerView.GATHER_SWING_S * 0.49), 0)
-	assert_eq(PlayerView.strikes_by(PlayerView.GATHER_SWING_S * 0.51), 1, "where the lean is deepest")
+	assert_eq(PlayerView.strikes_by(PlayerView.GATHER_SWING_S * 0.51), 1, "where the swing strikes")
 	assert_eq(PlayerView.strikes_by(PlayerView.GATHER_SWING_S * 2.51), 3)
 
 

@@ -2063,8 +2063,8 @@ type EntityEnter struct {
 	// HP as a fraction of maximum, 0-255.
 	HP       uint8
 	InCombat bool
-	// A player's appearance, from their character. Not set for dev players or other kinds: the
-	// client draws the default look.
+	// A player's appearance, from their character (or a dev ticket's look). Not set for other
+	// kinds, or a dev player without one: the client draws the default look.
 	Look *Look
 	// The item ids a player is wearing, so the client can draw them. Empty for other kinds.
 	Worn []string

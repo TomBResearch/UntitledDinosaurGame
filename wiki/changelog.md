@@ -1,7 +1,7 @@
 ---
 title: Changelog
 status: draft
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Changelog
@@ -10,6 +10,7 @@ What's changed in each update, newest first.
 
 ## In development
 
+- **Cavemen have real models.** The grey capsule is gone: every player is now a chunky caveman with your body type, skin tone, hair style, hair colour and beard, and Grug and Krag have their own looks. Cavemen walk and run with their arms swinging, swing a club, thrust a spear, slash with a dagger, fire a slingshot and cast with a staff, flinch when hit, fall when they die, and chop, mine, dig, fish and pick herbs with their own moves. Footsteps land with their feet. Loincloths, tunics, leggings, capes and necklaces are drawn on simply for now, and held weapons and tools aren't drawn yet; both get proper models soon. See [Characters](characters.md#making-a-character).
 - **The game has sound.** Footsteps, hits and misses, falls, chopping, mining, digging, fishing splashes, picking herbs, eating, a jingle when you level up, clicks on buttons and menus, and the wind, insects and birds of the valley. Sounds come from where they happen, so a fight nearby is louder than one across the clearing, and nothing far away is heard. There's no music yet. Press **Settings** at the top right to change the volume or mute it all; your choice is kept in your browser. See [Controls](controls.md).
 - **You can report a player to staff.** Right-click another player and pick **Report**, or click their name in the chat box. Choose a reason, add details if you like, and send it: the last 50 chat lines you saw go with it, so staff can see what was said. Up to 10 reports an hour. See [Chat](chat.md#reporting-a-player).
 - **Staff can now keep chat friendly.** A staff member can mute a player for an hour, a day, a week or for good, and lift it again. If you're muted, the chat box tells you for how long, and nobody hears your chat until it ends. Staff can also remove a player from the world; if that's you, you're saved where you stood and can log in again.

@@ -64,13 +64,13 @@ func test_the_caveman_shows_a_look() -> void:
 	assert_eq(model.showing("beard"), "long")
 	assert_eq(model.skin_colour(), c.colour_of("skinTone", "tone_6"))
 	assert_eq(model.hair_colour(), c.colour_of("hairColour", "grey"))
-	assert_almost_eq(model.scale.y, 0.97, 0.001)
-	var body: Node3D = model.get_node("Body")
-	assert_almost_eq(body.scale.x, 1.2, 0.001)
-	assert_true((model.get_node("Gear/pelt_loincloth") as Node3D).visible, "the starting pelt loincloth")
+	assert_almost_eq(model.scale.y, 0.97, 0.001, "the body type's height stretches him")
+	assert_eq(model.parts_showing(), ["beard__long", "body__broad", "gear__pelt_loincloth__broad", "hair__topknot"] as Array[String],
+			"the broad body (its width is built in), the look's hair and beard, the starting pelt loincloth made for it")
 	model.apply({"hairStyle": "bald", "beard": "none"})
 	assert_eq(model.showing("hair"), "bald")
 	assert_eq(model.showing("beard"), "none")
+	assert_eq(model.parts_showing(), ["body__sturdy", "gear__pelt_loincloth__sturdy"] as Array[String], "bald and beardless: nothing there")
 
 
 func test_the_fur_cape_is_drawn_on_the_back() -> void:
@@ -78,20 +78,43 @@ func test_the_fur_cape_is_drawn_on_the_back() -> void:
 	add_child_autofree(model)
 	model.apply_worn(["pelt_loincloth", "fur_cape"] as Array[String])
 	assert_eq(model.gear_showing(), ["pelt_loincloth", "fur_cape"] as Array[String])
-	var cape: Node3D = model.get_node("Gear/fur_cape/Cape")
-	assert_gt(cape.position.z, 0.0, "behind him: he faces -Z")
+	assert_has(model.parts_showing(), "gear__fur_cape__sturdy")
+	var cape := CavemanModel.part_mesh("gear__fur_cape__sturdy")
+	assert_gt(cape.get_aabb().get_center().z, 0.0, "behind him: he faces -Z")
 	model.apply_worn(["pelt_loincloth"] as Array[String])
 	assert_eq(model.gear_showing(), ["pelt_loincloth"] as Array[String], "taken off, it hides")
 
 
-func test_every_hair_style_and_beard_has_a_piece() -> void:
+func test_every_appearance_option_has_a_model() -> void:
 	var c := _catalog()
 	var model: CavemanModel = CAVEMAN.instantiate()
 	add_child_autofree(model)
+	var parts := model.part_names()
+	for id in c.ids("bodyType"):
+		assert_has(parts, "body__" + id, "body type %s has a body" % id)
 	for id in c.ids("hairStyle"):
-		assert_not_null(model.get_node_or_null("Hair/" + id), "hair style %s has a node" % id)
+		if id != "bald":
+			assert_has(parts, "hair__" + id, "hair style %s has a model" % id)
+	assert_does_not_have(parts, "hair__bald")
 	for id in c.ids("beard"):
-		assert_not_null(model.get_node_or_null("Beard/" + id), "beard %s has a node" % id)
+		if id != "none":
+			assert_has(parts, "beard__" + id, "beard %s has a model" % id)
+	assert_does_not_have(parts, "beard__none")
+	# Every option shows its own part when chosen.
+	for part: String in ["bodyType", "hairStyle", "beard"]:
+		var prefix: String = {"bodyType": "body__", "hairStyle": "hair__", "beard": "beard__"}[part]
+		for id in c.ids(part):
+			model.apply({part: id})
+			var showing := model.parts_showing().filter(func(n: String) -> bool: return n.begins_with(prefix))
+			var want: Array = [] if id in ["bald", "none"] else [prefix + id]
+			assert_eq(showing, want, "%s %s" % [part, id])
+	# Every skin tone and hair colour is the data's colour, nothing from the art.
+	for id in c.ids("skinTone"):
+		model.apply({"skinTone": id})
+		assert_eq(model.skin_colour(), c.colour_of("skinTone", id))
+	for id in c.ids("hairColour"):
+		model.apply({"hairColour": id})
+		assert_eq(model.hair_colour(), c.colour_of("hairColour", id))
 
 
 func test_a_look_applied_before_the_model_is_ready_still_shows() -> void:

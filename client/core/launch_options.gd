@@ -16,6 +16,9 @@ extends RefCounted
 ##   lag      add this many ms of round-trip latency, to try the client on a slow connection
 ##   role     join as this platform role (moderator, admin, owner...) to try staff tools: only a dev
 ##            world with dev roles (cmd/world -dev-commands, no join tickets) honours it
+##   look     join with this look, to see the caveman's options in the world: five appearance ids,
+##            body type, skin tone, hair style, hair colour and beard
+##            (look=broad,tone_5,topknot,black,long). Any world with dev tickets honours it
 
 const DEFAULT_SERVER_URL := "ws://127.0.0.1:8090/w/dev"
 ## On a deployed site the world is on the page's own host. Until the world list (M1) there's one.
@@ -35,6 +38,8 @@ var quit_after_s: float = 0.0
 var lag_ms: float = 0.0
 ## The role a dev ticket asks for ("" for none: normal). See dev_ticket.
 var dev_role: String = ""
+## The look a dev ticket asks for ("" for the default). See dev_ticket.
+var dev_look: String = ""
 ## The account platform's base URL. accounts= overrides it, but only on a local page.
 var accounts_url: String = DEFAULT_ACCOUNTS_URL
 var accounts_given: bool = false
@@ -96,6 +101,8 @@ static func _from_pairs(pairs: Dictionary[String, String]) -> LaunchOptions:
 	o.lag_ms = maxf(lag.to_float(), 0.0)
 	var role: String = pairs.get("role", "")
 	o.dev_role = role.strip_edges()
+	var look: String = pairs.get("look", "")
+	o.dev_look = look.strip_edges()
 	var accounts: String = pairs.get("accounts", "")
 	if accounts != "":
 		o.accounts_url = accounts.trim_suffix("/")
@@ -135,7 +142,8 @@ static func default_server_for_page(protocol: String, host: String) -> String:
 	return scheme + host + SITE_WORLD_PATH
 
 
-## The dev ticket for a name, and a role if one is asked for ("dev:Grug#moderator"). The server
-## checks both; the client doesn't second-guess them.
-static func dev_ticket(player_name: String, role: String = "") -> String:
-	return "dev:" + player_name + ("#" + role if role != "" else "")
+## The dev ticket for a name, and a role and a look if they're asked for
+## ("dev:Grug#moderator/broad,tone_5,topknot,black,long"). The server checks them; the client
+## doesn't second-guess them.
+static func dev_ticket(player_name: String, role: String = "", look: String = "") -> String:
+	return "dev:" + player_name + ("#" + role if role != "" else "") + ("/" + look if look != "" else "")

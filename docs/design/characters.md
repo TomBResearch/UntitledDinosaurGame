@@ -23,17 +23,17 @@ The choices are content, in [`data/appearance.json`](../../data/appearance.json)
 
 | Part | Choices |
 |---|---|
-| Body type | Sturdy, Lean, Broad (each scales the placeholder body's width and height) |
+| Body type | Sturdy, Lean, Broad (each has its own width and height; the width is built into its model) |
 | Skin tone | Tone 1 to Tone 6, light to dark |
 | Hair style | Shaggy, Short, Long, Topknot, Bald |
 | Hair colour | Black, Dark brown, Brown, Auburn, Blond, Grey |
 | Beard | None, Stubble, Short, Long |
 
-- `default` in the file is how a character with no valid choice is drawn, and dev players too.
+- `default` in the file is how a character with no valid choice is drawn, and dev players too unless their dev ticket names a look ([networking.md](../architecture/networking.md#dev-tickets)).
 - **Everyone sees your look.** The API puts it in your join ticket, the world sends it to every player who sees you (`entity_enter`), and each client draws it from its own copy of the file.
-- **Adding a choice:** add it to the file. A colour needs only its `colour`. A new hair style or beard also needs a piece in the placeholder model (`client/entities/player/caveman.tscn`): a child of `Hair` or `Beard` named after the id. The client's tests check every listed style and beard has one.
+- **Adding a choice:** add it to the file. A colour needs only its `colour`: the model takes skin and hair colours from the data ([art.md](art.md#colour)). A new body type, hair style or beard also needs its part in the caveman's model script (`assets-src/models/caveman.py`: `SHAPES`, `HAIR` or `BEARDS`) and a rebuild (`tools/build-models.py`). The client's tests check every listed option has a part. Any change to the file makes the caveman's `.glb` stale until it's rebuilt, since body widths are built into it.
 - **Removing a choice** doesn't break old characters: they keep the id, and are drawn with the default for that part. But players lose that look, so it's the owner's call.
-- The placeholder caveman is a capsule with box pieces until the art pass (M7). Its look is drawn from the same ids, so real models can replace the pieces without changing data.
+- The caveman was a capsule with box pieces until M7's art pass, which replaced it with a real model drawn from the same ids ([art.md](art.md#the-caveman)).
 
 ## Starting gear
 

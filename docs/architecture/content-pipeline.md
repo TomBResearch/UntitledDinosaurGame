@@ -1,22 +1,45 @@
 # Content pipeline
 
-## Models and art (Blender → Godot)
+## Models
 
-1. Model in Blender (the Blender MCP works for agents). Save the source to `assets-src/<category>/<name>.blend`, stored with Git LFS.
-2. Export to glTF binary (`.glb`) in `client/assets/<category>/<name>.glb`. Apply transforms, use Y-up, and 1 unit = 1 m.
-3. Godot imports the `.glb`. Set up materials once per asset in an inherited scene (`.tscn`).
-4. Record the source and licence of any third-party asset in `assets-src/LICENSES.md`.
+Every model is built by a Python script run by headless Blender, exported as `.glb` and committed ([ADR 0025](../decisions/0025-scripted-blender-models.md)). The look, the budgets, scale and naming are in [art.md](../design/art.md).
 
-**Budgets:**
+| Where | What |
+|---|---|
+| `assets-src/models/<id>.py` | A model's script: builds `client/assets/models/<id>.glb` |
+| `assets-src/models/lib/udg_blender.py` | Shared helpers: palette squares, `MeshBuilder` (flat-shaded faces, each on one palette square, with bone weights), shapes (tubes, ellipsoids, spikes, strips), the armature, keyframing from poses, the export and preview renders |
+| `assets-src/models/palette.json` | The shared palette: each colour's name and square, and the tint row |
+| `assets-src/concept/` | The concept sheets, for reference only ([art.md](../design/art.md#concept-sheets)) |
+| `client/assets/models/` | The built `.glb` files, `palette.png`, and `palette.tres` (a matte material on the palette, for props) |
 
-| Asset | Triangles | Textures |
-|---|---|---|
-| Player character | ~3k | One 512² atlas or vertex colours |
-| Small creature | ~2k | |
-| Large creature or boss | ~8k | |
-| Prop | 50–800 | Shared palette texture where possible |
+**Building:**
 
-Animations: idle, walk, run, attack (per weapon type), hit, die, gather (chop, mine, dig, fish), and cast.
+```
+tools/build-models.py                  # the palette and every model
+tools/build-models.py caveman          # the palette and one model
+tools/build-models.py --preview DIR    # also render preview PNGs into DIR
+tools/build-models.py --check          # is everything committed up to date? (writes nothing)
+```
+
+- It needs Blender **5.3** at `/Applications/Blender.app` (or `BLENDER=…`). The palette needs only Python.
+- Each script runs from a factory-fresh Blender (`--factory-startup -b --python-exit-code 1`), so no add-on or preference changes the result. A Python error fails the build.
+- The output is deterministic: no timestamps, nothing random, and every animation is sampled the same way. A rebuild gives the same bytes.
+- Each `.glb` records a SHA-256 of what it was built from (its script, the helpers, `palette.json`, and any `data/` file it reads) in its scene extras (`udg_source_hash`, `udg_source_files`).
+- **The fast check** (`tools/check.sh`, Go lane) runs `--check`. It fails if `palette.png` doesn't match `palette.json`, a script has no `.glb` or a `.glb` no script, or a `.glb`'s recorded hash doesn't match its sources. Where Blender 5.3 is installed it also rebuilds every model into a scratch folder and compares bytes (about 2.5 s for the caveman). CI has no Blender, so it checks the hashes only and says so.
+- Previews (`--preview`) render each model from the front, side and back, and each animation's key poses, with EEVEE. They're for reviewing, not committed.
+
+**Writing a model script:**
+1. Start with `udg.reset_scene()`, make the palette (`udg.Palette()`) and the one material (`udg.palette_material()`).
+2. Build each mesh with a `MeshBuilder`: add vertices with their bone weights and faces with a palette colour name (`mb.face(…, "bone")`). Faces are flat-shaded. Keep each mesh's triangle count in the budget; `mb.triangles()` gives it, and the build prints them.
+3. For an animated model, make the armature with `udg.armature()` (Blender +Y is the model's front, which is Godot's -Z), then key each animation with `udg.action()` from poses at times. Poses are Euler degrees per bone; the helper turns them into each bone's rest axes, samples a smooth curve through them every frame at 30 fps, and keys only the bones that move. A looping animation keys its closing frame too, so its length is exact.
+4. Finish with `udg.export_glb(out, __file__, extra_inputs)`, listing any other file the script reads in `extra_inputs`, so the staleness check covers it.
+
+**In Godot:**
+- The `.glb` imports with tangents, LODs and shadow meshes off (`caveman.glb.import`). Flat shading needs no tangents, and the caveman's parts are merged at run time.
+- Don't set loop modes or materials in the `.import` file's `_subresources`: Godot then writes every unused slice setting for every animation, about 600 KB of text. The client sets loops in code (`CavemanModel.LOOPING`).
+- Godot imports the caveman's 1.1 MB `.glb` to about 240 KB, which is what the web download carries.
+
+**Third-party assets:** none. Every model is made here. Anything from outside would need its source and licence recorded in `assets-src/LICENSES.md` and a new decision.
 
 ## Building a region (Godot)
 
@@ -442,4 +465,5 @@ For example, the footstep:
 | `client/net/proto/*.gd`, `server/internal/proto/*.go` | `protogen` | Yes, checked for staleness |
 | `data/regions/*.region.json` | `export_region.gd` | Yes, checked for staleness |
 | `client/assets/audio/*.wav` (every sound, from `assets-src/audio/*.json`) | `tools/synth-audio.py` | Yes, checked for staleness (rebuilt and compared byte for byte) |
+| `client/assets/models/*.glb` (every model, from `assets-src/models/*.py`) and `palette.png` (from `palette.json`) | `tools/build-models.py` | Yes, checked for staleness (source hashes everywhere; rebuilt and compared byte for byte where Blender 5.3 is installed) |
 | The XP table in `wiki/levels-and-xp.md` (between its `xp-table` marker comments), the nodes and tools tables on each gathering skill's page (`wiki/<skill>.md`, between its `gathering-tables` markers), the recipe table on each processing skill's page (`recipe-table`; a skill's page is its display name in lower case, so Weapon-Crafting's is `wiki/weapon-crafting.md`), the melee weapons a processing skill makes, with their style, speed, melee bonuses and wield levels (`weapon-table`, only on pages that have the markers' skill making weapons), the slingshots and shot it makes (`slingshot-table` and `shot-table`, with what each slingshot fires up to and what fires each shot), the same two tables for every slingshot and shot on `wiki/ranged.md` (markers naming only `data/items.json`), the food table in `wiki/cooking.md` (`food-table`), the Hunting task and points tables in `wiki/hunting.md` (`hunting-tasks`, `hunting-points`), and the drop table on each creature's page (`wiki/<creature id with hyphens>.md`, between its `drop-table` markers) | `tools/emit-wiki.sh` (`dataval -emit-wiki`) | Yes, checked for staleness (`dataval -check-wiki` in the fast check) |

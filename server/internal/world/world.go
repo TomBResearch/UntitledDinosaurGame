@@ -279,7 +279,7 @@ type joiner struct {
 	role        proto.Role
 	accountID   string // empty for dev tickets
 	characterID string
-	look        *proto.Look // nil for dev tickets: clients draw the default look
+	look        *proto.Look // nil for dev tickets without a look: clients draw the default look
 	premium     bool        // Premium (staff count as Premium); false for dev tickets
 }
 
@@ -300,12 +300,20 @@ func (s *Server) untrack(characterID string, sess *session) {
 
 // checkTicket checks hello's ticket. A real ticket is signed by the backend API with TicketKey, for
 // this world, unexpired and unused (docs/architecture/backend.md, "Join tickets"). A dev ticket is
-// "dev:<name>", accepted only with DevTickets on.
+// "dev:<name>", accepted only with DevTickets on, optionally with a role ("#moderator") and a look
+// ("/broad,tone_5,topknot,black,long": body type, skin tone, hair style, hair colour, beard).
 func (s *Server) checkTicket(t string) (joiner, bool) {
-	if name, ok := strings.CutPrefix(t, "dev:"); ok {
-		name, roleName, withRole := strings.Cut(name, "#")
+	if rest, ok := strings.CutPrefix(t, "dev:"); ok {
+		rest, lookText, withLook := strings.Cut(rest, "/")
+		name, roleName, withRole := strings.Cut(rest, "#")
 		if !s.cfg.DevTickets || !names.WellFormed(name) {
 			return joiner{}, false
+		}
+		var look *proto.Look
+		if withLook {
+			if look = devLook(lookText); look == nil {
+				return joiner{}, false
+			}
 		}
 		role := platform.Role(roleName)
 		switch {
@@ -318,7 +326,7 @@ func (s *Server) checkTicket(t string) (joiner, bool) {
 				"name", name, "role", roleName)
 			role = platform.RoleNormal
 		}
-		return joiner{name: name, role: proto.Role(role.Rank())}, true
+		return joiner{name: name, role: proto.Role(role.Rank()), look: look}, true
 	}
 	if s.tickets == nil || s.cfg.Saver == nil {
 		return joiner{}, false
@@ -344,6 +352,16 @@ func (s *Server) checkTicket(t string) (joiner, bool) {
 // lookOf turns a ticket's appearance into what entity_enter sends. One with a part that isn't
 // shaped like an id is dropped (the player is drawn with the default look) rather than refusing
 // the ticket: the API signed it, and the look is only cosmetic.
+// devLook reads a dev ticket's look: five ids separated by commas, as in lookOf. Nil if it's not
+// that. Ids the data doesn't have are drawn as the default, as for a saved look.
+func devLook(text string) *proto.Look {
+	p := strings.Split(text, ",")
+	if len(p) != 5 {
+		return nil
+	}
+	return lookOf(&content.Look{BodyType: p[0], SkinTone: p[1], HairStyle: p[2], HairColour: p[3], Beard: p[4]})
+}
+
 func lookOf(a *content.Look) *proto.Look {
 	if a == nil || !a.WellFormed() {
 		return nil

@@ -30,5 +30,6 @@ Each significant technical choice gets a short record: the context, the decision
 | [0022](0022-dialogue-data-and-hooks.md) | Dialogue as a server-only data graph, with named hooks the other engines register | Proposed |
 | [0023](0023-quest-triggers-and-state.md) | Quests as data with a closed set of server-side triggers, areas placed in Godot, and one saved row per quest | Proposed |
 | [0024](0024-synthesised-sound.md) | Sound synthesised from text recipes by a Python script, committed as WAV and checked for staleness | Proposed |
+| [0025](0025-scripted-blender-models.md) | Models built by Python scripts in headless Blender, committed as .glb and checked for staleness | Proposed |
 
 Template: [0000-template.md](0000-template.md)

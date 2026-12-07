@@ -1,0 +1,43 @@
+{
+  "about": "The one shared palette every model is coloured from (docs/design/art.md). tools/build-models.py draws it as client/assets/models/palette.png: a grid of `cells` by `cells` squares, `cell_px` pixels each, row 0 at the top. A model's face takes its colour by putting all its UVs in the middle of one square. Row 0 is the valley mood sheet's palette strip (assets-src/concept/valley-mood.png), left to right. The last row is the tint row: those squares are drawn in the client from the character's look (skin tone and hair colour from data/appearance.json), so their colour here is only a preview, taken from appearance.json's default look. A tint is the skin tone mixed towards the hair colour by `hair` (0 to 1), times `scale`, then mixed towards white by `lighten`; client/entities/player/caveman.gdshader does the same sums, and a test checks the two agree.",
+  "cells": 16,
+  "cell_px": 8,
+  "colours": [
+    { "id": "grass_light", "at": [0, 0], "colour": "#abb73d", "about": "Sunlit grass" },
+    { "id": "grass_olive", "at": [1, 0], "colour": "#6d7931", "about": "Grass in shade, moss" },
+    { "id": "path_sand", "at": [2, 0], "colour": "#d89a59", "about": "Paths and sandy banks" },
+    { "id": "earth", "at": [3, 0], "colour": "#9d7453", "about": "Earth, mud, dig sites" },
+    { "id": "water_shallow", "at": [4, 0], "colour": "#729b9e", "about": "Shallow water" },
+    { "id": "water_deep", "at": [5, 0], "colour": "#407fa3", "about": "Deep water" },
+    { "id": "leaf", "at": [6, 0], "colour": "#70933e", "about": "Ferns, palms, bright leaves" },
+    { "id": "pine", "at": [7, 0], "colour": "#415734", "about": "Pine needles, dark foliage" },
+    { "id": "bark", "at": [8, 0], "colour": "#944a34", "about": "Redwood bark, red clay" },
+    { "id": "rock_light", "at": [9, 0], "colour": "#a59993", "about": "Boulders, stone tools" },
+    { "id": "rock_slate", "at": [10, 0], "colour": "#6b7384", "about": "Cliffs, shaded rock, flint" },
+    { "id": "sky", "at": [11, 0], "colour": "#9ccef4", "about": "Sky" },
+    { "id": "haze", "at": [12, 0], "colour": "#adc6dc", "about": "Distant hills, mist" },
+    { "id": "fire", "at": [13, 0], "colour": "#fc9638", "about": "Fire, glowing charms" },
+
+    { "id": "pelt", "at": [0, 1], "colour": "#7a492d", "about": "Pelt loincloth" },
+    { "id": "pelt_dark", "at": [1, 1], "colour": "#5e3820", "about": "Pelt edges and belts" },
+    { "id": "hide", "at": [2, 1], "colour": "#aa6e3d", "about": "Tanned hide: tunics, caps, gloves, boots" },
+    { "id": "hide_dark", "at": [3, 1], "colour": "#6c4127", "about": "Dark hide: leggings, belts" },
+    { "id": "fur", "at": [4, 1], "colour": "#7a4b2c", "about": "Fur capes" },
+    { "id": "fur_dark", "at": [5, 1], "colour": "#55331d", "about": "Fur in shadow, under capes" },
+    { "id": "bone", "at": [6, 1], "colour": "#eadcbf", "about": "Bone, teeth, ivory" },
+    { "id": "sinew", "at": [7, 1], "colour": "#c89463", "about": "Sinew wraps and bindings" },
+    { "id": "wood", "at": [8, 1], "colour": "#8a5a36", "about": "Handles, shafts, staffs" },
+    { "id": "eye", "at": [9, 1], "colour": "#2b1e18", "about": "Eyes" },
+    { "id": "mouth", "at": [10, 1], "colour": "#6e2c24", "about": "Mouths" },
+    { "id": "stone", "at": [11, 1], "colour": "#978d86", "about": "Knapped stone heads" },
+    { "id": "shell", "at": [12, 1], "colour": "#e8b8a8", "about": "Shells and shell charms" }
+  ],
+  "tints": [
+    { "id": "skin", "at": [0, 15], "hair": 0.0, "scale": 1.0, "lighten": 0.0, "about": "The skin tone" },
+    { "id": "skin_shade", "at": [1, 15], "hair": 0.0, "scale": 0.8, "lighten": 0.0, "about": "The skin tone, darker (under the nose, ears, palms)" },
+    { "id": "hair", "at": [2, 15], "hair": 1.0, "scale": 1.0, "lighten": 0.0, "about": "The hair colour (hair, beard, brows)" },
+    { "id": "hair_shade", "at": [3, 15], "hair": 1.0, "scale": 0.72, "lighten": 0.0, "about": "The hair colour, darker (alternate tufts, so hair reads as tufts)" },
+    { "id": "stubble", "at": [4, 15], "hair": 0.45, "scale": 0.92, "lighten": 0.0, "about": "Stubble: the hair colour over the skin tone" },
+    { "id": "hair_light", "at": [5, 15], "hair": 1.0, "scale": 1.0, "lighten": 0.18, "about": "The hair colour, lighter (tuft tips)" }
+  ]
+}

@@ -1,36 +1,62 @@
 class_name PlayerView
 extends Node3D
-## A player as the client draws it: the placeholder caveman (CavemanModel, in what they're wearing),
-## a name label with their combat level, and an HP bar while they're hurt. It never decides where it is: its position is its MotionTrack at the tick the
+## A player as the client draws it: the caveman (CavemanModel, in their look and what they're
+## wearing, animated for what they're doing), a name label with their combat level, and an HP bar
+## while they're hurt. It never decides where it is: its position is its MotionTrack at the tick the
 ## entity manager passes in, plus any ErrorBlend correction still running. Its height comes from
 ## the path's waypoints (the server sends y), so it follows the navmesh up slopes and steps.
+##
+## The animation is chosen here from what the server last said (animation_for): dead, an attack or
+## a cast, a flinch from a hit, gathering, walking or running along a path, or standing. It's all
+## cosmetic (rule 2).
 
-## A foot lands (once per bob of the walk, every BOB_STRIDE_M walked): the footstep sound.
+## A foot lands (each step of the walk or run: half a stride, at the foot's contact in the
+## animation): the footstep sound.
 signal stepped
-## The gathering swing reached the bottom of its lean (STRIKE_AT of the way through each swing):
-## the chop, strike, dig or splash. swing counts from 0 each time gathering starts.
+## The gathering swing reached its strike (STRIKE_AT of the way through each swing): the chop,
+## strike, dig or splash. swing counts from 0 each time gathering starts.
 signal struck(swing: int)
 
 ## How fast the model turns to face where it's going, in radians a second (cosmetic).
 const TURN_SPEED := 12.0
-## A small up-and-down bob while walking, so you can see who is moving (cosmetic).
-const BOB_HEIGHT_M := 0.05
-const BOB_STRIDE_M := 0.9
+## Walking or running: a path at RUN_FROM_M_S or faster runs (players move at 4 m/s,
+## data/progression.json, so they run). A step (one foot down) covers WALK_STEP_M or RUN_STEP_M;
+## the walk and run animations are one stride (two steps) long.
+const RUN_FROM_M_S := 2.6
+const WALK_STEP_M := 0.8
+const RUN_STEP_M := 1.2
 const SELF_NAME_COLOR := Color(1.0, 0.9, 0.45)
-## The gathering animation: a lean forward and back, like a chop or a dig (cosmetic).
+## One gathering swing (the chop, mine, dig, fish, pick and make animations are this long).
 const GATHER_SWING_S := 0.9
-const GATHER_LEAN_RAD := 0.35
-## How far through each gathering swing it strikes: where the lean is deepest.
+## How far through each gathering swing it strikes (where the animations strike).
 const STRIKE_AT := 0.5
 ## Where the HP bar (between the head and the name) and hit splats go over a player (metres).
 const BAR_HEIGHT_M := 1.9
 const SPLAT_HEIGHT_M := 1.3
-## The attack swing and the fall when they die (cosmetic).
 ## The box a click on another player hits (for the right-click menu's player options).
 const CLICK_SIZE := Vector3(0.8, 1.9, 0.8)
-const SWING_S := 0.4
-const SWING_LEAN_RAD := 0.5
-const FALL_S := 0.5
+## The attack for each weapon style (data/items.json equip.weapon.style); "" is bare hands.
+const ATTACKS: Dictionary[String, String] = {
+	"": "attack_punch",
+	"crush": "attack_club",
+	"stab": "attack_spear",
+	"slash": "attack_dagger",
+	"ranged": "attack_slingshot",
+	"voodoo": "attack_staff",
+}
+## The gathering animation for each node's skill; "" is making things at a station.
+const GATHERS: Dictionary[String, String] = {
+	"": "make",
+	"lumberjacking": "chop",
+	"excavating": "mine",
+	"digging": "dig",
+	"angling": "fish",
+	"herbology": "pick",
+}
+## Abilities shown as a cast (the staff held high): Bind and Blast.
+const CAST_ABILITIES: PackedStringArray = ["bind", "blast"]
+## A second attack this soon after one doesn't restart it (a shot's projectile and its hit).
+const ATTACK_REPEAT_S := 0.5
 
 var entity_id: int = 0
 var is_self: bool = false
@@ -39,7 +65,17 @@ var blend := ErrorBlend.new()
 
 var _yaw: float = 0.0
 var _target_yaw: float = 0.0
-var _walked_m: float = 0.0
+## Strides walked since they last stood still (one stride is two steps).
+var _stride: float = 0.0
+## The style of the weapon in their main hand ("" for none), for the attack animation.
+var weapon_style: String = ""
+## The one-off animation playing (an attack, a cast or a flinch), and how far into it.
+var _action: String = ""
+var _action_s: float = 0.0
+var _dead_s: float = 0.0
+var _idle_s: float = 0.0
+## Whether they were walking along a path when last drawn.
+var moving: bool = false
 ## Whether the player is gathering (gather_started until gather_stopped), and for how long.
 var gathering: bool = false
 var _gather_s: float = 0.0
@@ -51,8 +87,6 @@ var dead: bool = false
 ## Who they're attacking (0: nobody), to face them while standing.
 var target: int = 0
 var bar := HpBar.new()
-var _swing_s: float = -1.0
-var _fall_s: float = 0.0
 ## The ring at their feet while an ability's effect lasts (show_ability), and how long it has left.
 var _aura: MeshInstance3D = null
 var _aura_s: float = 0.0
@@ -60,6 +94,10 @@ var _aura_s: float = 0.0
 @onready var _model: CavemanModel = $Model
 @onready var _label: Label3D = $Name
 @onready var _bubble: SpeechBubble = $Bubble
+
+
+func _ready() -> void:
+	_model.drive()
 
 
 ## Sets the entity up from its entity_enter, so it can be drawn from the first frame.
@@ -74,7 +112,8 @@ func setup(enter: Proto.EntityEnter, tick_hz: int, self_entity: bool) -> void:
 	add_child(bar)
 	bar.set_hp(enter.hp, false)
 	bar.set_dead(enter.dead)
-	_fall_s = FALL_S if enter.dead else 0.0
+	# Already dead when they come into view: lying down, not falling.
+	_dead_s = 60.0 if enter.dead else 0.0
 	if enter.path != null:
 		track.add(PathPlayback.from_proto(enter.path, tick_hz))
 	else:
@@ -155,8 +194,11 @@ const AURA_RADIUS_M := 0.7
 const AURA_MIN_S := 0.3
 
 
-## They used an ability whose effect lasts `seconds`: a coloured ring at their feet until then.
+## They used an ability whose effect lasts `seconds`: a coloured ring at their feet until then,
+## and a cast for Bind and Blast.
 func show_ability(id: String, seconds: float) -> void:
+	if CAST_ABILITIES.has(id):
+		cast()
 	if _aura == null:
 		_aura = MeshInstance3D.new()
 		_aura.name = "Aura"
@@ -180,25 +222,50 @@ func aura_visible() -> bool:
 	return _aura != null and _aura.visible
 
 
-## Plays the attack swing.
-func swing() -> void:
-	_swing_s = 0.0
+## Plays their attack for the weapon in their hand: a hit they made, or a shot or charm stone
+## they let fly. Not again if one only just started (a shot is a projectile, then its hit).
+func attack() -> void:
+	var anim: String = ATTACKS.get(weapon_style, ATTACKS[""])
+	if _action == CavemanModel.CAST:
+		return
+	if _action.begins_with("attack_") and _action_s < ATTACK_REPEAT_S:
+		return
+	_start(anim)
 
 
-## Lies down dead, or gets up (respawned).
+## Plays the cast: the staff held high (Bind, Blast).
+func cast() -> void:
+	_start(CavemanModel.CAST)
+
+
+## Flinches from a hit that hurt, unless they're busy (attacking, casting, gathering, walking).
+func flinch() -> void:
+	if dead or gathering or moving or (_action != "" and _action != CavemanModel.HIT):
+		return
+	_start(CavemanModel.HIT)
+
+
+func _start(anim: String) -> void:
+	_action = anim
+	_action_s = 0.0
+
+
+## Lies down dead (the fall plays), or gets up (respawned).
 func set_dead(on: bool) -> void:
 	dead = on
 	bar.set_dead(on)
-	_fall_s = 0.0
-	if not on and _model != null:
-		_model.rotation.z = 0.0
+	_dead_s = 0.0
+	_action = ""
 
 
-## The swing's forward lean at a time into it, in radians: forward and back.
-static func swing_lean(seconds: float) -> float:
-	if seconds < 0.0 or seconds >= SWING_S:
-		return 0.0
-	return sin(seconds / SWING_S * PI) * SWING_LEAN_RAD
+## The weapon style of the main-hand item among worn ids ("" for bare hands or a tool).
+static func weapon_style_of(ids: Array[String], items: ItemCatalog = null) -> String:
+	if items == null:
+		items = ItemCatalog.shared()
+	for id in ids:
+		if items.slot_of(id) == "main_hand":
+			return JsonRead.text(items.weapon_of(id), "style")
+	return ""
 
 
 ## The look in an entity_enter as the API's JSON shape, or {} (the default look) if it has none:
@@ -218,6 +285,7 @@ func apply_look(look: Dictionary) -> void:
 
 ## Draws what the player is wearing (item ids, from entity_enter and worn_changed).
 func apply_worn(ids: Array[String]) -> void:
+	weapon_style = weapon_style_of(ids)
 	_model.apply_worn(ids)
 
 
@@ -273,8 +341,6 @@ func set_gathering(on: bool, target: Vector3, skill: String = "") -> void:
 	_gather_s = 0.0
 	if on:
 		face_point(target)
-	elif _model != null:
-		_model.rotation.x = 0.0
 
 
 ## How many gathering strikes have happened by a time into gathering.
@@ -282,18 +348,16 @@ static func strikes_by(seconds: float) -> int:
 	return floori(seconds / GATHER_SWING_S - STRIKE_AT) + 1
 
 
-## The gathering lean at a time into the swing, in radians: 0 at the start of each swing.
-static func gather_lean(seconds: float) -> float:
-	return sin(fposmod(seconds, GATHER_SWING_S) / GATHER_SWING_S * TAU - PI / 2.0) * GATHER_LEAN_RAD / 2.0 + GATHER_LEAN_RAD / 2.0
-
-
 ## Moves the view to tick t. dt_ms is the real time since the last frame. face is where their
 ## target stands (or null), to turn towards while they aren't walking.
 func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
+	var dt_s := dt_ms / 1000.0
 	blend.advance(dt_ms)
 	var before := position
 	position = _drawn_at(t)
 	var heading := track.heading_at(t)
+	var speed := 0.0
+	var stepped_now := false
 	if heading == Vector3.ZERO and face is Vector3:
 		var dir := (face as Vector3) - position
 		dir.y = 0.0
@@ -301,37 +365,57 @@ func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 			_target_yaw = _yaw_of(dir)
 	if heading != Vector3.ZERO:
 		_target_yaw = _yaw_of(heading)
-		var moved := before.distance_to(position)
-		var strides := floori(_walked_m / BOB_STRIDE_M)
-		_walked_m += moved
-		if floori(_walked_m / BOB_STRIDE_M) > strides:
-			stepped.emit()
+		speed = float(track.path_at(t).speed) / 100.0
+		var steps := floori(_stride * 2.0)
+		_stride += before.distance_to(position) / (2.0 * step_m(speed))
+		stepped_now = floori(_stride * 2.0) > steps
 	else:
-		_walked_m = 0.0
-	_yaw = lerp_angle(_yaw, _target_yaw, minf(TURN_SPEED * dt_ms / 1000.0, 1.0))
+		_stride = 0.0
+	_yaw = lerp_angle(_yaw, _target_yaw, minf(TURN_SPEED * dt_s, 1.0))
 	_model.rotation.y = _yaw
-	_model.position.y = absf(sin(_walked_m * PI / BOB_STRIDE_M)) * BOB_HEIGHT_M
 	if gathering:
 		var swings := strikes_by(_gather_s)
-		_gather_s += dt_ms / 1000.0
-		_model.rotation.x = -gather_lean(_gather_s)
+		_gather_s += dt_s
 		var now := strikes_by(_gather_s)
 		if now > swings:
 			struck.emit(now - 1)
-	elif _swing_s >= 0.0:
-		_swing_s += dt_ms / 1000.0
-		_model.rotation.x = -swing_lean(_swing_s)
-		if _swing_s >= SWING_S:
-			_swing_s = -1.0
-			_model.rotation.x = 0.0
+	if _action != "":
+		_action_s += dt_s
+		if _action_s >= _model.animation_length(_action):
+			_action = ""
 	if dead:
-		_fall_s = minf(_fall_s + dt_ms / 1000.0, FALL_S)
-		_model.rotation.z = PI / 2.0 * _fall_s / FALL_S
+		_dead_s += dt_s
+	_idle_s += dt_s
+	moving = heading != Vector3.ZERO
+	var anim := animation_for(moving, speed)
+	_model.animate(anim[0] as String, anim[1] as float, dt_s)
+	if stepped_now:
+		stepped.emit()
 	if _aura != null and _aura.visible:
-		_aura_s -= dt_ms / 1000.0
+		_aura_s -= dt_s
 		_aura.visible = _aura_s > 0.0
-	bar.advance(dt_ms / 1000.0)
+	bar.advance(dt_s)
 	track.prune(t)
+
+
+## How far one step goes at a speed (m/s): a walking step or a running one.
+static func step_m(speed: float) -> float:
+	return RUN_STEP_M if speed >= RUN_FROM_M_S else WALK_STEP_M
+
+
+## The animation to show now and how far into it (seconds): [name, seconds]. Dead lies down; an
+## attack, cast or flinch plays through; then gathering, walking or running (by speed), standing.
+func animation_for(walking: bool, speed: float) -> Array:
+	if dead:
+		return [CavemanModel.DIE, _dead_s]
+	if _action != "":
+		return [_action, _action_s]
+	if gathering:
+		return [GATHERS.get(gather_skill, GATHERS[""]), fposmod(_gather_s, GATHER_SWING_S)]
+	if walking:
+		var gait := CavemanModel.RUN if speed >= RUN_FROM_M_S else CavemanModel.WALK
+		return [gait, fposmod(_stride, 1.0) * _model.animation_length(gait)]
+	return [CavemanModel.IDLE, _idle_s]
 
 
 func _drawn_at(t: float) -> Vector3:

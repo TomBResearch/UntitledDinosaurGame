@@ -249,19 +249,22 @@ func _on_npc_facing(m: Proto.NPCFacing) -> void:
 		n.set_facing(m.yaw)
 
 
-## A hit: a splat and the HP bar over the target, and the attacker's swing.
+## A hit: a splat and the HP bar over the target (a player flinches if it hurt), and the
+## attacker's attack.
 func _on_hit(m: Proto.Hit) -> void:
 	var v := view(m.target)
 	var c := creature_view(m.target)
 	if v != null:
 		v.bar.set_hp(m.hp)
 		v.add_child(HitSplat.make(m.amount, PlayerView.SPLAT_HEIGHT_M))
+		if m.amount > 0:
+			v.flinch()
 	elif c != null:
 		c.bar.set_hp(m.hp)
 		c.add_child(HitSplat.make(m.amount, CreatureView.SPLAT_HEIGHT_M))
 	var attacker := view(m.source)
 	if attacker != null:
-		attacker.swing()
+		attacker.attack()
 	var beast := creature_view(m.source)
 	if beast != null:
 		beast.lunge()
@@ -270,6 +273,9 @@ func _on_hit(m: Proto.Hit) -> void:
 ## A shot fired or charm stone cast: it flies from the attacker to the target. The hit follows in its
 ## own message.
 func _on_projectile(m: Proto.Projectile) -> void:
+	var shooter := view(m.source)
+	if shooter != null:
+		shooter.attack()
 	var from := _node_of(m.source)
 	var to := _node_of(m.target)
 	if from == null or to == null:
