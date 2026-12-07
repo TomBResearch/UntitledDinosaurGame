@@ -104,21 +104,29 @@ func (r *Region) gather() {
 // startGathering: the player is in reach of node n. If everything is in order they start, and their
 // first attempt comes AttemptTicks later.
 func (r *Region) startGathering(e, n *entity) {
-	speed, ok := r.canGather(e, n)
+	speed, tool, ok := r.canGather(e, n)
 	if !ok {
 		return
 	}
 	e.gatherNode, e.gathering = n.id, true
 	e.nextAttempt = r.tick + n.node.def.AttemptTicks(speed, r.cfg.TickHz)
 	r.Stats.GatherStarted++
-	r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(n.id)}
+	r.showGathering(e, tool)
+}
+
+// showGathering tells everyone who can see e that they're gathering, with tool (an item id, "" by
+// hand) in their hand: when they start, and again when the tool they gather with changes.
+func (r *Region) showGathering(e *entity, tool string) {
+	e.gatherTool = tool
+	r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode), ToolID: tool}
 	r.broadcast(e, &r.mGatherStarted)
 }
 
 // canGather checks the node, the player's level, their tools and their inventory, and returns the
-// speed_pct they'd gather at: their tool's, or 100 by hand for a node that needs no tool. If something's
-// wrong it ends their gathering with a message saying what.
-func (r *Region) canGather(e, n *entity) (int, bool) {
+// speed_pct they'd gather at and the tool they'd use: their tool's speed and id, or 100 and "" by
+// hand for a node that needs no tool. If something's wrong it ends their gathering with a message
+// saying what.
+func (r *Region) canGather(e, n *entity) (int, string, bool) {
 	def := n.node.def
 	msg := proto.GatherMessage{NodeID: def.ID}
 	level := e.skills.Level(def.Skill)
@@ -137,9 +145,9 @@ func (r *Region) canGather(e, n *entity) (int, bool) {
 			break
 		}
 		if def.NoTool {
-			return 100, true
+			return 100, "", true
 		}
-		return tools.Use.Tool.SpeedPct, true
+		return tools.Use.Tool.SpeedPct, tools.Use.ID, true
 	case tools.TooWeak != nil:
 		msg.Note, msg.ItemID = proto.GatherNoteToolTier, tools.TooWeak.ID
 	case tools.TooHigh != nil:
@@ -149,15 +157,18 @@ func (r *Region) canGather(e, n *entity) (int, bool) {
 		msg.Note = proto.GatherNoteNoTool
 	}
 	r.endGathering(e, msg)
-	return 0, false
+	return 0, "", false
 }
 
 // attempt is one gathering attempt. Everything is checked again first: the tools or inventory may
 // have changed, or another player may have used the node up.
 func (r *Region) attempt(e, n *entity) {
-	speed, ok := r.canGather(e, n)
+	speed, tool, ok := r.canGather(e, n)
 	if !ok {
 		return
+	}
+	if tool != e.gatherTool {
+		r.showGathering(e, tool) // a better tool picked up, or the one in use dropped
 	}
 	def := n.node.def
 	r.Stats.GatherAttempts++
@@ -216,7 +227,7 @@ func (r *Region) stopGathering(e *entity) {
 	if e.goal.kind == goalGather {
 		e.goal = goal{}
 	}
-	e.gatherNode, e.gathering, e.nextAttempt = 0, false, 0
+	e.gatherNode, e.gathering, e.nextAttempt, e.gatherTool = 0, false, 0, ""
 }
 
 // sendNodeEnter follows a node's entity_enter with node_state if it's used up.

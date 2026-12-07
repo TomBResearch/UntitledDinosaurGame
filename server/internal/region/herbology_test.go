@@ -56,8 +56,8 @@ func TestPickHerbsByHand(t *testing.T) {
 	h.gatherFrom(1, patch)
 	h.r.Step()
 	started := h.r.Tick()
-	if m, ok := first[*proto.GatherStarted](grug.take()); !ok || m.Node != uint32(patch.id) {
-		t.Fatalf("picking didn't start: %+v", m)
+	if m, ok := first[*proto.GatherStarted](grug.take()); !ok || m.Node != uint32(patch.id) || m.ToolID != "" {
+		t.Fatalf("picking didn't start, by hand: %+v", m)
 	}
 	// By hand is speed 100: an attempt every attempt_ms.
 	if e.nextAttempt != started+def.AttemptTicks(100, h.hz) {

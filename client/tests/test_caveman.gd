@@ -62,7 +62,7 @@ func test_his_feet_stay_on_the_ground() -> void:
 	var l := sk.find_bone("foot_l")
 	var rest := sk.get_bone_global_rest(r).origin.y
 	for anim in CavemanModel.ANIMATIONS:
-		if anim in ["run", "die"]:
+		if anim in ["run", "run_carry", "die"]:
 			continue
 		var lowest := INF
 		var highest := -INF

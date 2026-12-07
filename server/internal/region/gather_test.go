@@ -165,6 +165,73 @@ func TestABetterToolIsFasterAndNeedsItsLevel(t *testing.T) {
 	}
 }
 
+// gather_started names the tool the server gathers with (the one whose speed the attempts use), so
+// everyone who sees the player sees it in their hand: the best they can use, from the inventory or
+// the main hand.
+func TestGatherStartedNamesTheToolUsed(t *testing.T) {
+	c, _ := testData(t)
+	axe := c.Items.Get("obsidian_axe")
+	tree := c.Nodes.Get("fern_tree")
+	for _, tc := range []struct {
+		level int
+		want  string
+	}{{axe.Tool.Level - 1, "stone_axe"}, {axe.Tool.Level, "obsidian_axe"}} {
+		h := newNodesHarness(t)
+		grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe", "obsidian_axe"))
+		ugg, _ := h.joinWithItems(2, "Ugg", item.Holder{})
+		h.setLevel(c, 1, "lumberjacking", tc.level)
+		n := h.node("fern_tree")
+		n.node.left = 1 << 20
+		h.placeBy(1, n)
+		h.gatherFrom(1, n)
+		h.r.Step()
+		start := h.r.Tick()
+		for who, s := range map[string]*fakeClient{"Grug": grug, "Ugg": ugg} {
+			m, ok := first[*proto.GatherStarted](s.take())
+			if !ok || m.Entity != uint32(h.ids[1]) || m.ToolID != tc.want {
+				t.Fatalf("level %d: %s saw gather_started %+v, want the tool %s", tc.level, who, m, tc.want)
+			}
+		}
+		// It is the tool the attempts are timed by.
+		used := c.Items.Get(tc.want)
+		h.stepUntil(100, "an attempt", func() bool { return h.r.Stats.GatherAttempts == 1 })
+		if got := h.r.Tick() - start; got != tree.AttemptTicks(used.Tool.SpeedPct, h.hz) {
+			t.Errorf("level %d: the first attempt took %d ticks, not the %s's", tc.level, got, tc.want)
+		}
+		// Someone coming into view sees it too.
+		_, joined := h.joinWithItems(3, "Zog", item.Holder{})
+		if m, ok := first[*proto.GatherStarted](joined); !ok || m.ToolID != tc.want {
+			t.Errorf("level %d: a newcomer saw %+v", tc.level, m)
+		}
+	}
+}
+
+// When the tool they gather with changes while they gather (here: they reach the level for a better
+// one they carry), everyone is told again.
+func TestANewToolIsShown(t *testing.T) {
+	c, _ := testData(t)
+	axe := c.Items.Get("obsidian_axe")
+	h := newNodesHarness(t)
+	grug, _ := h.joinWithItems(1, "Grug", kit(t, c, "stone_axe", "obsidian_axe"))
+	h.setLevel(c, 1, "lumberjacking", axe.Tool.Level-1)
+	n := h.node("fern_tree")
+	n.node.left = 1 << 20
+	h.placeBy(1, n)
+	h.gatherFrom(1, n)
+	h.r.Step()
+	if m, ok := first[*proto.GatherStarted](grug.take()); !ok || m.ToolID != "stone_axe" {
+		t.Fatalf("started with %+v", m)
+	}
+	h.setLevel(c, 1, "lumberjacking", axe.Tool.Level)
+	h.stepUntil(100, "an attempt", func() bool { return h.r.Stats.GatherAttempts == 1 })
+	if m, ok := first[*proto.GatherStarted](grug.take()); !ok || m.ToolID != "obsidian_axe" {
+		t.Fatalf("the obsidian axe in use wasn't shown: %+v", m)
+	}
+	if !h.entity(1).gathering {
+		t.Fatal("stopped gathering")
+	}
+}
+
 // The success rate at a level matches the data's chance, to within 4 standard deviations.
 func TestSuccessRateFollowsLevel(t *testing.T) {
 	c, _ := testData(t)

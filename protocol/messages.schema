@@ -829,12 +829,16 @@ message node_state = 90 server {
   depleted: bool
 }
 
-# A player in view started gathering from a node (the client plays the animation). Sent to everyone
-# who can see them, them included.
+# A player in view started gathering from a node (the client plays the animation, with the tool in
+# their hand). Sent to everyone who can see them, them included, and again if the tool they gather
+# with changes while they gather.
 message gather_started = 91 server {
   entity: u32
   # The node's entity id.
   node: u32
+  # The tool they gather with (data/items.json): the one the server picked from their main hand and
+  # inventory, shown in their hand until they stop. Empty for a node gathered by hand.
+  tool_id: string<32>
 }
 
 # A player in view stopped gathering. Sent to everyone who can see them, them included.

@@ -1176,7 +1176,7 @@ func (r *Region) sendEnter(to, e *entity) {
 		r.mFacing = proto.NPCFacing{Entity: uint32(e.id), Yaw: e.npc.yaw}
 		to.out = mustAppend(to.out, &r.mFacing)
 	case e.gathering:
-		r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode)}
+		r.mGatherStarted = proto.GatherStarted{Entity: uint32(e.id), Node: uint32(e.gatherNode), ToolID: e.gatherTool}
 		to.out = mustAppend(to.out, &r.mGatherStarted)
 	case e.making != nil:
 		r.mMakeStarted = proto.MakeStarted{Entity: uint32(e.id), Station: e.menu.kind, Index: uint8(e.menu.index), Recipe: e.making.ID}
