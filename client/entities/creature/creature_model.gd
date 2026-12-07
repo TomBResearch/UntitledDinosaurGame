@@ -59,8 +59,8 @@ const MODELS: Dictionary[String, Dictionary] = {
 		"label": 1.3, "bar": 1.14, "click": Vector3(0.8, 1.0, 1.6), "moves": {},
 	},
 	"raptor_matriarch": {
-		"walk": 1.152, "run": 1.321, "run_from": 3.5, "feet": ["toe_r", "toe_l"],
-		"label": 1.55, "bar": 1.4, "click": Vector3(0.8, 1.25, 1.9),
+		"walk": 1.174, "run": 1.342, "run_from": 3.5, "feet": ["toe_r", "toe_l"],
+		"label": 1.45, "bar": 1.32, "click": Vector3(0.75, 1.2, 1.8),
 		"moves": {"pounce": 1.0, "tail_sweep": 1.4, "call": -1.0},
 	},
 }

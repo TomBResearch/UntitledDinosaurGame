@@ -1,11 +1,12 @@
 """The Raptor matriarch (docs/design/art.md#the-dinosaurs), from assets-src/concept/raptor-matriarch.png.
 
 Run by tools/build-models.py in headless Blender; writes client/assets/models/raptor_matriarch.glb:
-one skinned mesh (body) on the raptor skeleton (lib/udg_creature.py), heavier than the small
-raptor's, with a big head, a dark mane down her neck and back, and scars, and every animation the
-small raptor has plus her three moves: pounce, tail_sweep and call (docs/design/combat.md). Her
-body colours come from the palette's creature row, drawn in the colour from
-data/creatures/raptor_matriarch.json; data's model.scale (1.8) makes her twice a small raptor's size.
+one skinned mesh (body) on the raptor skeleton (lib/udg_creature.py), reshaped from the small
+raptor's (SPEC): long strong legs, a deep chest, an S-curved neck, long clawed arms, a big head, a
+mane lying back along her neck, and scars. She has every animation the small raptor has plus her
+three moves: pounce, tail_sweep and call (docs/design/combat.md). Her body colours come from the
+palette's creature row, drawn in the colour from data/creatures/raptor_matriarch.json; data's
+model.scale (1.8) sizes her, with SPEC's size keeping her head about 2 m up.
 """
 
 import sys
@@ -20,9 +21,14 @@ from udg_creature import STAND, arms, pose, tail  # noqa: E402
 
 SCRIPT = Path(__file__).resolve()
 
-SPEC = cr.RaptorSpec(girth=1.45, head=1.7, sides=12, limb_sides=8, crest_cell="creature_dark", mane=True,
-                     scars=True, teeth=5, stripes=0.1, brow_cell="creature_stripe", chest=1.35, neck=1.45,
-                     jaw=1.5, stripe_cell="creature_dark", mane_size=1.3)
+# Long strong legs (thick thighs, long shins, big sickle claws), a slim deep chest, an S-curved neck
+# held up, long arms reaching forward with big claws, and a mane lying back along her neck. size
+# keeps her head about 2 m up at the data's model.scale (1.8): docs/design/art.md#the-dinosaurs.
+SPEC = cr.RaptorSpec(girth=1.15, head=1.6, sides=12, limb_sides=8, crest_cell="creature_dark", mane=True,
+                     scars=True, teeth=5, stripes=0.1, brow_cell="creature_stripe", chest=1.6, chest_width=0.0,
+                     chest_profile=(0.7, 1.0, 0.75, 0.3, 0.1), neck=1.5, neck_top=(0.0, 0.56, 1.12), jaw=1.5,
+                     stripe_cell="creature_dark", mane_size=1.15, leg_girth=1.45, thigh=1.3, arm_girth=1.3, legs=1.3,
+                     arm_length=1.45, arm_reach=25.0, claws=1.7, tail_length=1.3, size=0.78)
 
 # Her moves land (the pounce's landing, the sweep's strike) this far in; CreatureView plays the part
 # before it at whatever pace brings it to the ground shape's land tick.
@@ -31,29 +37,32 @@ SWEEP_LAND_S = 1.4
 
 
 def pounce() -> list:
-    """A crouch, a leap (the server moves her along the path to where she lands) and a landing in a
-    crouch on POUNCE_LAND_S, as the circle lands."""
-    crouch = pose(STAND, arms((30, 10, 0), (-50, 0, 0)), tail(-6, 0), hips=(-12, 0, 0), neck=(-10, 0, 0),
-                  head=(14, 0, 0), thigh_r=(38, 0, 0), thigh_l=(38, 0, 0), shin_r=(-62, 0, 0),
-                  shin_l=(-62, 0, 0), foot_r=(30, 0, 0), foot_l=(30, 0, 0), toe_r=(-6, 0, 0), toe_l=(-6, 0, 0))
-    launch = pose(arms((80, 20, 0), (-10, 0, 0)), tail(-4, 0), hips=(-4, 0, 0), neck=(-24, 0, 0),
-                  head=(20, 0, 0), jaw=(-30, 0, 0), thigh_r=(-34, 0, 0), thigh_l=(-30, 0, 0),
+    """A low crouch on bent legs, head down and forward and tail up, a leap (the server moves her
+    along the path to where she lands) and a landing in a crouch on POUNCE_LAND_S, as the circle
+    lands."""
+    crouch = pose(STAND, arms((40, 20, 0), (-40, 0, 0)), tail(-12, 0, (0.5, 1.0, 1.3, 1.6)), hips=(-8, 0, 0),
+                  chest=(-6, 0, 0), neck=(-24, 0, 0), head=(26, 0, 0), thigh_r=(44, 0, 0), thigh_l=(44, 0, 0),
+                  shin_r=(-76, 0, 0), shin_l=(-76, 0, 0), foot_r=(36, 0, 0), foot_l=(36, 0, 0),
+                  toe_r=(-4, 0, 0), toe_l=(-4, 0, 0))
+    launch = pose(arms((80, 20, 0), (-10, 0, 0)), tail(-6, 0), hips=(-6, 0, 0), neck=(-26, 0, 0),
+                  head=(22, 0, 0), jaw=(-30, 0, 0), thigh_r=(-34, 0, 0), thigh_l=(-30, 0, 0),
                   shin_r=(-8, 0, 0), shin_l=(-10, 0, 0), foot_r=(-10, 0, 0), foot_l=(-10, 0, 0),
                   toe_r=(30, 0, 0), toe_l=(30, 0, 0), root_at=(0, 0, 0.28))
     flight = pose(arms((95, 25, 0), (0, 0, 0)), tail(2, 0), hips=(-6, 0, 0), neck=(-30, 0, 0), head=(24, 0, 0),
                   jaw=(-38, 0, 0), thigh_r=(58, 0, 0), thigh_l=(54, 0, 0), shin_r=(-70, 0, 0),
                   shin_l=(-66, 0, 0), foot_r=(20, 0, 0), foot_l=(20, 0, 0), root_at=(0, 0, 0.36))
-    land = pose(crouch, arms((60, 20, 0), (-30, 0, 0)), jaw=(6, 0, 0), neck=(-20, 0, 0), head=(18, 0, 0))
+    land = pose(crouch, arms((60, 20, 0), (-30, 0, 0)), jaw=(6, 0, 0))
     return [(0.0, STAND), (0.22, crouch), (0.42, launch), (0.7, flight), (POUNCE_LAND_S, land), (1.3, STAND)]
 
 
 def tail_sweep() -> list:
-    """She coils, low and turned, then spins round on her feet whipping her tail through the ring
-    as it lands at SWEEP_LAND_S, and turns back to face her target."""
-    low = dict(thigh_r=(24, 0, 0), thigh_l=(24, 0, 0), shin_r=(-40, 0, 0), shin_l=(-40, 0, 0),
-               foot_r=(18, 0, 0), foot_l=(18, 0, 0))
-    coil = pose(STAND, low, arms((30, 20, 0), (-40, 0, 0)), tail(-2, -16), root=(0, 0, 30), hips=(-6, 0, 0),
-                neck=(0, 0, -22), head=(10, 0, -12), jaw=(-10, 0, 0))
+    """She coils, low and twisted (hips turned one way, shoulders and head the other, looking back
+    over her shoulder, tail curled round), then spins round on her feet whipping her tail through
+    the ring as it lands at SWEEP_LAND_S, and turns back to face her target."""
+    low = dict(thigh_r=(34, 0, 0), thigh_l=(34, 0, 0), shin_r=(-58, 0, 0), shin_l=(-58, 0, 0),
+               foot_r=(24, 0, 0), foot_l=(24, 0, 0))
+    coil = pose(STAND, low, arms((35, 45, 0), (-50, 0, 0)), tail(-6, -26, (0.4, 0.9, 1.4, 1.8)), root=(0, 0, 40),
+                hips=(-6, 0, 0), chest=(0, 0, -16), neck=(4, 0, -24), head=(6, 0, -20), jaw=(-14, 0, 0))
     whip = pose(STAND, low, arms((10, 40, 0), (-30, 0, 0)), tail(-6, 20), root=(0, 0, -100),
                 hips=(-6, 0, 0), neck=(0, 0, 18), head=(0, 0, 10), jaw=(-24, 0, 0))
     through = pose(STAND, low, arms((10, 40, 0), (-30, 0, 0)), tail(-4, 18), root=(0, 0, -165),
@@ -64,12 +73,12 @@ def tail_sweep() -> list:
 
 
 def call() -> list:
-    """She rears up and roars to the sky (her call for help)."""
-    rear = pose(STAND, arms((40, 30, 0), (-60, 0, 0)), tail(6, 0), hips=(20, 0, 0), chest=(12, 0, 0),
-                neck=(6, 0, 0), head=(4, 0, 0), jaw=(-10, 0, 0), thigh_r=(-14, 0, 0), thigh_l=(-14, 0, 0),
+    """She rears up, throws her head back and roars with her jaws wide (her call for help)."""
+    rear = pose(STAND, arms((45, 30, 0), (-60, 0, 0)), tail(-9, 0, (1.0, 1.0, 0.8, 0.6)), hips=(16, 0, 0), chest=(8, 0, 0),
+                neck=(4, 0, 0), jaw=(-10, 0, 0), thigh_r=(-14, 0, 0), thigh_l=(-14, 0, 0),
                 foot_r=(4, 0, 0), foot_l=(4, 0, 0))
-    roar = pose(rear, neck=(16, 0, 0), head=(26, 0, 0), jaw=(-46, 0, 0), chest=(4, 0, 0))
-    shake = pose(roar, neck=(14, 0, 8), head=(24, 0, -10))
+    roar = pose(rear, chest=(-2, 0, 0), neck=(8, 0, 0), head=(24, 0, 0), jaw=(-44, 0, 0))
+    shake = pose(roar, neck=(-2, 0, 8), head=(-2, 0, -10))
     return [(0.0, STAND), (0.35, rear), (0.6, roar), (0.9, shake), (1.2, roar), (1.6, STAND)]
 
 

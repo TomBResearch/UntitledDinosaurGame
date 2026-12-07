@@ -11,7 +11,7 @@ bone and mouth from row 1).
 import math
 
 import bpy
-from mathutils import Euler, Quaternion, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 import udg_blender as udg
 from udg_blender import Bone, MeshBuilder, Section
@@ -185,7 +185,21 @@ class RaptorSpec:
         self.jaw = 1.0          # lower jaw depth
         self.stripe_cell = "creature_stripe"
         self.mane_size = 1.0    # the mane's feather length
+        self.chest_width = 0.3  # how much the deeper chest widens too (0: deeper only)
+        self.chest_profile = (0.5, 1.0, 1.0, 0.7, 0.3)  # how much of the chest each torso section gets
+        self.neck_top = None    # where the head turns, for an S-curved neck held up (None: NECK_TOP)
+        self.leg_girth = None   # leg thickness (None: girth)
+        self.arm_girth = None   # arm thickness (None: girth)
+        self.legs = 1.0         # leg length: stretches the legs and lifts the rest of her
+        self.thigh = 1.0        # thigh thickness, on top of leg_girth
+        self.tail_length = 1.0  # the tail's length, behind the hips
+        self.arm_length = 1.0   # arm length, from the shoulder
+        self.arm_reach = 0.0    # arms turned forward and up at the shoulder at rest (degrees)
+        self.claws = 1.0        # claw size (the sickle claws and the hands')
+        self.size = 1.0         # everything, after the rest (the data's model.scale is on top)
         self.__dict__.update(kw)
+        self.leg_girth = self.girth if self.leg_girth is None else self.leg_girth
+        self.arm_girth = self.girth if self.arm_girth is None else self.arm_girth
 
 
 # The skeleton (Blender: Z up, facing +Y), at scale 1. data/creatures/*.json model.scale sizes it.
@@ -204,13 +218,62 @@ TAIL = [V((0, -0.05, 0.66)), V((0, -0.38, 0.665)), V((0, -0.72, 0.645)), V((0, -
         V((0, -1.34, 0.58))]
 
 
+def top(sp: "RaptorSpec") -> Vector:
+    """Where the head turns on the neck."""
+    return NECK_TOP if sp.neck_top is None else V(sp.neck_top)
+
+
+TAIL_FROM = -0.1  # tail_length stretches what's behind this (y)
+LEG_BONES = ("thigh_", "shin_", "foot_", "toe_")
+ARM_BONES = ("upperarm_", "forearm_", "hand_")
+
+
+def _share(w: dict, prefixes: tuple) -> float:
+    total = sum(w.values()) or 1.0
+    return sum(v for k, v in w.items() if k.startswith(prefixes)) / total
+
+
+def _plain(sp: "RaptorSpec") -> bool:
+    return (sp.legs == 1.0 and sp.arm_length == 1.0 and sp.arm_reach == 0.0 and sp.size == 1.0
+            and sp.tail_length == 1.0)
+
+
+def reshape(p, w: dict, sp: "RaptorSpec") -> Vector:
+    """A point of the raptor as built (weights w) moved for the spec's proportions: an arm's
+    length (from the shoulder) and reach (turned forward and up about it), longer legs (the legs
+    stretched up from the ground, everything else lifted with the hips), then all of it by size."""
+    p = V(p)
+    a = _share(w, ARM_BONES)
+    if a > 0.0 and (sp.arm_length != 1.0 or sp.arm_reach != 0.0):
+        sh = s(SHOULDER, 1.0 if p.x >= 0.0 else -1.0)
+        d = (p - sh) * (1.0 + (sp.arm_length - 1.0) * a)
+        d = Matrix.Rotation(math.radians(sp.arm_reach * a), 3, "X") @ d
+        p = sh + d
+    if sp.tail_length != 1.0 and p.y < TAIL_FROM:
+        p.y = TAIL_FROM + (p.y - TAIL_FROM) * sp.tail_length
+    if sp.legs != 1.0:
+        k = _share(w, LEG_BONES)
+        p.z = p.z * sp.legs * k + (p.z + (sp.legs - 1.0) * HIP_Z) * (1.0 - k)
+    return p * sp.size
+
+
 def raptor_bones(sp: "RaptorSpec") -> list:
+    out = _raptor_bones(sp)
+    if not _plain(sp):
+        for b in out:
+            w = {b.name: 1.0}
+            b.head = b.head * sp.size if b.name == "root" else reshape(b.head, w, sp)
+            b.tail = b.tail * sp.size if b.name == "root" else reshape(b.tail, w, sp)
+    return out
+
+
+def _raptor_bones(sp: "RaptorSpec") -> list:
     out = [
         Bone("root", (0, 0, 0), (0, 0.25, 0), None, deform=False),
         Bone("hips", (0, -0.05, HIP_Z), (0, 0.18, 0.7), "root"),
         Bone("chest", (0, 0.18, 0.7), (0, 0.4, 0.78), "hips"),
-        Bone("neck", (0, 0.4, 0.78), NECK_TOP, "chest"),
-        Bone("head", NECK_TOP, H(sp, 0, 0.3, 0), "neck"),
+        Bone("neck", (0, 0.4, 0.78), top(sp), "chest"),
+        Bone("head", top(sp), H(sp, 0, 0.3, 0), "neck"),
         Bone("jaw", H(sp, 0, 0.03, -0.04), H(sp, 0, 0.3, -0.06), "head"),
     ]
     parent = "hips"
@@ -249,14 +312,15 @@ def raptor_body(mb: MeshBuilder, sp: RaptorSpec) -> None:
     def deep(y: float, z: float, rx: float, ry: float, w: dict, d: float) -> Section:
         """A torso section, deepened by the chest (d of it): the belly drops, the back stays."""
         ry2 = ry * (1.0 + (sp.chest - 1.0) * d)
-        return Section((0, y, z - (ry2 - ry) * 0.75), rx * (1.0 + (sp.chest - 1.0) * d * 0.3), ry2, w)
+        return Section((0, y, z - (ry2 - ry) * 0.75), rx * (1.0 + (sp.chest - 1.0) * d * sp.chest_width), ry2, w)
 
+    cp = sp.chest_profile
     torso = [
-        deep(0.47, 0.81, 0.1 * g, 0.115 * g, W(chest=1), 0.5),
-        deep(0.37, 0.765, 0.155 * g, 0.175 * g, W(chest=1), 1.0),
-        deep(0.22, 0.715, 0.18 * g, 0.2 * g, W(chest=0.6, hips=0.4), 1.0),
-        deep(0.06, 0.685, 0.17 * g, 0.19 * g, W(hips=1), 0.7),
-        deep(-0.1, 0.675, 0.135 * g, 0.15 * g, W(hips=0.7, tail_1=0.3), 0.3),
+        deep(0.47, 0.81, 0.1 * g, 0.115 * g, W(chest=1), cp[0]),
+        deep(0.37, 0.765, 0.155 * g, 0.175 * g, W(chest=1), cp[1]),
+        deep(0.22, 0.715, 0.18 * g, 0.2 * g, W(chest=0.6, hips=0.4), cp[2]),
+        deep(0.06, 0.685, 0.17 * g, 0.19 * g, W(hips=1), cp[3]),
+        deep(-0.1, 0.675, 0.135 * g, 0.15 * g, W(hips=0.7, tail_1=0.3), cp[4]),
         Section((0, -0.25, 0.67), 0.1 * g, 0.11 * g, W(tail_1=1)),
         Section((0, -0.38, 0.665), 0.08 * g, 0.085 * g, W(tail_1=0.5, tail_2=0.5)),
         Section((0, -0.52, 0.66), 0.065 * g, 0.068 * g, W(tail_2=1)),
@@ -284,12 +348,16 @@ def raptor_body(mb: MeshBuilder, sp: RaptorSpec) -> None:
     # The neck: up from the chest to the head, its throat pale.
     start = faces(mb)
     k = g * sp.neck
-    neck = [
-        Section((0, 0.38, 0.75), 0.12 * k, 0.13 * k, W(chest=1)),
-        Section((0, 0.45, 0.86), 0.095 * k, 0.11 * k, W(chest=0.3, neck=0.7)),
-        Section((0, 0.49, 0.95), 0.085 * k, 0.095 * k, W(neck=1)),
-        Section((0, 0.51, 1.03), 0.08 * k, 0.088 * k, W(neck=0.3, head=0.7)),
-    ]
+    if sp.neck_top is None:
+        neck = [
+            Section((0, 0.38, 0.75), 0.12 * k, 0.13 * k, W(chest=1)),
+            Section((0, 0.45, 0.86), 0.095 * k, 0.11 * k, W(chest=0.3, neck=0.7)),
+            Section((0, 0.49, 0.95), 0.085 * k, 0.095 * k, W(neck=1)),
+            Section((0, 0.51, 1.03), 0.08 * k, 0.088 * k, W(neck=0.3, head=0.7)),
+        ]
+    else:
+        neck = [Section(neck_point(sp, t), neck_radius(sp, t), neck_radius(sp, t) * 1.08, neck_weights(t))
+                for t in (0.0, 0.2, 0.4, 0.6, 0.8, 0.94)]
     udg.tube(mb, neck, n, "creature", cap_start=False, cap_end=False, phase=phase)
     paint(mb, start, lambda c, nrm, cell: "creature_belly" if nrm.y > 0.55 and nrm.z < 0.2 else cell)
 
@@ -301,11 +369,50 @@ def raptor_body(mb: MeshBuilder, sp: RaptorSpec) -> None:
         mane(mb, sp)
     if sp.scars:
         scars(mb, sp)
+    if not _plain(sp):
+        for i in range(len(mb.verts)):
+            mb.verts[i] = reshape(mb.verts[i], mb.weights[i], sp)
+
+
+# The S-curved neck (with neck_top): out of the front of the chest, forward, then up, then forward
+# again under the head, as a curve from t 0 (the chest) to 1 (the neck top).
+NECK_BASE = V((0.0, 0.38, 0.75))
+
+
+def _neck_controls(sp: RaptorSpec) -> list:
+    t = top(sp)
+    return [NECK_BASE, NECK_BASE + V((0.0, 0.15, 0.02)), t + V((0.0, -0.2, -0.12)), t]
+
+
+def neck_point(sp: RaptorSpec, t: float) -> Vector:
+    p0, p1, p2, p3 = _neck_controls(sp)
+    u = 1.0 - t
+    return p0 * u ** 3 + p1 * 3 * u * u * t + p2 * 3 * u * t * t + p3 * t ** 3
+
+
+def neck_tangent(sp: RaptorSpec, t: float) -> Vector:
+    """Along the neck, towards the head."""
+    p0, p1, p2, p3 = _neck_controls(sp)
+    u = 1.0 - t
+    return ((p1 - p0) * 3 * u * u + (p2 - p1) * 6 * u * t + (p3 - p2) * 3 * t * t).normalized()
+
+
+def neck_radius(sp: RaptorSpec, t: float) -> float:
+    return (0.125 - 0.045 * t) * sp.girth * sp.neck
+
+
+def neck_weights(t: float) -> dict:
+    keys = [(0.0, W(chest=1)), (0.25, W(chest=0.5, neck=0.5)), (0.5, W(neck=1)), (0.8, W(neck=1)),
+            (1.0, W(neck=0.3, head=0.7))]
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            return udg.mix(a, b, (t - t0) / (t1 - t0))
+    return keys[-1][1]
 
 
 def H(sp: RaptorSpec, x: float, y: float, z: float) -> Vector:
     """A point on the head, given at head size 1 relative to the neck top."""
-    return NECK_TOP + V((x, y, z)) * sp.head
+    return top(sp) + V((x, y, z)) * sp.head
 
 
 def raptor_head(mb: MeshBuilder, sp: RaptorSpec) -> None:
@@ -366,13 +473,15 @@ def raptor_head(mb: MeshBuilder, sp: RaptorSpec) -> None:
 
 
 def raptor_leg(mb: MeshBuilder, sp: RaptorSpec, n: str, side: float) -> None:
-    g = sp.girth
+    g = sp.leg_girth
+    c = sp.claws
+    th = g * sp.thigh
     thigh, shin, foot, toe = f"thigh_{n}", f"shin_{n}", f"foot_{n}", f"toe_{n}"
     start = faces(mb)
     udg.tube(mb, [
-        Section(s((0.07, 0.0, 0.72), side), 0.1 * g, 0.13 * g, W(hips=0.6, **{thigh: 0.4})),
-        Section(s((0.125, 0.05, 0.6), side), 0.125 * g, 0.16 * g, {thigh: 1}),
-        Section(s((0.14, 0.12, 0.47), side), 0.095 * g, 0.115 * g, {thigh: 1}),
+        Section(s((0.07, 0.0, 0.72), side), 0.1 * th, 0.13 * th, W(hips=0.6, **{thigh: 0.4})),
+        Section(s((0.125, 0.05, 0.6), side), 0.125 * th, 0.16 * th, {thigh: 1}),
+        Section(s((0.14, 0.12, 0.47), side), 0.095 * th, 0.115 * th, {thigh: 1}),
         Section(s(KNEE, side), 0.062 * g, 0.068 * g, {thigh: 0.5, shin: 0.5}),
         Section(s((0.14, 0.07, 0.265), side), 0.052 * g, 0.058 * g, {shin: 1}),
         Section(s(ANKLE, side), 0.04 * g, 0.044 * g, {shin: 0.5, foot: 0.5}),
@@ -387,13 +496,15 @@ def raptor_leg(mb: MeshBuilder, sp: RaptorSpec, n: str, side: float) -> None:
         udg.tube(mb, [Section(base, 0.026 * g, 0.026 * g, {toe: 1}),
                       Section(tip, 0.018 * g, 0.018 * g, {toe: 1})], 4, "creature_shade", cap_start=False,
                  cap_end=False)
-        udg.spike(mb, tip, tip + V((0.0, 0.05 * g, -0.018)), 0.018 * g, 4, {toe: 1}, "claw")
+        udg.spike(mb, tip, tip + V((0.0, 0.05 * g, -0.018)) * c ** 0.5, 0.018 * g, 4, {toe: 1}, "claw")
     claw_base = s((0.105, 0.04, 0.05), side)
-    udg.spike(mb, claw_base, claw_base + V((-0.012 * side, 0.07 * g, 0.07 * g)), 0.024 * g, 4, {toe: 1}, "claw")
+    udg.spike(mb, claw_base, claw_base + V((-0.012 * side, 0.07 * g, 0.07 * g)) * c, 0.024 * g * c ** 0.5, 4,
+              {toe: 1}, "claw")
 
 
 def raptor_arm(mb: MeshBuilder, sp: RaptorSpec, n: str, side: float) -> None:
-    g = sp.girth
+    g = sp.arm_girth
+    c = sp.claws
     up, fore, hand = f"upperarm_{n}", f"forearm_{n}", f"hand_{n}"
     udg.tube(mb, [
         Section(s((0.06, 0.36, 0.72), side), 0.045 * g, 0.05 * g, W(chest=0.5, **{up: 0.5})),
@@ -403,7 +514,8 @@ def raptor_arm(mb: MeshBuilder, sp: RaptorSpec, n: str, side: float) -> None:
     ], 5, "creature", cap_start=False)
     for dz, dx in ((0.0, 0.0), (0.025, 0.02), (-0.02, -0.02)):
         base = s(WRIST, side) + V((dx * side, 0.01, dz))
-        udg.spike(mb, base, s(HAND_TIP, side) + V((dx * side, 0.0, dz - 0.02)), 0.017 * g, 3, {hand: 1}, "claw")
+        tip = s(HAND_TIP, side) + V((dx * side, 0.0, dz - 0.02))
+        udg.spike(mb, base, base + (tip - base) * c, 0.017 * g * c ** 0.5, 3, {hand: 1}, "claw")
     # Feathers along the back of the forearm.
     for t in (0.2, 0.6):
         base = s(ELBOW, side).lerp(s(WRIST, side), t)
@@ -412,38 +524,45 @@ def raptor_arm(mb: MeshBuilder, sp: RaptorSpec, n: str, side: float) -> None:
 
 
 def mane(mb: MeshBuilder, sp: RaptorSpec) -> None:
-    """The matriarch's mane, as on raptor-matriarch.png: a big ruff of broad dark quills from the top
-    of her head down her neck to her shoulders, standing up and fanning out round the sides, with a
-    tuft on each cheek, and shorter feathers down her back."""
+    """The matriarch's mane, as on raptor-matriarch.png: layered rows of broad quills swept back
+    from the top of her head, lying back down her neck (with neck_top) and over her shoulders, dark
+    ones between ones in her own colour, with a tuft on each cheek, and shorter feathers down her
+    back."""
     g, h, m = sp.girth, sp.head, sp.mane_size
-    wide = (-100.0, -66.0, -33.0, 0.0, 33.0, 66.0, 100.0)
-    mid = (-84.0, -50.0, -17.0, 17.0, 50.0, 84.0)
-    # Along the mane: (centre, radius, weights, feather length, angles from the top in degrees, lift).
-    k = g * sp.neck
-    path = [
-        (H(sp, 0.0, 0.05, 0.06), 0.06 * h, W(head=1), 0.16, (-40.0, 0.0, 40.0), 0.9),
-        (H(sp, 0.0, -0.01, 0.03), 0.085 * h, W(head=1), 0.24, (-70.0, -35.0, 0.0, 35.0, 70.0), 0.8),
-        (H(sp, 0.0, -0.07, 0.0), 0.085 * h, W(head=0.6, neck=0.4), 0.3, mid, 0.7),
-        (V((0, 0.5, 0.98)), 0.095 * k, W(neck=1), 0.33, wide, 0.6),
-        (V((0, 0.47, 0.9)), 0.105 * k, W(neck=1), 0.33, mid, 0.5),
-        (V((0, 0.43, 0.83)), 0.12 * k, W(neck=0.5, chest=0.5), 0.3, wide, 0.4),
-        (V((0, 0.36, 0.8)), 0.16 * g, W(chest=1), 0.26, (-60.0, -30.0, 0.0, 30.0, 60.0), 0.3),
-        (V((0, 0.24, 0.78)), 0.18 * g, W(chest=0.6, hips=0.4), 0.2, (-30.0, 0.0, 30.0), 0.2),
-        (V((0, 0.1, 0.76)), 0.17 * g, W(hips=1), 0.16, (-14.0, 14.0), 0.15),
-        (V((0, -0.04, 0.74)), 0.14 * g, W(hips=0.7, tail_1=0.3), 0.12, (0.0,), 0.1),
+    x_axis = V((1.0, 0.0, 0.0))
+    wide = (-96.0, -64.0, -32.0, 0.0, 32.0, 64.0, 96.0)
+    mid = (-80.0, -48.0, -16.0, 16.0, 48.0, 80.0)
+    # Rows: (centre, along the body towards the head, radius across, radius up, weights, quill
+    # length, angles from the top in degrees, lift off the surface).
+    skull = (H(sp, 0, 0.3, 0) - top(sp)).normalized()
+    rows = [
+        (H(sp, 0, 0.07, 0.03), skull, 0.06 * h, 0.06 * h, W(head=1), 0.2, (-36.0, 0.0, 36.0), 0.35),
+        (H(sp, 0, 0.0, 0.015), skull, 0.085 * h, 0.075 * h, W(head=1), 0.27, (-64.0, -22.0, 22.0, 64.0), 0.3),
     ]
-    for row, (centre, r, w, length, angles, lift) in enumerate(path):
+    for i, (t, length, lift) in enumerate(((0.96, 0.32, 0.26), (0.8, 0.34, 0.22), (0.63, 0.34, 0.18),
+                                           (0.46, 0.32, 0.14), (0.29, 0.3, 0.1), (0.12, 0.27, 0.07))):
+        r = neck_radius(sp, t)
+        rows.append((neck_point(sp, t), neck_tangent(sp, t), r, r * 1.08, neck_weights(t), length,
+                     wide if i % 2 == 0 else mid, lift))
+    ahead = V((0.0, 1.0, 0.0))
+    for y, z, rx, ry, w, length, angles in (
+            (0.33, 0.755, 0.16, 0.185, W(chest=1), 0.24, (-56.0, -19.0, 19.0, 56.0)),
+            (0.2, 0.71, 0.18, 0.2, W(chest=0.6, hips=0.4), 0.2, (-36.0, 0.0, 36.0)),
+            (0.06, 0.685, 0.17, 0.19, W(hips=1), 0.15, (-14.0, 14.0)),
+            (-0.1, 0.675, 0.135, 0.15, W(hips=0.7, tail_1=0.3), 0.11, (0.0,))):
+        rows.append((V((0.0, y, z)), ahead, rx * g, ry * g, w, length, angles, 0.05))
+    for row, (centre, along, rx, ry, w, length, angles, lift) in enumerate(rows):
+        dorsal = x_axis.cross(along).normalized()
         for i, a in enumerate(angles):
             t = math.radians(a)
-            out = V((math.sin(t), 0.0, math.cos(t)))
-            base = centre + out * r * 0.8
-            d = (V((0.0, -1.0, lift * 0.6)) + out * 0.4).normalized()
+            out = x_axis * math.sin(t) + dorsal * math.cos(t)
+            base = centre + (x_axis * math.sin(t) * rx + dorsal * math.cos(t) * ry) * 0.85
+            d = (-along + out * 0.4 + dorsal * lift).normalized()
             tip = base + d * length * m * h ** 0.5
-            tangent = V((math.cos(t), 0.0, -math.sin(t)))
-            # Dark quills between ones in her own colour, as on the concept.
+            across = x_axis * math.cos(t) - dorsal * math.sin(t)
             dark = (row + i) % 2 == 0
             udg.spike(mb, base, tip, length * m * 0.36, 4, w, "creature_dark" if dark else "creature",
-                      ref=tuple(tangent), flat=0.25, tip_cell=None if dark else "creature_shade")
+                      ref=tuple(across), flat=0.25, tip_cell=None if dark else "creature_shade")
     # A tuft of feathers on each cheek, swept back.
     for _, side in SIDES:
         for dz, ln in ((0.03, 0.14), (-0.02, 0.12)):
@@ -462,7 +581,7 @@ def scars(mb: MeshBuilder, sp: RaptorSpec) -> None:
         udg.slab(mb, pts, 0.006, out, lambda p: w, "creature_light")
 
     for n, side in SIDES:
-        c = s((0.125 + 0.125 * sp.girth * 0.97, 0.05, 0.6), side)
+        c = s((0.125 + 0.125 * sp.leg_girth * sp.thigh * 0.97, 0.05, 0.6), side)
         out = V((side, 0.0, 0.0))
         w = {f"thigh_{n}": 1.0}
         for dy in (-0.05, 0.0, 0.05):

@@ -183,9 +183,10 @@ func test_the_walk_cycle_follows_the_distance() -> void:
 	var stride := CreatureModel.info("small_raptor")["walk"] as float
 	var length := v.model().animation_length(CreatureModel.WALK)
 	assert_almost_eq(v.model().animation_position(), 0.4 / stride * length, 0.01)
-	# The matriarch is bigger, so her strides are longer.
+	# The matriarch's stride is her model's at her size (data's model.scale, 1.8).
 	var her := _view("raptor_matriarch", 250)
-	assert_almost_eq(her.stride_m(CreatureModel.WALK), stride * 1.8, 0.001)
+	var hers := CreatureModel.info("raptor_matriarch")["walk"] as float
+	assert_almost_eq(her.stride_m(CreatureModel.WALK), hers * 1.8, 0.001)
 
 
 func test_the_creature_row_matches_the_palette_file() -> void:
