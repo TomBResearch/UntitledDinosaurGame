@@ -82,15 +82,12 @@ func _build() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-50.0, 35.0, 0.0)
-	sun.shadow_enabled = true
 	_scene_root.add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.62, 0.78, 0.9)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.8, 0.85)
-	env.ambient_light_energy = 0.5
+	env.background_color = Lighting.SKY_COLOUR
+	Lighting.apply(sun, env)
 	var world_env := WorldEnvironment.new()
 	world_env.name = "Environment"
 	world_env.environment = env

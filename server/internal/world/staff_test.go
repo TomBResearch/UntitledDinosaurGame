@@ -80,6 +80,31 @@ func TestDevRolesOffIgnoreTheTicketsRole(t *testing.T) {
 	expectKick(t, ctx, c, proto.KickReasonBadTicket)
 }
 
+// A dev ticket can carry a look (to try the caveman's looks locally), which everyone sees; a
+// malformed one is refused like any bad ticket.
+func TestADevTicketsLookIsShownToOthers(t *testing.T) {
+	w := startWorld(t, nil)
+	ctx := testCtx(t)
+	joinDev(t, ctx, w, "dev:Krog/broad,tone_5,topknot,black,long")
+	ugg, _, _ := joinDev(t, ctx, w, "dev:Ugg")
+	for {
+		e := readUntil[*proto.EntityEnter](t, ctx, ugg)
+		if e.Name != "Krog" {
+			continue
+		}
+		want := proto.Look{BodyType: "broad", SkinTone: "tone_5", HairStyle: "topknot", HairColour: "black", Beard: "long"}
+		if e.Look == nil || *e.Look != want {
+			t.Fatalf("Krog's look %+v", e.Look)
+		}
+		break
+	}
+	for _, bad := range []string{"dev:Bad/broad,tone_5", "dev:Bad/broad,tone 5,topknot,black,long", "dev:Bad/"} {
+		c := w.dial(ctx, "/w/dev")
+		send(t, ctx, c, w.hello(bad))
+		expectKick(t, ctx, c, proto.KickReasonBadTicket)
+	}
+}
+
 // A ticket player's saved mute is loaded with their character: they're told on joining, with what's
 // left, and their chat is refused.
 func TestASavedMuteHoldsOnJoining(t *testing.T) {

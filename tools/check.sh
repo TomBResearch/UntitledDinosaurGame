@@ -2,7 +2,7 @@
 # The fast check (ADR 0009). Same as the CI fast lane. Run it before every push; target under 60 s.
 #
 #   tools/check.sh          # everything
-#   tools/check.sh go       # Go only (format, vet, staticcheck, tests, data, protocol, region and sound staleness, site build)
+#   tools/check.sh go       # Go only (format, vet, staticcheck, tests, data, protocol, region, sound and model staleness, site build)
 #   tools/check.sh godot    # data + Godot only (import, GUT)
 #
 # Env: GODOT (path to Godot 4.7.2; defaults to the Mac app), STATICCHECK (path, optional locally).
@@ -33,6 +33,14 @@ run_site() {
 run_audio() {
   step "Sounds: client/assets/audio matches assets-src/audio"
   python3 "$REPO_ROOT/tools/synth-audio.py" --check
+}
+
+# Every model must match its script (docs/design/art.md#the-pipeline). Always checks the source hash
+# each .glb records; where Blender 5.3 is installed it also rebuilds them in a scratch folder and
+# compares bytes. CI has no Blender, so there it checks the hashes only and says so.
+run_models() {
+  step "Models: client/assets/models matches assets-src/models"
+  python3 "$REPO_ROOT/tools/build-models.py" --check --quiet
 }
 
 # Each region scene's export must be current (ADR 0004). Hash only: no bake or export here.
@@ -100,8 +108,8 @@ run_godot() {
 }
 
 case "$PART" in
-  all) run_data; run_proto; run_regions; run_audio; run_site; run_go; run_godot ;;
-  go) run_data; run_proto; run_regions; run_audio; run_site; run_go ;;
+  all) run_data; run_proto; run_regions; run_audio; run_models; run_site; run_go; run_godot ;;
+  go) run_data; run_proto; run_regions; run_audio; run_models; run_site; run_go ;;
   godot) run_data; run_godot ;;
   *) echo "usage: tools/check.sh [all|go|godot]" >&2; exit 2 ;;
 esac

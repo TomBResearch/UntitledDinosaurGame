@@ -88,6 +88,11 @@ func weapon_of(id: String) -> Dictionary:
 	return JsonRead.object(JsonRead.object(_def(id), "equip"), "weapon")
 
 
+## The equipment slot an item is worn in ("main_hand", "legs", …), or "" if it isn't worn.
+func slot_of(id: String) -> String:
+	return JsonRead.text(JsonRead.object(_def(id), "equip"), "slot")
+
+
 func is_stackable(id: String) -> bool:
 	return _def(id).get("stackable", false) == true
 

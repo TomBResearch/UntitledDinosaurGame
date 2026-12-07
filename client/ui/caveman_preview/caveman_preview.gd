@@ -13,12 +13,15 @@ var _dragging: bool = false
 @onready var _caveman: CavemanModel = $View/Stage/Caveman
 @onready var _camera: Camera3D = $View/Stage/Camera
 @onready var _sun: DirectionalLight3D = $View/Stage/Sun
+@onready var _env: WorldEnvironment = $View/Stage/Env
 
 
 func _ready() -> void:
 	_camera.look_at_from_position(Vector3(0.0, 1.25, -3.1), Vector3(0.0, 0.95, 0.0))
 	# Light from in front, above and to one side, so the face is lit.
 	_sun.look_at_from_position(Vector3(1.6, 3.2, -2.6), Vector3(0.0, 1.0, 0.0))
+	# The game's daylight, so a look reads the same here as in the world.
+	Lighting.apply(_sun, _env.environment)
 	_caveman.rotation.y = 0.0
 
 

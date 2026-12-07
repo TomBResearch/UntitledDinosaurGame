@@ -22,9 +22,9 @@ Folders marked *(planned)* don't exist yet. They're created by the M0 task that 
 | `data/` | Game content as JSON: items, creatures, drop tables, skills, recipes, quests, XP curve. One source of truth for client and server. | Private |
 | `site/` | Theme for the built wiki and docs site: `page.html` and `site.css` ([ADR 0012](docs/decisions/0012-static-site-generator.md)) | Private |
 | `protocol/` | Network message schema (`messages.schema`) and shared test vectors. Go and GDScript codecs are generated from it. | Private |
-| `assets-src/` | `audio/`: the recipe of every sound, built into `client/assets/audio/` by `tools/synth-audio.py` ([content-pipeline.md](docs/architecture/content-pipeline.md#sound)). Later, Blender sources and licences (Git LFS). | Private |
+| `assets-src/` | `models/`: the Python script of every model, run by headless Blender into `client/assets/models/` by `tools/build-models.py`, and the shared palette ([content-pipeline.md](docs/architecture/content-pipeline.md#models), [art.md](docs/design/art.md)). `concept/`: the concept art (reference only). `audio/`: the recipe of every sound, built into `client/assets/audio/` by `tools/synth-audio.py` ([content-pipeline.md](docs/architecture/content-pipeline.md#sound)). Git LFS only for any `.blend` files. | Private |
 | `infra/` | `production/`: the live stack's Compose file, Caddyfile and nginx file. `server/`: the server image. `dev/`: local Postgres for the API. | Private |
-| `tools/` | Scripts: `check.sh` (fast check), `synth-audio.py` (builds every sound from its recipe), `slow-tests.sh`, `check-links.py`, `build-site.sh`, `emit-wiki.sh`, `export-regions.sh`, `deploy.sh`, `backup.sh` (and `test-backup.sh`), `set-passwords.sh`, `set-secrets.sh`, `serve-local.py` (the site locally, as Caddy serves it). | Private |
+| `tools/` | Scripts: `check.sh` (fast check), `synth-audio.py` (builds every sound from its recipe), `build-models.py` (builds every model in headless Blender), `slow-tests.sh`, `check-links.py`, `build-site.sh`, `emit-wiki.sh`, `export-regions.sh`, `deploy.sh`, `backup.sh` (and `test-backup.sh`), `set-passwords.sh`, `set-secrets.sh`, `serve-local.py` (the site locally, as Caddy serves it). | Private |
 
 The **shared account platform** (login, roles, Premium, bans, friends) is a separate service in the owner's repo `TomBResearch/UntitledAccountSystem`, live at `accounts.untitledgames.co.uk`. What this game uses from it is in [docs/architecture/accounts.md](docs/architecture/accounts.md).
 
@@ -43,10 +43,11 @@ The **shared account platform** (login, roles, Premium, bans, friends) is a sepa
 
 | Task | Command |
 |---|---|
-| **Fast check (run before every push)** | `tools/check.sh`: data validation, protocol, region export and sound staleness, the site build (leak guard), Go format, vet, staticcheck and tests, then Godot import and GUT. About 3 s locally. `tools/check.sh go` and `tools/check.sh godot` run one half. |
+| **Fast check (run before every push)** | `tools/check.sh`: data validation, protocol, region export, sound and model staleness, the site build (leak guard), Go format, vet, staticcheck and tests, then Godot import and GUT. About 3 s locally. `tools/check.sh go` and `tools/check.sh godot` run one half. |
 | Validate data and regenerate `client/data/` | `cd server && go run ./cmd/dataval -data ../data -emit-client ../client/data` (the check does this) |
 | Regenerate the wiki's XP table (after editing `data/progression.json`; the check fails if it's stale) | `tools/emit-wiki.sh` |
 | Rebuild the sounds (after editing a recipe in `assets-src/audio/`; the check fails if they're stale) | `tools/synth-audio.py` (Python 3, standard library only). See [content-pipeline.md](docs/architecture/content-pipeline.md#sound). |
+| Rebuild the models (after editing a script in `assets-src/models/`, `palette.json` or `data/appearance.json`; the check fails if they're stale) | `tools/build-models.py` (needs Blender 5.3; `--preview DIR` renders previews). See [content-pipeline.md](docs/architecture/content-pipeline.md#models). |
 | Regenerate protocol codecs (after editing `protocol/messages.schema`) | `tools/protogen.sh`. See [protocol/README.md](protocol/README.md). |
 | Docs link check | `python3 tools/check-links.py` |
 | Build the wiki and docs site (`build/site/wiki/` is published pages only, `build/site/dev/` is all docs plus a wiki preview). Fails if a published wiki page links into `docs/` or to a draft. | `tools/build-site.sh` (add `--serve` to view it at `http://localhost:8070/wiki/` and `/dev/`). See [site.md](docs/operations/site.md). |
