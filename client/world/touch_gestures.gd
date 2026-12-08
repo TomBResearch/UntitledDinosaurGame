@@ -20,6 +20,8 @@ signal held(at: Vector2)
 signal dragged(relative: Vector2)
 ## Two fingers pinched: multiply the camera's distance by factor (under 1 when they spread).
 signal pinched(factor: float)
+## A first finger landed on the world at at (before it's known what it will be).
+signal touch_started(at: Vector2)
 
 ## How long a finger must stay still to be a hold rather than a tap (seconds).
 const HOLD_S := 0.45
@@ -31,7 +33,7 @@ enum State {
 	PENDING, ## One finger down and still: a tap if it lifts now, a hold if it waits.
 	DRAGGING, ## One finger moving: turning the camera.
 	PINCHING, ## Two fingers down: zooming.
-	DONE, ## The gesture is over (a hold, or a pinch with a finger left): nothing until all lift.
+	DONE, ## The gesture is over (a pinch with a finger left): nothing until all lift.
 }
 
 var state := State.IDLE
@@ -46,9 +48,32 @@ var _down_ms: int = 0
 var _pinch_gap: float = 0.0
 
 
+## A lift can be lost: a hold opens a menu under the finger, and the menu (a popup window) gets the
+## lift, not the world. A finger left behind here would make every later touch a second finger, so
+## a drag would zoom. Godot makes up a mouse press from a touch only when it knows of no other
+## finger down, and sends it before the touch itself: when one comes, any finger still held here is
+## stale and is forgotten.
+func _input(event: InputEvent) -> void:
+	var b := event as InputEventMouseButton
+	if b != null and b.pressed and b.device == InputEvent.DEVICE_ID_EMULATION:
+		reset()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if handle(event):
 		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	# Lifts while the page is in the background never arrive.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		reset()
+
+
+## Forgets every finger: whatever they do next is ignored until they lift and land again.
+func reset() -> void:
+	_touches.clear()
+	state = State.IDLE
 
 
 func _process(delta: float) -> void:
@@ -76,7 +101,8 @@ func advance(delta: float) -> void:
 		return
 	_held_s = maxf(_held_s + delta, _real_held_s())
 	if _held_s >= HOLD_S:
-		state = State.DONE
+		# The hold is done with its finger: the menu it opens gets the lift, so let go of it now.
+		reset()
 		held.emit(_start)
 
 
@@ -92,6 +118,7 @@ func _down(index: int, at: Vector2) -> void:
 			_start = at
 			_held_s = 0.0
 			_down_ms = Time.get_ticks_msec()
+			touch_started.emit(at)
 		2:
 			# A second finger turns whatever the first was doing into a pinch.
 			state = State.PINCHING

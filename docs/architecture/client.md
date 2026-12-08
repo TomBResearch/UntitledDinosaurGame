@@ -107,12 +107,17 @@ On a touch screen (`TouchGestures`, `world/touch_gestures.gd`):
 - **Routing.** Godot makes mouse clicks from touches (`DEVICE_ID_EMULATION`). Panels and buttons use those as they would a mouse, so taps on them work unchanged, and they take the touch itself, so it never reaches the world.
   - Over the world, the game screen ignores the made-up clicks. `TouchGestures` reads the touch events in `_unhandled_input` instead and calls the same `world_click` a mouse does.
   - So a tap acts when the finger lifts, not when it lands, and a drag or a hold is never also a tap. A mouse is unchanged.
+- **Lost lifts.** A finger's lift can go somewhere other than the world: a hold opens a menu (a popup window) under the finger, and the popup gets the lift. A finger left in `TouchGestures` would make every later touch a second finger, so drags would zoom until the page was reloaded. So:
+  - A hold forgets its finger as soon as it fires.
+  - Godot makes up a mouse press from a touch only when it knows of no other finger down, and sends it before the touch. `TouchGestures._input` forgets every finger when one comes, so any lost lift heals on the next touch.
+  - Losing focus (the page in the background) forgets them too.
+- **A tap that closes a menu does nothing else**, like a click: the menu closes as the finger lands, so the game notes whether one was open then (`touch_started`) and drops the tap.
 - **Holds use the real time** as well as summed frame deltas: the engine caps each frame's delta, so on slow frames summed deltas fall behind, and a hold would come out as a tap. A hold still pending when the finger lifts counts as a hold.
 - **Item slots** (`ItemSlotView`) time a hold on the made-up left button themselves, since a panel takes its own touches. A mouse held down is never a hold.
 - **Menus keep clear of the finger.** A hold opens its menu while the finger is still down, and Godot's `PopupMenu` picks the option under a held button when it's let go (after 400 ms). `ContextMenu.open_at` moves a menu that a held finger would be over to just below it, or above if there's no room.
 - **The phone's keyboard** is Godot's web virtual keyboard (`html/experimental_virtual_keyboard` in the Web export preset). It's only used where the browser has touch, so desktop typing is unchanged.
 - **Not yet:** a layout for phone-sized screens. The HUD is laid out for 1280×720, so on a phone in landscape the chat, inventory and ability bar crowd the view. Tablets fit.
-- **Tests** (`tests/test_touch.gd`): tap, hold, drag, pinch, cancelled and panel touches, the game acting on gestures and not on made-up clicks, slot holds, the chat hint and menu placement. Checked in a web build with synthetic touch events at 740×400.
+- **Tests** (`tests/test_touch.gd`): tap, hold, drag, pinch, cancelled and panel touches, lost lifts after a hold or elsewhere, the tap that closes a menu, the game acting on gestures and not on made-up clicks, slot holds, the chat hint and menu placement. Checked in a web build with synthetic touch events at 740×400.
 
 Clicks pick entities by raycasting against simple collision shapes on the entity scenes. Ground clicks raycast against the terrain collision. A left click acts on the first thing the ray hits; a right click lists everything the ray passes through (see [the world menu](#the-world-menu)).
 
