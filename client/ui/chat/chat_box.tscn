@@ -63,5 +63,5 @@ caret_blink = true
 
 [node name="Hint" type="Label" parent="Panel/Box"]
 layout_mode = 2
-text = "Press Enter to chat"
+text = "Press Enter or tap here to chat"
 label_settings = SubResource("HintText")

@@ -1,7 +1,7 @@
 ---
 title: Chat
 status: draft
-updated: 2026-12-06
+updated: 2026-12-08
 ---
 
 # Chat
@@ -10,8 +10,8 @@ Talk to the cavemen around you.
 
 ## How to chat
 
-1. Press **Enter**. A box opens at the bottom left of the screen.
-2. Type your message and press **Enter** to say it. Press **Esc** to change your mind.
+1. Press **Enter**, or tap **Press Enter or tap here to chat** on a touch screen. A box opens at the bottom left of the screen.
+2. Type your message and press **Enter** to say it. Press **Esc** to change your mind (on a touch screen, send it empty).
 
 While you're typing, you can still click the ground to walk.
 

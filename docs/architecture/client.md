@@ -94,6 +94,26 @@ With a platform session, `main.gd`'s `_on_signed_in()` goes: character list → 
 | Mouse wheel | Camera zoom |
 | Enter | Chat |
 
+On a touch screen (`TouchGestures`, `world/touch_gestures.gd`):
+
+| Touch | Action |
+|---|---|
+| Tap | A left click, where the finger lifts |
+| Tap and hold (`HOLD_S`, 0.45 s, finger within `DRAG_START_PX`, 14 px) | A right click: the world menu, or an item slot's menu |
+| One-finger drag | Orbit the camera, as a middle drag |
+| Two-finger pinch | Zoom: the camera's distance times the old gap over the new |
+| Tap on the chat hint | Opens the chat, and the phone's keyboard |
+
+- **Routing.** Godot makes mouse clicks from touches (`DEVICE_ID_EMULATION`). Panels and buttons use those as they would a mouse, so taps on them work unchanged, and they take the touch itself, so it never reaches the world.
+  - Over the world, the game screen ignores the made-up clicks. `TouchGestures` reads the touch events in `_unhandled_input` instead and calls the same `world_click` a mouse does.
+  - So a tap acts when the finger lifts, not when it lands, and a drag or a hold is never also a tap. A mouse is unchanged.
+- **Holds use the real time** as well as summed frame deltas: the engine caps each frame's delta, so on slow frames summed deltas fall behind, and a hold would come out as a tap. A hold still pending when the finger lifts counts as a hold.
+- **Item slots** (`ItemSlotView`) time a hold on the made-up left button themselves, since a panel takes its own touches. A mouse held down is never a hold.
+- **Menus keep clear of the finger.** A hold opens its menu while the finger is still down, and Godot's `PopupMenu` picks the option under a held button when it's let go (after 400 ms). `ContextMenu.open_at` moves a menu that a held finger would be over to just below it, or above if there's no room.
+- **The phone's keyboard** is Godot's web virtual keyboard (`html/experimental_virtual_keyboard` in the Web export preset). It's only used where the browser has touch, so desktop typing is unchanged.
+- **Not yet:** a layout for phone-sized screens. The HUD is laid out for 1280×720, so on a phone in landscape the chat, inventory and ability bar crowd the view. Tablets fit.
+- **Tests** (`tests/test_touch.gd`): tap, hold, drag, pinch, cancelled and panel touches, the game acting on gestures and not on made-up clicks, slot holds, the chat hint and menu placement. Checked in a web build with synthetic touch events at 740×400.
+
 Clicks pick entities by raycasting against simple collision shapes on the entity scenes. Ground clicks raycast against the terrain collision. A left click acts on the first thing the ray hits; a right click lists everything the ray passes through (see [the world menu](#the-world-menu)).
 
 ### Right-click menus

@@ -25,6 +25,7 @@ Agents: if your task depends on one of these, **ask the owner** before building.
 
 | Date | Question | Answer |
 |---|---|---|
+| 2026-12-08 | Mobile browsers: touch controls (M7) | Touch controls now: a tap is a left click, a tap and hold a right click (in the world and on item slots), a one-finger drag turns the camera, a pinch zooms, and a tap on the chat hint opens the chat with the phone's keyboard. A layout that fits a phone screen is a later task; tablets fit as they are. |
 | 2026-12-07 | M7 gear: the tool while gathering | **Show it.** Tools work from the inventory, so most players gather with nothing equipped. While a player gathers, the caveman holds the tool the server picked (`gather_started.tool_id`; the server stays the authority on which tool), then goes back to his equipped main hand when gathering stops ([networking.md](architecture/networking.md#server--client-events), [client.md](architecture/client.md#gathering)). |
 | 2026-12-06 | M7 art | The greybox is **dressed as the starting valley**, keeping its layout and placed content. Models are **made by us in Blender**, with no downloaded packs. |
 | 2026-12-06 | M7 sound | **Synthesised by our own script** from recipes in the repo. No music yet. |

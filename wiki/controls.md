@@ -1,12 +1,12 @@
 ---
 title: Controls
 status: draft
-updated: 2026-12-06
+updated: 2026-12-08
 ---
 
 # Controls
 
-You play with the mouse, and the keyboard for chat and abilities.
+You play with the mouse, and the keyboard for chat and abilities. On a tablet or phone you can play by touch ([below](#touch-screens)).
 
 | To… | Do this |
 |---|---|
@@ -32,6 +32,22 @@ You play with the mouse, and the keyboard for chat and abilities.
 | See what a click will do | Point at something: a small label by the mouse says what a left click does, like **Chop Fern tree** or **Attack Small raptor** |
 | Change the volume, or mute | Press **Settings** at the top right. Drag **Volume**, or tick **Mute all sound**. Your choice is kept in this browser for next time. |
 | Close a right-click menu | Move the mouse off it, or click anywhere else. Clicking elsewhere only closes the menu: you don't walk there. |
+
+## Touch screens
+
+On a tablet or phone, your fingers do what the mouse does:
+
+| To… | Do this |
+|---|---|
+| Walk, attack, gather, talk or take | Tap, as you would left-click |
+| See every option | Tap and hold for half a second, as you would right-click. The menu opens just below your finger: tap an option. |
+| Use or drop an item | Tap it in your inventory to use it, or tap and hold for every option |
+| Turn the camera | Drag one finger across the world |
+| Zoom in or out | Pinch with two fingers |
+| Chat | Tap **Press Enter or tap here to chat** at the bottom of the chat box, type, then press your keyboard's Enter or Go |
+| Use an ability | Tap its button on the ability bar. For **Dash**, tap the button, then tap where to dash. |
+
+The game is laid out for bigger screens for now, so on a phone the panels take up a lot of the view. It's best played on a tablet or with your phone turned sideways.
 
 Sound starts after your first click or key press: browsers keep a page quiet until you've used it. You hear things happening near you, louder the closer they are; your own footsteps and swings, level-ups and button clicks are always clear.
 

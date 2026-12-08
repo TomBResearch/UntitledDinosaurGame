@@ -3,7 +3,8 @@ extends PanelContainer
 ## One slot of the inventory or equipment panel. There are no item icons yet, so a filled slot
 ## shows the item's name in small type, and the quantity in the corner for a stack. Left click
 ## activates it, right click asks for its menu, and inventory items can be dragged to another
-## inventory slot.
+## inventory slot. On a touch screen a tap activates it and a tap and hold (TouchGestures.HOLD_S,
+## finger kept still) asks for its menu.
 
 signal activated(slot: int)
 signal menu_requested(slot: int, at: Vector2)
@@ -22,6 +23,13 @@ var draggable: bool = false
 var item_id: String = ""
 var qty: int = 0
 
+## A finger is down on this slot and hasn't moved: how long for (seconds), or -1 if none is.
+var _touch_s: float = -1.0
+var _touch_at := Vector2.ZERO
+var _touch_down_ms: int = 0
+## The finger down now was held long enough to ask for the menu, so lifting it does nothing.
+var _touch_held := false
+
 var _style := StyleBoxFlat.new()
 var _name := Label.new()
 var _qty := Label.new()
@@ -30,6 +38,7 @@ var _qty := Label.new()
 func _init() -> void:
 	custom_minimum_size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_process(false) # only while a finger is down on it
 	_style.set_corner_radius_all(4)
 	_style.set_content_margin_all(3)
 	add_theme_stylebox_override("panel", _style)
@@ -92,15 +101,49 @@ static func quantity_text(amount: int) -> String:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var m := event as InputEventMouseMotion
+	if m != null and _touch_s >= 0.0 and m.global_position.distance_to(_touch_at) >= TouchGestures.DRAG_START_PX:
+		_touch_s = -1.0 # a drag, not a hold
+		return
 	var b := event as InputEventMouseButton
 	if b == null or is_empty():
 		return
-	if b.button_index == MOUSE_BUTTON_LEFT and not b.pressed:
-		activated.emit(slot)
+	var touch := b.device == InputEvent.DEVICE_ID_EMULATION
+	if b.button_index == MOUSE_BUTTON_LEFT and b.pressed and touch:
+		_touch_s = 0.0
+		_touch_down_ms = Time.get_ticks_msec()
+		_touch_at = b.global_position
+		_touch_held = false
+		set_process(true)
+	elif b.button_index == MOUSE_BUTTON_LEFT and not b.pressed:
+		advance_touch(0.0) # a slow frame may not have seen the hold yet
+		_touch_s = -1.0
+		if not _touch_held:
+			activated.emit(slot)
+		_touch_held = false
 		accept_event()
 	elif b.button_index == MOUSE_BUTTON_RIGHT and b.pressed:
 		menu_requested.emit(slot, b.global_position)
 		accept_event()
+
+
+func _process(delta: float) -> void:
+	advance_touch(delta)
+
+
+## Time passes for a finger held on the slot: at TouchGestures.HOLD_S it asks for the menu, as a
+## right click does.
+func advance_touch(delta: float) -> void:
+	if _touch_s < 0.0:
+		set_process(false)
+		return
+	# The engine caps each frame's delta, so take the real time if that's longer.
+	_touch_s = maxf(_touch_s + delta, (Time.get_ticks_msec() - _touch_down_ms) / 1000.0)
+	if _touch_s >= TouchGestures.HOLD_S:
+		_touch_s = -1.0
+		_touch_held = true
+		if not is_empty():
+			menu_requested.emit(slot, _touch_at)
 
 
 func _get_drag_data(_at: Vector2) -> Variant:

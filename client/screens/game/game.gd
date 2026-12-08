@@ -158,6 +158,8 @@ var ground_shapes := GroundShapes.new()
 ## where to dash.
 var aiming_dash := false
 var _aim_label := Label.new()
+## Taps, holds, drags and pinches on the world (a touch screen).
+var touch := TouchGestures.new()
 
 @onready var _entities: EntityManager = $Entities
 @onready var _ground: GroundItems = $GroundItems
@@ -191,6 +193,12 @@ var _hunt_tracker := HuntTracker.new()
 
 func _ready() -> void:
 	_overlay_button.pressed.connect(func() -> void: _overlay_action.call())
+	touch.name = "TouchGestures"
+	add_child(touch)
+	touch.tapped.connect(func(at: Vector2) -> void: world_click(at, false))
+	touch.held.connect(func(at: Vector2) -> void: world_click(at, true))
+	touch.dragged.connect(_camera.orbit)
+	touch.pinched.connect(_camera.zoom)
 	var catalog := ItemCatalog.shared()
 	for panel: ItemPanel in [_inventory, _equipment]:
 		panel.bind(items, catalog)
@@ -700,34 +708,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if button.button_index != MOUSE_BUTTON_LEFT and button.button_index != MOUSE_BUTTON_RIGHT:
 		return
-	if button.button_index == MOUSE_BUTTON_LEFT and ContextMenu.any_open(get_tree()):
-		# A left click outside an open right-click menu only closes it: no walk, no attack.
-		get_viewport().set_input_as_handled()
+	if button.device == InputEvent.DEVICE_ID_EMULATION:
+		# Made up by Godot from a touch on the world: the touch itself goes to TouchGestures,
+		# which decides whether it was a tap, a hold or a drag.
 		return
+	if world_click(button.position, button.button_index == MOUSE_BUTTON_RIGHT):
+		get_viewport().set_input_as_handled()
+
+
+## A click on the world at (screen pixels), from the mouse or a touch (a tap is a left click, a
+## hold a right click). True if it was used.
+func world_click(at: Vector2, right: bool) -> bool:
+	if not right and ContextMenu.any_open(get_tree()):
+		# A left click outside an open right-click menu only closes it: no walk, no attack.
+		return true
 	make_dialog.close_dialog()
 	hover_label.hide_label()
 	_hover_moved = true # look again next frame: the click may have changed what's there
-	var p := pick(button.position)
+	var p := pick(at)
 	if aiming_dash:
 		# The click (or tap) after picking Dash says where to dash; a right click cancels it.
 		cancel_dash_aim()
-		if p != null and button.button_index == MOUSE_BUTTON_LEFT:
+		if p != null and not right:
 			dash_towards(p.point)
-		get_viewport().set_input_as_handled()
-		return
-	if p == null and (button.button_index == MOUSE_BUTTON_LEFT or use_item != ""):
+		return true
+	if p == null and (not right or use_item != ""):
 		cancel_use()
-		return
-	if button.button_index == MOUSE_BUTTON_LEFT:
+		return false
+	if not right:
 		left_click(p)
-		get_viewport().set_input_as_handled()
-		return
+		return true
 	# A right click after Use cancels it; otherwise it opens the menu of everything under the mouse.
 	if use_item != "":
 		cancel_use()
 	else:
-		open_world_menu(pick_all(button.position), button.position)
-	get_viewport().set_input_as_handled()
+		open_world_menu(pick_all(at), at)
+	return true
 
 
 ## What's under a screen point (the topmost thing, what a left click acts on), or null if the ray

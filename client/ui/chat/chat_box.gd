@@ -1,7 +1,8 @@
 class_name ChatBox
 extends Control
 ## The chat box at the bottom left: the last ChatLog.MAX_LINES lines, and a one-line input.
-## Enter opens the input, Enter sends, Escape cancels. While it's open, keys go to the input
+## Enter (or a click or tap on the "chat" hint, for a touch screen with no Enter key) opens the
+## input, Enter sends, Escape cancels (or sending an empty line). While it's open, keys go to the input
 ## (the camera ignores the arrow keys) but clicks on the game still walk.
 ##
 ## Player text is only ever added with RichTextLabel.add_text, which never parses BBCode, so
@@ -36,6 +37,8 @@ func _ready() -> void:
 	_input.focus_exited.connect(_on_input_focus_exited)
 	_view.meta_underlined = false
 	_view.meta_clicked.connect(_on_meta_clicked)
+	_hint.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hint.gui_input.connect(_on_hint_gui_input)
 	close()
 
 
@@ -116,6 +119,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		open()
 		get_viewport().set_input_as_handled()
+
+
+func _on_hint_gui_input(event: InputEvent) -> void:
+	var b := event as InputEventMouseButton
+	if b != null and b.button_index == MOUSE_BUTTON_LEFT and not b.pressed and not is_open:
+		open()
+		_hint.accept_event()
 
 
 func _on_text_submitted(text: String) -> void:

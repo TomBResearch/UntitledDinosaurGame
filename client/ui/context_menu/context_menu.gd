@@ -14,6 +14,9 @@ const GROUP := &"context_menus"
 ## slip or an overshoot while reaching for the bottom option doesn't close it.
 const LEAVE_MARGIN := 16.0
 
+## How far (pixels) a menu opened by a held finger keeps from it (see open_at).
+const FINGER_CLEAR := 24.0
+
 ## The process frame this menu last closed in (-1: never).
 var _closed_frame: int = -1
 
@@ -40,6 +43,35 @@ func pointer_moved(at: Vector2, device: int = 0) -> bool:
 		return false
 	hide()
 	return true
+
+
+## Opens the menu with its top left corner at at (in the game's viewport).
+##
+## A tap and hold opens it while the finger is still down, and Godot picks the option under a held
+## button when it's let go. A menu pushed back on screen at an edge could sit under the finger, so
+## lifting it would pick an option by accident: while a finger (a touch's made-up left button) is
+## down, the menu is moved clear of it, below it or else above.
+func open_at(at: Vector2) -> void:
+	reset_size()
+	popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+	var parent := get_parent()
+	if parent == null or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	# The viewport the menu is shown in (the game's), where the finger and the menu's position are.
+	var vp := parent.get_viewport()
+	var rect := Rect2(Vector2(position), Vector2(size))
+	position = Vector2i(clear_of(rect, vp.get_mouse_position(), vp.get_visible_rect()))
+
+
+## Where a menu at rect goes to be at least FINGER_CLEAR from finger, inside bounds: where it is if
+## it already is, else just below the finger, or just above if there's no room below.
+static func clear_of(rect: Rect2, finger: Vector2, bounds: Rect2) -> Vector2:
+	if not rect.grow(FINGER_CLEAR).has_point(finger):
+		return rect.position
+	var y := finger.y + FINGER_CLEAR
+	if y + rect.size.y > bounds.end.y:
+		y = finger.y - FINGER_CLEAR - rect.size.y
+	return Vector2(rect.position.x, maxf(y, bounds.position.y))
 
 
 ## Whether this menu is open, or closed during this frame (a click outside closes a popup in the
