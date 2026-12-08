@@ -84,8 +84,7 @@ func open_menu(slot: int, item_id: String, at: Vector2) -> void:
 	for i in labels.size():
 		_menu.add_item(labels[i], i)
 		_entries.append([slot, item_id, opts[i]] if i < opts.size() else [])
-	_menu.reset_size()
-	_menu.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+	_menu.open_at(at)
 
 
 func _on_menu_id(id: int) -> void:

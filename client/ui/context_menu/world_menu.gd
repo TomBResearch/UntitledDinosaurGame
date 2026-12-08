@@ -103,8 +103,7 @@ func show_entries(entries: Array[Entry], at: Vector2) -> void:
 	clear()
 	for i in entries.size():
 		add_item(entries[i].label, i)
-	reset_size()
-	popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+	open_at(at)
 
 
 ## The entries now in the menu (tests read these).
