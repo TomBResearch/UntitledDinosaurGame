@@ -131,7 +131,7 @@ func (r *Region) bossCast(e, t *entity, a *combat.BossAttack) bool {
 			}
 		}
 	}
-	if _, err := r.castShape(e, e.id, s, a.WarnTicks, a.Damage); err != nil {
+	if _, err := r.castShape(e, e.id, a.ID, s, a.WarnTicks, a.Damage); err != nil {
 		return false // the data is checked at load, so this can't happen
 	}
 	switch {

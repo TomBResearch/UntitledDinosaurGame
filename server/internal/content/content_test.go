@@ -115,7 +115,7 @@ func TestEmitClientWritesOnlyClientFiles(t *testing.T) {
 	}
 	// The client knows a creature's name, look and level, never its stats (ADR 0008).
 	creatures := read(t, out, "creatures.json")
-	for _, want := range []string{`"small_raptor"`, `"Small raptor"`, `"level": 6`, `"shape": "raptor"`} {
+	for _, want := range []string{`"small_raptor"`, `"Small raptor"`, `"level": 6`, `"shape": "small_raptor"`} {
 		if !strings.Contains(creatures, want) {
 			t.Errorf("creatures.json should have %s:\n%s", want, creatures)
 		}
@@ -623,7 +623,7 @@ func TestRejectsBadCombatData(t *testing.T) {
 		"drop rolls":      {"drops/small_raptor.json", `"rolls": 1`, `"rolls": 0`, "rolls must be"},
 		"drop id":         {"drops/small_raptor.json", `"id": "small_raptor"`, `"id": "big_raptor"`, "doesn't match the file name"},
 		"drop unused":     {"creatures/small_raptor.json", `"drops": "small_raptor",`, ``, "drops/small_raptor.json: no creature drops it"},
-		"creature shape":  {"creatures/small_raptor.json", `"shape": "raptor"`, `"shape": "blob"`, "model.shape"},
+		"creature shape":  {"creatures/small_raptor.json", `"shape": "small_raptor"`, `"shape": "blob"`, "model.shape"},
 		// Hunting (data/hunting.json, and a creature's hunting_level).
 		"hunting level negative": {"creatures/small_raptor.json", `"xp_pct": 100`, `"xp_pct": 100, "hunting_level": -1`, "hunting_level must be 0 or more"},
 		"hunting level past cap": {"creatures/small_raptor.json", `"xp_pct": 100`, `"xp_pct": 100, "hunting_level": 101`, "hunting_level must be at most 100"},

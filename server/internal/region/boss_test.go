@@ -212,6 +212,9 @@ func TestHerPounce(t *testing.T) {
 			if g.Kind != proto.ShapeKindCircle || g.Radius != 250 || g.LandTick != h.r.tick+uint32(h.hz) {
 				t.Fatalf("pounce %+v at tick %d", g, h.r.tick)
 			}
+			if g.Source != uint32(m.id) || g.Attack != "pounce" {
+				t.Fatalf("the pounce's shape says it's %q from %d, not her (%d) pouncing", g.Attack, g.Source, m.id)
+			}
 			s := shapeOf(g)
 			if !s.Contains(e.pos) || !m.moving {
 				t.Fatal("the pounce isn't where the player stands, or she isn't leaping")
@@ -260,6 +263,9 @@ func TestHerTailSweep(t *testing.T) {
 			if g.Kind != proto.ShapeKindRing || g.Inner != 100 || g.Radius != 450 ||
 				g.LandTick != h.r.tick+uint32(7*h.hz/5) {
 				t.Fatalf("sweep %+v at tick %d", g, h.r.tick)
+			}
+			if g.Source != uint32(m.id) || g.Attack != "tail_sweep" {
+				t.Fatalf("the sweep's shape says it's %q from %d, not her (%d) sweeping", g.Attack, g.Source, m.id)
 			}
 			s := shapeOf(g)
 			if !s.Contains(e.pos) || m.moving || s.Origin.DistXZ(m.pos) > 0.01 {

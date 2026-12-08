@@ -1,5 +1,5 @@
 {
-  "about": "The one shared palette every model is coloured from (docs/design/art.md). tools/build-models.py draws it as client/assets/models/palette.png: a grid of `cells` by `cells` squares, `cell_px` pixels each, row 0 at the top. A model's face takes its colour by putting all its UVs in the middle of one square. Row 0 is the valley mood sheet's palette strip (assets-src/concept/valley-mood.png), left to right. The last row is the tint row: those squares are drawn in the client from the character's look (skin tone and hair colour from data/appearance.json), so their colour here is only a preview, taken from appearance.json's default look. A tint is the skin tone mixed towards the hair colour by `hair` (0 to 1), times `scale`, then mixed towards white by `lighten`; client/entities/player/caveman.gdshader does the same sums, and a test checks the two agree.",
+  "about": "The one shared palette every model is coloured from (docs/design/art.md). tools/build-models.py draws it as client/assets/models/palette.png: a grid of `cells` by `cells` squares, `cell_px` pixels each, row 0 at the top. A model's face takes its colour by putting all its UVs in the middle of one square. Row 0 is the valley mood sheet's palette strip (assets-src/concept/valley-mood.png), left to right. The last row is the tint row: those squares are drawn in the client from the character's look (skin tone and hair colour from data/appearance.json), so their colour here is only a preview, taken from appearance.json's default look. A tint is the skin tone mixed towards the hair colour by `hair` (0 to 1), times `scale`, then mixed towards white by `lighten`; client/entities/player/caveman.gdshader does the same sums, and a test checks the two agree. Row 6 is the creature row: drawn in the client from the creature's data colour (data/creatures/*.json model.colour) times creature_tint[0], then mixed towards white by creature_tint[1] (client/entities/creature/creature.gdshader; a test checks CreatureModel.TINTS agrees); their colour here is a preview in the small raptor's colour. Row 7 is the dinosaurs' fixed colours.",
   "cells": 16,
   "cell_px": 8,
   "colours": [
@@ -81,6 +81,16 @@
     { "id": "pearl", "at": [1, 5], "colour": "#e6e0ec", "about": "The shell ring's pearly shine" },
     { "id": "shell_dark", "at": [2, 5], "colour": "#c99383", "about": "Shell ridges" },
     { "id": "charm_stone", "at": [3, 5], "colour": "#463b4c", "about": "Charm stones" },
+
+    { "id": "creature", "at": [0, 6], "colour": "#8a7a3f", "creature_tint": [1.0, 0.0], "about": "A creature's body: its data colour (data/creatures/*.json model.colour)" },
+    { "id": "creature_shade", "at": [1, 6], "colour": "#6e6232", "creature_tint": [0.8, 0.0], "about": "The body colour, darker: inner legs, toes, under the frill" },
+    { "id": "creature_stripe", "at": [2, 6], "colour": "#564c27", "creature_tint": [0.62, 0.0], "about": "The body colour, darker still: stripes, the matriarch's brow" },
+    { "id": "creature_dark", "at": [3, 6], "colour": "#3e371c", "creature_tint": [0.45, 0.0], "about": "The body colour, darkest: the matriarch's mane, the frill's rim" },
+    { "id": "creature_belly", "at": [4, 6], "colour": "#cac3a9", "creature_tint": [1.0, 0.55], "about": "The body colour, pale: belly, throat and chin" },
+    { "id": "creature_light", "at": [5, 6], "colour": "#ab9f75", "creature_tint": [1.0, 0.28], "about": "The body colour, lighter: the matriarch's scars" },
+    { "id": "dino_eye", "at": [0, 7], "colour": "#f2b51c", "about": "Raptor and Protoceratops eyes" },
+    { "id": "claw", "at": [1, 7], "colour": "#3b2a22", "about": "Claws" },
+    { "id": "crest_rust", "at": [2, 7], "colour": "#8f4e2d", "about": "The small raptor's crest and arm feathers" },
 
     { "id": "bark_brown", "at": [0, 9], "colour": "#7b4a2c", "about": "Hardwood bark" },
     { "id": "bark_dark", "at": [1, 9], "colour": "#553220", "about": "Bark in shade, roots" },

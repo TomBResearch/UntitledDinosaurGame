@@ -55,6 +55,8 @@ func attach(client: NetClient) -> void:
 	net.projectile.connect(_on_projectile)
 	net.blast.connect(_on_blast)
 	net.npc_facing.connect(_on_npc_facing)
+	net.ground_shape.connect(_on_ground_shape)
+	net.creature_call.connect(_on_creature_call)
 
 
 ## Removes every view (on welcome and on disconnect).
@@ -249,8 +251,8 @@ func _on_npc_facing(m: Proto.NPCFacing) -> void:
 		n.set_facing(m.yaw)
 
 
-## A hit: a splat and the HP bar over the target (a player flinches if it hurt), and the
-## attacker's attack.
+## A hit: a splat and the HP bar over the target (who flinches if it hurt), and the attacker's
+## attack.
 func _on_hit(m: Proto.Hit) -> void:
 	var v := view(m.target)
 	var c := creature_view(m.target)
@@ -262,12 +264,31 @@ func _on_hit(m: Proto.Hit) -> void:
 	elif c != null:
 		c.bar.set_hp(m.hp)
 		c.add_child(HitSplat.make(m.amount, CreatureView.SPLAT_HEIGHT_M))
+		if m.amount > 0:
+			c.flinch()
 	var attacker := view(m.source)
 	if attacker != null:
 		attacker.attack()
 	var beast := creature_view(m.source)
 	if beast != null:
-		beast.lunge()
+		beast.attack()
+
+
+## A creature cast a ground attack (the matriarch's pounce or tail sweep): it makes the move,
+## landing when the shape does. GroundShapes draws the shape itself.
+func _on_ground_shape(m: Proto.GroundShape) -> void:
+	var c := creature_view(m.source)
+	if c == null or m.attack == "":
+		return
+	var hz := float(_tick_hz())
+	c.special(m.attack, (float(m.land_tick) - draw_tick(c.entity_id, net.server_tick_now())) / hz)
+
+
+## A creature calls for help (the chat says so): its call.
+func _on_creature_call(m: Proto.CreatureCall) -> void:
+	var c := creature_view(m.entity)
+	if c != null:
+		c.call_out()
 
 
 ## A shot fired or charm stone cast: it flies from the attacker to the target. The hit follows in its

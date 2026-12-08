@@ -436,6 +436,8 @@ func samples() -> Array[Sample]:
 	g_shape.length = 65535
 	g_shape.width = 200
 	g_shape.land_tick = 1252
+	g_shape.source = 9
+	g_shape.attack = "tail_sweep"
 	var shot := Proto.Projectile.new()
 	shot.source = 3
 	shot.target = 70000

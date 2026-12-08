@@ -172,5 +172,5 @@ func (r *Region) devShape(e *entity, args []string) {
 		s.Origin.X -= (devRingInnerM + devRingM) / 2
 		s.Radius, s.Inner = devRingM, devRingInnerM
 	}
-	_, _ = r.castShape(e, 0, s, warn, devShapeDamage) // valid by construction
+	_, _ = r.castShape(e, 0, "", s, warn, devShapeDamage) // valid by construction
 }

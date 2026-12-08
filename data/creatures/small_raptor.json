@@ -28,7 +28,7 @@
   "xp_pct": 100,
   "drops": "small_raptor",
   "model": {
-    "shape": "raptor",
+    "shape": "small_raptor",
     "colour": "#8a7a3f",
     "scale": 1.0
   }

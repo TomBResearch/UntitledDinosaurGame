@@ -96,7 +96,7 @@ func samples() []sample {
 			&AbilityUsed{Entity: 7, Ability: "brace", UntilTick: 1239},
 			&AbilityMessage{Note: AbilityNoteBlocked},
 			&GroundShape{ID: 1, Kind: ShapeKindRing, Origin: Pos{-950, 125, 1400}, Facing: 35999, Radius: 500, Inner: 200,
-				Angle: 360, Length: 65535, Width: 200, LandTick: 1252}}},
+				Angle: 360, Length: 65535, Width: 200, LandTick: 1252, Source: 9, Attack: "tail_sweep"}}},
 		{"ranged", []Message{&Projectile{Source: 3, Target: 70000, ItemID: "stone_shot"},
 			&RangedMessage{Note: RangedNoteAmmoTooStrong, ItemID: "obsidian_shot"}}},
 		{"creature_call", []Message{&CreatureCall{Entity: 70001}}},

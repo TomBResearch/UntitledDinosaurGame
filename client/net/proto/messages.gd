@@ -7,7 +7,7 @@ extends RefCounted
 ## Proto.encode(msg), and pass each received frame to Proto.decode(frame, Proto.Dir.FROM_SERVER).
 
 ## Identifies this version of the schema. Sent as the first field of hello.
-const PROTOCOL_HASH: int = 0xab9c54aa
+const PROTOCOL_HASH: int = 0xfd9cd530
 
 ## Who sends a message.
 enum Dir { FROM_CLIENT = 1, FROM_SERVER = 2 }
@@ -3295,6 +3295,11 @@ class GroundShape extends Message:
 	var width: int = 0
 	## The tick it lands.
 	var land_tick: int = 0
+	## The creature that cast it (its entity), or 0 for none (a dev player's test shape).
+	var source: int = 0
+	## Its attack's id in that creature's data (data/creatures/*.json boss.attacks: "pounce",
+	## "tail_sweep"), so the client can show the creature making it; "" for none.
+	var attack: String = ""
 
 	func message_id() -> int:
 		return MSG_GROUND_SHAPE
@@ -3306,7 +3311,7 @@ class GroundShape extends Message:
 		return Dir.FROM_SERVER
 
 	func max_body_size() -> int:
-		return 38
+		return 76
 
 	func encode_body(w: Writer) -> void:
 		w.u32(id)
@@ -3319,6 +3324,8 @@ class GroundShape extends Message:
 		w.u16(length)
 		w.u16(width)
 		w.u32(land_tick)
+		w.u32(source)
+		w.utf8(attack, 32)
 
 	func decode_body(r: Reader) -> void:
 		id = r.u32()
@@ -3331,6 +3338,8 @@ class GroundShape extends Message:
 		length = r.u16()
 		width = r.u16()
 		land_tick = r.u32()
+		source = r.u32()
+		attack = r.utf8(32)
 
 
 ## Someone in view fired a ranged weapon or cast with a voodoo weapon at someone (the client draws the

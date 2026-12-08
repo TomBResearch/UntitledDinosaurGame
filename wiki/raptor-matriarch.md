@@ -1,7 +1,7 @@
 ---
 title: Raptor matriarch
 status: draft
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Raptor matriarch
@@ -31,6 +31,7 @@ Every one of her big attacks shows as a **red shape on the ground** first. It fi
 | **Tail sweep** | A **ring** round her, from just outside her body out to 4.5 m. Up close, you're in it, and one dash takes you clear. | 1.4 seconds | 30 |
 | **Call** | Once a fight, when she's down to half her health, she roars and **two small raptors** come to help her. | | |
 
+- **Watch her, too.** She crouches before a pounce and is in the air while the circle fills, and she coils her body before a tail sweep, whipping round as the ring lands. When she calls, she rears up, throws her head back and roars.
 - **Dash out** of a shape and you take nothing. Walking out works too if you're quick. [Brace](abilities.md#brace) halves the hit if you can't get out.
 - **Below half health she pounces twice in a row**, a moment apart. Dash has an 8-second wait, so you may need to dash out of one and walk out of the other.
 - **The small raptors** she calls go for whoever she's fighting. They drop nothing, and they run off as soon as her fight ends.

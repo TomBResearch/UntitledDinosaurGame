@@ -213,13 +213,13 @@ func TestAGroundShapeLandsOnItsTick(t *testing.T) {
 		t.Fatalf("shapes show for %d ticks, under 600 ms", warn)
 	}
 	h.r.Step()
-	if _, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, warn-1, 10); err == nil {
+	if _, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, warn-1, 10); err == nil {
 		t.Fatal("a shape shown for less than the minimum was cast")
 	}
-	if _, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Circle, Origin: p}, warn, 10); err == nil {
+	if _, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Circle, Origin: p}, warn, 10); err == nil {
 		t.Fatal("a shape with no size was cast")
 	}
-	id, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, warn, 10)
+	id, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, warn, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestDashingOutOfAGroundShape(t *testing.T) {
 			h, _, p := groundHarness(t)
 			e := h.entity(1)
 			warn := uint32(30) // 1.5 s
-			if _, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Circle, Origin: p, Radius: c.radius}, warn, 10); err != nil {
+			if _, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Circle, Origin: p, Radius: c.radius}, warn, 10); err != nil {
 				t.Fatal(err)
 			}
 			land := h.r.tick + warn
@@ -329,7 +329,7 @@ func TestEveryShapeAndTheDevCommand(t *testing.T) {
 		t.Fatalf("shapes %+v", gs)
 	}
 	e := h.entity(1)
-	if _, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Ring, Origin: p, Radius: 5, Inner: 2}, 20, 10); err != nil {
+	if _, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Ring, Origin: p, Radius: 5, Inner: 2}, 20, 10); err != nil {
 		t.Fatal(err)
 	}
 	h.steps(20)
@@ -357,7 +357,7 @@ func TestBraceHalvesDamage(t *testing.T) {
 	if !ok || used.Ability != "brace" || used.UntilTick != braced+uint32(2*h.hz)-1 {
 		t.Fatalf("ability_used %+v", used)
 	}
-	if _, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, 20, 15); err != nil {
+	if _, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, 20, 15); err != nil {
 		t.Fatal(err)
 	}
 	h.steps(20)
@@ -368,7 +368,7 @@ func TestBraceHalvesDamage(t *testing.T) {
 	for h.r.tick < braced+uint32(2*h.hz) {
 		h.r.Step()
 	}
-	if _, err := h.r.castShape(e, 0, shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, 20, 15); err != nil {
+	if _, err := h.r.castShape(e, 0, "", shape.Shape{Kind: shape.Circle, Origin: p, Radius: 3}, 20, 15); err != nil {
 		t.Fatal(err)
 	}
 	h.steps(20)
