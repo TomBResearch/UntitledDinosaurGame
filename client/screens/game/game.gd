@@ -160,6 +160,8 @@ var aiming_dash := false
 var _aim_label := Label.new()
 ## Taps, holds, drags and pinches on the world (a touch screen).
 var touch := TouchGestures.new()
+## Whether a right-click menu was open (or closing) as the current touch landed.
+var _menu_at_touch := false
 
 @onready var _entities: EntityManager = $Entities
 @onready var _ground: GroundItems = $GroundItems
@@ -195,7 +197,12 @@ func _ready() -> void:
 	_overlay_button.pressed.connect(func() -> void: _overlay_action.call())
 	touch.name = "TouchGestures"
 	add_child(touch)
-	touch.tapped.connect(func(at: Vector2) -> void: world_click(at, false))
+	touch.touch_started.connect(func(_at: Vector2) -> void: _menu_at_touch = ContextMenu.any_open(get_tree()))
+	touch.tapped.connect(func(at: Vector2) -> void:
+		# A tap that closed a menu (the menu closes as the finger lands) does nothing else, as a
+		# click that closes one doesn't.
+		if not _menu_at_touch:
+			world_click(at, false))
 	touch.held.connect(func(at: Vector2) -> void: world_click(at, true))
 	touch.dragged.connect(_camera.orbit)
 	touch.pinched.connect(_camera.zoom)
