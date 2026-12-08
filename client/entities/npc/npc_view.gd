@@ -23,7 +23,7 @@ func setup(enter: Proto.EntityEnter, catalog: NpcCatalog) -> void:
 	entity_id = enter.entity
 	npc_id = enter.type_id
 	name = "Npc%d" % enter.entity
-	position = Vector3(enter.position) / 100.0
+	position = Ground.under(Vector3(enter.position) / 100.0)
 	_model = CAVEMAN_SCENE.instantiate()
 	_model.name = "Model"
 	_model.look = catalog.look_of(npc_id)

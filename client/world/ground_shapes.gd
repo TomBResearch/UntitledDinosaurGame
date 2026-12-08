@@ -48,7 +48,7 @@ func add_shape(m: Proto.GroundShape) -> void:
 		_remove(m.id)
 	var root := Node3D.new()
 	root.name = "Shape%d" % m.id
-	root.position = Vector3(m.origin) / 100.0 + Vector3.UP * LIFT_M
+	root.position = Ground.under(Vector3(m.origin) / 100.0) + Vector3.UP * LIFT_M
 	root.rotation.y = -deg_to_rad(m.facing / 100.0) # facing is from +X towards +Z
 	var mesh := mesh_of(m)
 	var area := MeshInstance3D.new()

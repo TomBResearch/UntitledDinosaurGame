@@ -151,7 +151,10 @@ How the pieces fit, as built in the M0 client core task. The wire rules are in [
 
 - `PathPlayback` is the server's `positionAt` in GDScript, in float64 and centimetres. Your own character is drawn at the estimated tick now; others are drawn 100 ms (2 ticks) behind.
 - `MotionTrack` keeps the current path plus any that haven't started yet. A `path_started` for someone else usually arrives before the drawn time reaches its `start_tick`, so the old path plays until then and the switch is seamless. A `path_stopped` becomes a stationary "path" from its tick.
-- Height is the path's `y`. Players have no client physics.
+- Height is the ground you see, not the path's `y` (`Ground`, `client/world/ground.gd`). Players have no client physics.
+  - The server's positions are on the navmesh, and Godot bakes the navmesh a little above the ground it was baked from: about 0.3 m in the valley, up to 0.8 m on slopes. Drawn at the path's `y`, everyone floated.
+  - So players, creatures, NPCs, resource nodes, ground items and ground shapes are drawn at the height of the region's `HeightmapTerrain` under them (`height_at`, the same triangles it draws), or the water's surface where that is higher, as fishing spots are.
+  - Only the drawn height moves: x and z, and everything the server decides, are unchanged. A point more than 1 m from the ground (standing on something that isn't the terrain) is left at its own height, and with no terrain (a greybox, tests) nothing moves.
 - **Correction (`ErrorBlend`):** whenever a path is replaced or the clock snaps, the difference between where the entity was drawn and where the new numbers put it eases out over 150 ms (smoothstep).
   - This covers errors under 0.5 m too. Your own character is drawn ahead of the server, so a repath of it at 150 ms of latency lands up to about 0.6 m from where it was drawn, and a snap would show.
   - Errors under 1 cm are ignored, and errors over 20 m (a teleport) snap.

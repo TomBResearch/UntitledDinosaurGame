@@ -23,7 +23,7 @@ func setup(m: Proto.GroundItem, catalog: ItemCatalog) -> void:
 	entity_id = m.entity
 	item_id = m.item_id
 	qty = m.qty
-	position = Vector3(m.position) / 100.0
+	position = Ground.under(Vector3(m.position) / 100.0)
 	name = "GroundItem%d" % m.entity
 	var mi := MeshInstance3D.new()
 	mi.name = "Model"
