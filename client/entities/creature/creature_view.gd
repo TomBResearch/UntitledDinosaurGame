@@ -269,7 +269,7 @@ func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 	advance_root(dt_s)
 	blend.advance(dt_ms)
 	var before := position
-	position = _drawn_at(t)
+	position = Ground.under(_drawn_at(t))
 	var heading := track.heading_at(t)
 	var speed := 0.0
 	if heading == Vector3.ZERO and face is Vector3:

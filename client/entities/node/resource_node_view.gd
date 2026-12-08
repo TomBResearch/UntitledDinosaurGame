@@ -58,7 +58,7 @@ func setup(enter: Proto.EntityEnter, catalog: NodeCatalog) -> void:
 	node_id = enter.type_id
 	_catalog = catalog
 	name = "Node%d" % enter.entity
-	position = Vector3(enter.position) / 100.0
+	position = Ground.under(Vector3(enter.position) / 100.0)
 	_shape = catalog.shape_of(node_id)
 	_full_mesh = model_mesh(node_id, false)
 	_used_mesh = model_mesh(node_id, true)

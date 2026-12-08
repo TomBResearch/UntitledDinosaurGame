@@ -383,7 +383,7 @@ func update_view(t: float, dt_ms: float, face: Variant = null) -> void:
 	var dt_s := dt_ms / 1000.0
 	blend.advance(dt_ms)
 	var before := position
-	position = _drawn_at(t)
+	position = Ground.under(_drawn_at(t))
 	var heading := track.heading_at(t)
 	var speed := 0.0
 	var stepped_now := false

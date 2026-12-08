@@ -96,6 +96,16 @@ func _ready() -> void:
 	_rebuild()
 
 
+func _enter_tree() -> void:
+	if not Engine.is_editor_hint():
+		Ground.set_terrain(self)
+
+
+func _exit_tree() -> void:
+	if Ground.terrain() == self:
+		Ground.set_terrain(null)
+
+
 ## The MeshInstance3D drawing it (null before it's in the tree).
 func view() -> MeshInstance3D:
 	return _view
@@ -124,6 +134,13 @@ func height_at(x: float, z: float) -> float:
 	if u + v <= 1.0:
 		return h00 + u * (h10 - h00) + v * (h01 - h00)
 	return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+
+
+## What things stand on at (x, z) in this node's frame: the ground, or the water's surface where the
+## ground dips below it (Ground).
+func surface_at(x: float, z: float) -> float:
+	var h := height_at(x, z)
+	return maxf(h, water_y) if draw_water else h
 
 
 ## The palette square a ground triangle takes, from its corners (exposed for tests).
