@@ -1611,7 +1611,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
 shape = SubResource("ConvexPolygonShape3D_gcqk3")
 
 [node name="Sign" type="Label3D" parent="NavigationRegion3D/StashCave" unique_id=1803097304]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, -2.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.65, -2.6)
 pixel_size = 0.01
 billboard = 1
 text = "Stash Cave"
@@ -1625,7 +1625,7 @@ affect_navigation_mesh = true
 avoidance_enabled = false
 
 [node name="Model" type="Node3D" parent="NavigationRegion3D/StashCave" unique_id=1810062756]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -4)
 script = ExtResource("3_g8gru")
 model = "landmarks"
 mesh_name = "stash_cave"
@@ -1837,7 +1837,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.688, 22.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1.156, 22)
 
 [node name="BrewingPotSpawn" parent="Markers" unique_id=1830442215 instance=ExtResource("9_brew")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.427, 23)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1.327, 23)
 
 [node name="WorkbenchSpawn" parent="Markers" unique_id=1830442216 instance=ExtResource("10_bench")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 1.016, 23)
