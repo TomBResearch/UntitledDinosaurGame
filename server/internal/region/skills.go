@@ -11,8 +11,8 @@ import (
 
 // grantXP gives player e amount XP in skill (an index into Config.Skills), capped at max_xp. If it
 // added any, the player gets xp_gained in this tick's frame, followed by level_up if their level
-// rose (one level_up per grant, carrying the new level, even if it was worth several levels). The
-// new XP is saved with the next periodic save, or when they leave.
+// rose (one level_up per grant, carrying the new level, even if it was worth several levels), and
+// maximum HP and the combat level follow the new level (levelledUp). The new XP is saved with the next periodic save, or when they leave.
 func (r *Region) grantXP(e *entity, skill int, amount int64) skills.Gain {
 	g := e.skills.Grant(skill, amount)
 	if g.Amount == 0 {
@@ -26,6 +26,7 @@ func (r *Region) grantXP(e *entity, skill int, amount int64) skills.Gain {
 		r.Stats.LevelUps++
 		r.mLevel = proto.LevelUp{Skill: uint8(skill), Level: uint8(g.To)}
 		e.out = mustAppend(e.out, &r.mLevel)
+		r.levelledUp(e, skill, g.To)
 	}
 	return g
 }

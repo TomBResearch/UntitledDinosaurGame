@@ -331,7 +331,7 @@ func (r *Region) damage(t, src *entity, amount int) {
 }
 
 // combatXP gives player e the XP for amount damage dealt to t: the stance's skill and the Hitpoints
-// share. Their combat level and maximum HP follow any level-ups.
+// share. Their combat level and maximum HP follow any level-ups (grantXP).
 func (r *Region) combatXP(e, t *entity, amount int) {
 	rules := r.cfg.Combat
 	if c := t.creature; c != nil {
@@ -347,10 +347,17 @@ func (r *Region) combatXP(e, t *entity, amount int) {
 		skill = rules.Defence
 	}
 	r.grantXP(e, skill, base)
-	if g := r.grantXP(e, rules.Hitpoints, hp); g.LevelledUp() {
-		// A higher Hitpoints level raises maximum HP, and HP by as much.
+	r.grantXP(e, rules.Hitpoints, hp)
+}
+
+// levelledUp follows a level-up in skill to the new level, whatever gave the XP (combat, a quest
+// reward, the ::xp dev command): a higher Hitpoints level raises maximum HP, and HP by as much, and
+// any combat skill can change the combat level.
+func (r *Region) levelledUp(e *entity, skill, level int) {
+	rules := r.cfg.Combat
+	if skill == rules.Hitpoints {
 		old := e.maxHP
-		e.maxHP = rules.MaxHP(g.To)
+		e.maxHP = rules.MaxHP(level)
 		if !e.dead {
 			e.hp += e.maxHP - old
 		}

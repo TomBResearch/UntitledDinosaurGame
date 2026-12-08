@@ -606,3 +606,31 @@ func TestDevHPCommand(t *testing.T) {
 		t.Fatalf("::hp 7 gave %+v", hp)
 	}
 }
+
+// XP from outside combat (here "::xp"; a quest reward goes the same way) raises maximum HP and the
+// combat level as a hit would, not only at the next hit.
+func TestLevelUpsOutsideCombatRaiseMaxHPAndCombatLevel(t *testing.T) {
+	h := newHarness(t)
+	h.r.cfg.DevCommands = true
+	cl := h.join(1, "Ugg")
+	cl.take()
+	e := h.entity(1)
+	rules := h.r.cfg.Combat
+	hp0, level0 := e.hp, e.combatLevel
+	h.say(1, "::xp hitpoints 2000000")
+	h.r.Step()
+	got := cl.take()
+	want := rules.MaxHP(e.skills.Level(rules.Hitpoints))
+	if want <= hp0 || e.maxHP != want || e.hp != want {
+		t.Fatalf("after ::xp hitpoints: HP %d/%d, want %d/%d (was %d)", e.hp, e.maxHP, want, want, hp0)
+	}
+	if own, ok := first[*proto.OwnHP](got); !ok || int32(own.HP) != want || int32(own.MaxHP) != want {
+		t.Fatalf("own_hp %+v, want %d/%d", own, want, want)
+	}
+	if e.combatLevel <= level0 {
+		t.Fatalf("combat level %d, was %d", e.combatLevel, level0)
+	}
+	if lv, ok := first[*proto.CombatLevel](got); !ok || int(lv.Level) != e.combatLevel {
+		t.Fatalf("combat_level %+v, want %d", lv, e.combatLevel)
+	}
+}
